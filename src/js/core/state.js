@@ -16,12 +16,12 @@ const records = {
 const saveBest = () => {
   try {
     localStorage.setItem('orbita_best_v2', String(records.best));
-  } catch (e) {}
+  } catch (error) {}
 };
 const saveBestRing = () => {
   try {
     localStorage.setItem('orbita_p1_anillo', String(records.bestRing));
-  } catch (e) {}
+  } catch (error) {}
 };
 const run = {
   runRecord: 0,
@@ -50,55 +50,61 @@ const camera = {
   camLevel: undefined,
 };
 // Índice en LEVELS: 0 Sistema solar, 1 Nubes de Magallanes, 2 Andrómeda…
-const bestX = {};
+const bestRingByLevel = {};
 const attX = {};
 /**
  * Mejor anillo alcanzado en un nivel.
  *
- * @param {number} i Índice del nivel.
+ * @param {number} levelIndex Índice del nivel.
  * @returns {number} Nivel de anillo.
  */
-const bestOf = i =>
-  i >= 3 ? bestX[i] || 0 : i === 2 ? records.best3 : i === 1 ? records.best2 : records.bestRing;
+const bestOf = levelIndex =>
+  levelIndex >= 3
+    ? bestRingByLevel[levelIndex] || 0
+    : levelIndex === 2
+      ? records.best3
+      : levelIndex === 1
+        ? records.best2
+        : records.bestRing;
 /**
  * Guarda el mejor anillo de un nivel.
  *
- * @param {number} i Índice del nivel.
- * @param {number} v Nivel de anillo.
+ * @param {number} levelIndex Índice del nivel.
+ * @param {number} ringLevel Nivel de anillo.
  */
-function setBestOf(i, v) {
-  if (i >= 3) {
-    bestX[i] = v;
+function setBestOf(levelIndex, ringLevel) {
+  if (levelIndex >= 3) {
+    bestRingByLevel[levelIndex] = ringLevel;
     try {
-      localStorage.setItem('orbita_p' + (i + 1) + '_anillo', String(v));
-    } catch (e) {}
-  } else if (i === 2) {
-    records.best3 = v;
+      localStorage.setItem('orbita_p' + (levelIndex + 1) + '_anillo', String(ringLevel));
+    } catch (error) {}
+  } else if (levelIndex === 2) {
+    records.best3 = ringLevel;
     try {
-      localStorage.setItem('orbita_p3_anillo', String(v));
-    } catch (e) {}
-  } else if (i === 1) {
-    records.best2 = v;
+      localStorage.setItem('orbita_p3_anillo', String(ringLevel));
+    } catch (error) {}
+  } else if (levelIndex === 1) {
+    records.best2 = ringLevel;
     try {
-      localStorage.setItem('orbita_p2_anillo', String(v));
-    } catch (e) {}
+      localStorage.setItem('orbita_p2_anillo', String(ringLevel));
+    } catch (error) {}
   } else {
-    records.bestRing = v;
+    records.bestRing = ringLevel;
     saveBestRing();
   }
 }
 /**
  * Intentos hechos en un nivel.
  *
- * @param {number} i Índice del nivel.
+ * @param {number} levelIndex Índice del nivel.
  * @returns {number} Cantidad de intentos.
  */
-const attemptsOf = i =>
-  i >= 3
-    ? attX[i] || 0
-    : i === 2
+const attemptsOf = levelIndex =>
+  levelIndex >= 3
+    ? attX[levelIndex] || 0
+    : levelIndex === 2
       ? records.attempts3
-      : i === 1
+      : levelIndex === 1
         ? records.attempts2
         : records.attempts;
 
@@ -106,28 +112,29 @@ const attemptsOf = i =>
 export function initRecords() {
   try {
     records.best = parseInt(localStorage.getItem('orbita_best_v2') || '0', 10) || 0;
-  } catch (e) {
+  } catch (error) {
     records.best = 0;
   }
   try {
     records.bestRing = parseInt(localStorage.getItem('orbita_p1_anillo') || '0', 10) || 0;
-  } catch (e) {
+  } catch (error) {
     records.bestRing = 0;
   }
   try {
     records.best3 = parseInt(localStorage.getItem('orbita_p3_anillo') || '0', 10) || 0;
     records.attempts3 = parseInt(localStorage.getItem('orbita_p3_intentos') || '0', 10) || 0;
-  } catch (e) {}
+  } catch (error) {}
   try {
     records.best2 = parseInt(localStorage.getItem('orbita_p2_anillo') || '0', 10) || 0;
     records.attempts2 = parseInt(localStorage.getItem('orbita_p2_intentos') || '0', 10) || 0;
-  } catch (e) {}
+  } catch (error) {}
   for (let i = 3; i < 8; i++) {
     try {
-      bestX[i] = parseInt(localStorage.getItem('orbita_p' + (i + 1) + '_anillo') || '0', 10) || 0;
+      bestRingByLevel[i] =
+        parseInt(localStorage.getItem('orbita_p' + (i + 1) + '_anillo') || '0', 10) || 0;
       attX[i] = parseInt(localStorage.getItem('orbita_p' + (i + 1) + '_intentos') || '0', 10) || 0;
-    } catch (e) {
-      bestX[i] = 0;
+    } catch (error) {
+      bestRingByLevel[i] = 0;
       attX[i] = 0;
     }
   }
