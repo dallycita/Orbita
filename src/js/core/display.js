@@ -27,10 +27,10 @@ function chipsHTML() {
 function refreshChips() {
   document
     .querySelectorAll('.chip')
-    .forEach(c =>
-      c.classList.toggle(
+    .forEach(chip =>
+      chip.classList.toggle(
         'on',
-        c.dataset.mode ? c.dataset.mode === hudMode : c.dataset.music === musicStyle,
+        chip.dataset.mode ? chip.dataset.mode === hudMode : chip.dataset.music === musicStyle,
       ),
     );
 }
@@ -59,9 +59,9 @@ const SUN = 16;
  */
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  const r = cvs.getBoundingClientRect();
-  W = r.width;
-  H = r.height;
+  const rect = cvs.getBoundingClientRect();
+  W = rect.width;
+  H = rect.height;
   cvs.width = Math.round(W * DPR);
   cvs.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -76,13 +76,13 @@ const BONE = '#ece6d8';
 /**
  * Convierte un color '#rrggbb' en 'rgba(…)' con la opacidad dada.
  *
- * @param {string} hex Color en formato '#rrggbb'.
- * @param {number} a Opacidad, de 0 a 1.
+ * @param {string} hexColor Color en formato '#rrggbb'.
+ * @param {number} alpha Opacidad, de 0 a 1.
  * @returns {string} Color CSS rgba.
  */
-function rgba(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+function rgba(hexColor, alpha) {
+  const rgb = parseInt(hexColor.slice(1), 16);
+  return 'rgba(' + (rgb >> 16) + ',' + ((rgb >> 8) & 255) + ',' + (rgb & 255) + ',' + alpha + ')';
 }
 
 // ---- Estrellas del cielo: ángulo (rad), distancia al centro (de 0 a 1,2 del radio del cielo),
@@ -92,17 +92,17 @@ let stars;
 // ---- Utilidades ----
 /** Parte fraccionaria de x, de 0 a 1 (también para negativos). */
 const frac = x => x - Math.floor(x);
-/** Limita v al intervalo de a a b. */
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** Limita value al intervalo de min a max. */
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 /**
  * Hace vibrar el teléfono, si el navegador lo permite.
  *
- * @param {number|number[]} p Duración en milisegundos, o patrón [vibra, pausa, vibra…].
+ * @param {number|number[]} pattern Duración en milisegundos, o patrón [vibra, pausa, vibra…].
  */
-const buzz = p => {
+const buzz = pattern => {
   try {
     if (navigator.vibrate) {
-      navigator.vibrate(p);
+      navigator.vibrate(pattern);
     }
   } catch (e) {}
 };
@@ -118,9 +118,9 @@ export function initScreen() {
   elWrap = document.getElementById('scorewrap');
   elArcFg = document.querySelector('#arc .fg');
   {
-    const c0 = document.getElementById('chips0');
-    if (c0) {
-      c0.innerHTML = chipsHTML();
+    const chipsContainer = document.getElementById('chips0');
+    if (chipsContainer) {
+      chipsContainer.innerHTML = chipsHTML();
     }
   }
   elHud = document.getElementById('hud');

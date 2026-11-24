@@ -4813,9 +4813,9 @@ const CHEV_R =
   }
   function refreshChips() {
     document.querySelectorAll(".chip").forEach(
-      (c) => c.classList.toggle(
+      (chip) => chip.classList.toggle(
         "on",
-        c.dataset.mode ? c.dataset.mode === hudMode : c.dataset.music === musicStyle
+        chip.dataset.mode ? chip.dataset.mode === hudMode : chip.dataset.music === musicStyle
       )
     );
   }
@@ -4834,9 +4834,9 @@ const CHEV_R =
   var SUN = 16;
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
-    const r = cvs.getBoundingClientRect();
-    W = r.width;
-    H = r.height;
+    const rect = cvs.getBoundingClientRect();
+    W = rect.width;
+    H = rect.height;
     cvs.width = Math.round(W * DPR);
     cvs.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -4845,17 +4845,17 @@ const CHEV_R =
     CY = H * 0.62;
   }
   var BONE = "#ece6d8";
-  function rgba(hex, a) {
-    const n = parseInt(hex.slice(1), 16);
-    return "rgba(" + (n >> 16) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")";
+  function rgba(hexColor, alpha) {
+    const rgb = parseInt(hexColor.slice(1), 16);
+    return "rgba(" + (rgb >> 16) + "," + (rgb >> 8 & 255) + "," + (rgb & 255) + "," + alpha + ")";
   }
   var stars;
   var frac = (x) => x - Math.floor(x);
-  var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  var buzz = (p) => {
+  var clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  var buzz = (pattern) => {
     try {
       if (navigator.vibrate) {
-        navigator.vibrate(p);
+        navigator.vibrate(pattern);
       }
     } catch (e) {
     }
@@ -4870,9 +4870,9 @@ const CHEV_R =
     elWrap = document.getElementById("scorewrap");
     elArcFg = document.querySelector("#arc .fg");
     {
-      const c0 = document.getElementById("chips0");
-      if (c0) {
-        c0.innerHTML = chipsHTML();
+      const chipsContainer = document.getElementById("chips0");
+      if (chipsContainer) {
+        chipsContainer.innerHTML = chipsHTML();
       }
     }
     elHud = document.getElementById("hud");
