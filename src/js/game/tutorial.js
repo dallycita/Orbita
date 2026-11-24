@@ -49,20 +49,20 @@ import { emit, on } from '../core/events.js';
  * @param {number} x Posición horizontal del choque, en unidades del mundo.
  * @param {number} y Posición vertical del choque, en unidades del mundo.
  */
-function tutRespawn(x, y) {
+function respawnInTutorial(x, y) {
   setState('dead');
   setFlash(0.4);
   setShake(reduceMotion ? 0 : 6);
   buzz(30);
   noise(0.35, 3000, 200, 0.35, 'lowpass');
   for (let i = 0; i < 24; i++) {
-    const a = Math.random() * Math.PI * 2,
-      v = 40 + Math.random() * 120;
+    const angle = Math.random() * Math.PI * 2,
+      speed = 40 + Math.random() * 120;
     effects.particles.push({
       x,
       y,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
       life: 0.6 + Math.random() * 0.4,
       col: ['#2b63c9', '#4fa35a', '#ffffff', '#8fd0ff'][i % 4],
       s: 2 + Math.random() * 2,
@@ -155,7 +155,7 @@ function startTutorial() {
 export function initTutorial() {
   // la partida avisa cuando, en el tutorial, se gana o se choca
   on('tutorialWin', tutorialWin);
-  on('tutorialRespawn', tutRespawn);
+  on('tutorialRespawn', respawnInTutorial);
 }
 
 export { startTutorial };
