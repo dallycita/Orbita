@@ -7315,48 +7315,48 @@ const CHEV_R =
   }
 
   // src/js/audio/music-player.js
-  function scheduleStep(s, t0) {
+  function scheduleStep(stepIndex, startTime) {
     if (musicStyle === "espacial" && state === "play" && run.level >= SW_AT) {
-      if (!riserOn && s % 32 === 16) {
+      if (!riserOn && stepIndex % 32 === 16) {
         setRiserOn(true);
-        riser(t0, 16 * STEP);
-      } else if (riserOn && s % 32 === 0) {
+        riser(startTime, 16 * STEP);
+      } else if (riserOn && stepIndex % 32 === 0) {
         setRiserOn(false);
         setMusicStyle("synthwave");
-        impact(t0);
-        setSwitchAt(t0);
+        impact(startTime);
+        setSwitchAt(startTime);
         setSwitchMsg("¡A toda velocidad!");
       }
     }
     if (musicStyle !== "espacial" && musicStyle !== "synthwave" && musicStyle !== "phonk" && state === "play" && run.level >= 31 && !andFast) {
-      if (!riserOn && s % 32 === 16) {
+      if (!riserOn && stepIndex % 32 === 16) {
         setRiserOn(true);
-        riser(t0, 16 * STEP);
-      } else if (riserOn && s % 32 === 0) {
+        riser(startTime, 16 * STEP);
+      } else if (riserOn && stepIndex % 32 === 0) {
         setRiserOn(false);
         setAndFast(true);
-        impact(t0);
-        setSwitchAt(t0);
+        impact(startTime);
+        setSwitchAt(startTime);
         setSwitchMsg("¡Ya casi!");
       }
     }
     if (musicStyle === "cosmos") {
-      stepCosmos(s, t0);
+      stepCosmos(stepIndex, startTime);
     } else if (musicStyle.startsWith("gal")) {
-      stepGalaxy(s, t0, GAL_CFG[+musicStyle.slice(3)]);
+      stepGalaxy(stepIndex, startTime, GAL_CFG[+musicStyle.slice(3)]);
     } else if (musicStyle === "magallanes") {
-      stepMagallanes(s, t0);
+      stepMagallanes(stepIndex, startTime);
     } else if (musicStyle === "andromeda") {
-      stepAndromeda(s, t0);
+      stepAndromeda(stepIndex, startTime);
     } else if (musicStyle === "synthwave") {
-      stepSynthwave(s, t0);
+      stepSynthwave(stepIndex, startTime);
     } else if (musicStyle === "phonk") {
-      stepPhonk(s, t0);
+      stepPhonk(stepIndex, startTime);
     } else {
-      stepEspacial(s, t0);
+      stepEspacial(stepIndex, startTime);
     }
   }
-  function tick() {
+  function scheduleUpcomingSteps() {
     if (!AC || !musicOn) {
       return;
     }
@@ -7388,83 +7388,83 @@ const CHEV_R =
       setNextT(AC.currentTime + 0.08);
       setKickQueue([]);
       setMusicStart(nextT);
-      const n = AC.currentTime;
-      musicBus.gain.cancelScheduledValues(n);
-      musicBus.gain.setValueAtTime(1e-4, n);
-      musicBus.gain.exponentialRampToValueAtTime(0.55, n + 0.25);
+      const now = AC.currentTime;
+      musicBus.gain.cancelScheduledValues(now);
+      musicBus.gain.setValueAtTime(1e-4, now);
+      musicBus.gain.exponentialRampToValueAtTime(0.55, now + 0.25);
       if (!schedTimer) {
-        setSchedTimer(setInterval(tick, 25));
+        setSchedTimer(setInterval(scheduleUpcomingSteps, 25));
       }
-      galAmbience(musicStyle === "andromeda");
+      setAndromedaAmbience(musicStyle === "andromeda");
       if (hzS) {
         hzS.crashed = false;
       }
       tensionOn();
-      tick();
+      scheduleUpcomingSteps();
     } catch (e) {
     }
   }
-  var galAmb = null;
-  function galAmbience(on2) {
+  var andromedaAmbience = null;
+  function setAndromedaAmbience(isOn) {
     if (!AC) {
       return;
     }
     try {
-      const n = AC.currentTime;
-      if (galAmb) {
-        const a = galAmb;
-        galAmb = null;
-        a.g.gain.cancelScheduledValues(n);
-        a.g.gain.setValueAtTime(Math.max(a.g.gain.value, 1e-4), n);
-        a.g.gain.exponentialRampToValueAtTime(1e-4, n + 0.6);
-        a.nodes.forEach((o) => {
+      const now = AC.currentTime;
+      if (andromedaAmbience) {
+        const fadingAmbience = andromedaAmbience;
+        andromedaAmbience = null;
+        fadingAmbience.g.gain.cancelScheduledValues(now);
+        fadingAmbience.g.gain.setValueAtTime(Math.max(fadingAmbience.g.gain.value, 1e-4), now);
+        fadingAmbience.g.gain.exponentialRampToValueAtTime(1e-4, now + 0.6);
+        fadingAmbience.nodes.forEach((node) => {
           try {
-            o.stop(n + 0.7);
+            node.stop(now + 0.7);
           } catch (e) {
           }
         });
       }
-      if (!on2) {
+      if (!isOn) {
         return;
       }
       const g = AC.createGain();
-      g.gain.setValueAtTime(1e-4, n);
-      g.gain.exponentialRampToValueAtTime(0.22, n + 3);
+      g.gain.setValueAtTime(1e-4, now);
+      g.gain.exponentialRampToValueAtTime(0.22, now + 3);
       g.connect(musVol || master);
-      const nodes = [], lp = AC.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 900;
-      lp.connect(g);
-      for (const [f, gn, rate] of [
+      const nodes = [], lowpass = AC.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = 900;
+      lowpass.connect(g);
+      for (const [frequency, baseGain, lfoRate] of [
         [ROOT_A / 8, 0.35, 0.05],
         [ROOT_A / 8 * 1.5, 0.18, 0.07],
         [ROOT_A / 2 * 2, 0.03, 0.11],
         [ROOT_A / 2 * 2.52, 0.025, 0.09],
         [ROOT_A / 2 * 3, 0.02, 0.13]
       ]) {
-        const o = AC.createOscillator(), og = AC.createGain(), l = AC.createOscillator(), lg = AC.createGain();
-        o.type = "sine";
-        o.frequency.value = f;
-        og.gain.value = gn;
-        l.frequency.value = rate;
-        lg.gain.value = gn * 0.8;
-        l.connect(lg);
-        lg.connect(og.gain);
-        o.connect(og);
-        og.connect(lp);
-        og.connect(echoBus());
-        o.start(n);
-        l.start(n);
-        nodes.push(o, l);
+        const osc = AC.createOscillator(), oscGain = AC.createGain(), lfo = AC.createOscillator(), lfoGain = AC.createGain();
+        osc.type = "sine";
+        osc.frequency.value = frequency;
+        oscGain.gain.value = baseGain;
+        lfo.frequency.value = lfoRate;
+        lfoGain.gain.value = baseGain * 0.8;
+        lfo.connect(lfoGain);
+        lfoGain.connect(oscGain.gain);
+        osc.connect(oscGain);
+        oscGain.connect(lowpass);
+        oscGain.connect(echoBus());
+        osc.start(now);
+        lfo.start(now);
+        nodes.push(osc, lfo);
       }
-      galAmb = { g, nodes };
+      andromedaAmbience = { g, nodes };
     } catch (e) {
     }
   }
-  function stopMusic(quick) {
-    galAmbience(false);
+  function stopMusic(isQuick) {
+    setAndromedaAmbience(false);
     try {
-      hzDroneStop(quick);
+      hzDroneStop(isQuick);
     } catch (e) {
     }
     if (!AC) {
@@ -7472,10 +7472,10 @@ const CHEV_R =
     }
     try {
       setMusicOn(false);
-      const n = AC.currentTime;
-      musicBus.gain.cancelScheduledValues(n);
-      musicBus.gain.setValueAtTime(Math.max(musicBus.gain.value, 1e-4), n);
-      musicBus.gain.exponentialRampToValueAtTime(1e-4, n + (quick ? 0.06 : 0.35));
+      const now = AC.currentTime;
+      musicBus.gain.cancelScheduledValues(now);
+      musicBus.gain.setValueAtTime(Math.max(musicBus.gain.value, 1e-4), now);
+      musicBus.gain.exponentialRampToValueAtTime(1e-4, now + (isQuick ? 0.06 : 0.35));
     } catch (e) {
     }
   }
@@ -17789,7 +17789,7 @@ const CHEV_R =
     }
     const start2 = misCount.v, end = MIS.polvo, steps = Math.min(end - start2, 24), t0 = performance.now() + 520, D = 700 + steps * 25;
     let lastStep = -1;
-    const tick2 = (now) => {
+    const tick = (now) => {
       const k = Math.max(0, Math.min(1, (now - t0) / D)), v = Math.round(start2 + (end - start2) * k), st = Math.floor(k * steps);
       const el = elMis.querySelector && elMis.querySelector(".mpv");
       if (el) {
@@ -17810,7 +17810,7 @@ const CHEV_R =
         }
       }
       if (k < 1) {
-        misCount.raf = requestAnimationFrame(tick2);
+        misCount.raf = requestAnimationFrame(tick);
       } else {
         misCount.v = null;
         const w = elMis.querySelector && elMis.querySelector(".mwal .c");
@@ -17831,7 +17831,7 @@ const CHEV_R =
       }
     };
     cancelAnimationFrame(misCount.raf);
-    misCount.raf = requestAnimationFrame(tick2);
+    misCount.raf = requestAnimationFrame(tick);
   }
   function misSwipe() {
     const pn = elMis.querySelector && elMis.querySelector(".mpanel");

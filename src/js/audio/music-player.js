@@ -45,19 +45,19 @@ import { tutorialState } from '../core/run-state.js';
  * Programa un paso de la música del estilo actual. A cierta altura de la partida lanza un
  * crescendo y cambia a una versión más rápida (synthwave, o el modo rápido de las galaxias).
  *
- * @param {number} s Número de paso, de 0 a 127.
- * @param {number} t0 Momento en que suena, en segundos del reloj de Web Audio.
+ * @param {number} stepIndex Número de paso, de 0 a 127.
+ * @param {number} startTime Momento en que suena, en segundos del reloj de Web Audio.
  */
-function scheduleStep(s, t0) {
+function scheduleStep(stepIndex, startTime) {
   if (musicStyle === 'espacial' && state === 'play' && run.level >= SW_AT) {
-    if (!riserOn && s % 32 === 16) {
+    if (!riserOn && stepIndex % 32 === 16) {
       setRiserOn(true);
-      riser(t0, 16 * STEP);
-    } else if (riserOn && s % 32 === 0) {
+      riser(startTime, 16 * STEP);
+    } else if (riserOn && stepIndex % 32 === 0) {
       setRiserOn(false);
       setMusicStyle('synthwave');
-      impact(t0);
-      setSwitchAt(t0);
+      impact(startTime);
+      setSwitchAt(startTime);
       setSwitchMsg('¡A toda velocidad!');
     }
   }
@@ -69,38 +69,38 @@ function scheduleStep(s, t0) {
     run.level >= 31 &&
     !andFast
   ) {
-    if (!riserOn && s % 32 === 16) {
+    if (!riserOn && stepIndex % 32 === 16) {
       setRiserOn(true);
-      riser(t0, 16 * STEP);
-    } else if (riserOn && s % 32 === 0) {
+      riser(startTime, 16 * STEP);
+    } else if (riserOn && stepIndex % 32 === 0) {
       setRiserOn(false);
       setAndFast(true);
-      impact(t0);
-      setSwitchAt(t0);
+      impact(startTime);
+      setSwitchAt(startTime);
       setSwitchMsg('¡Ya casi!');
     }
   }
   if (musicStyle === 'cosmos') {
-    stepCosmos(s, t0);
+    stepCosmos(stepIndex, startTime);
   } else if (musicStyle.startsWith('gal')) {
-    stepGalaxy(s, t0, GAL_CFG[+musicStyle.slice(3)]);
+    stepGalaxy(stepIndex, startTime, GAL_CFG[+musicStyle.slice(3)]);
   } else if (musicStyle === 'magallanes') {
-    stepMagallanes(s, t0);
+    stepMagallanes(stepIndex, startTime);
   } else if (musicStyle === 'andromeda') {
-    stepAndromeda(s, t0);
+    stepAndromeda(stepIndex, startTime);
   } else if (musicStyle === 'synthwave') {
-    stepSynthwave(s, t0);
+    stepSynthwave(stepIndex, startTime);
   } else if (musicStyle === 'phonk') {
-    stepPhonk(s, t0);
+    stepPhonk(stepIndex, startTime);
   } else {
-    stepEspacial(s, t0);
+    stepEspacial(stepIndex, startTime);
   }
 }
 /**
  * Programa los pasos que caen en los próximos 0,12 segundos; se llama cada 25 ms. Si el reloj
  * se atrasó (pestaña en segundo plano), salta al presente en lugar de tocar todo de golpe.
  */
-function tick() {
+function scheduleUpcomingSteps() {
   if (!AC || !musicOn) {
     return;
   }
@@ -140,104 +140,104 @@ function startMusic() {
     setNextT(AC.currentTime + 0.08);
     setKickQueue([]);
     setMusicStart(nextT);
-    const n = AC.currentTime;
-    musicBus.gain.cancelScheduledValues(n);
-    musicBus.gain.setValueAtTime(0.0001, n);
-    musicBus.gain.exponentialRampToValueAtTime(0.55, n + 0.25);
+    const now = AC.currentTime;
+    musicBus.gain.cancelScheduledValues(now);
+    musicBus.gain.setValueAtTime(0.0001, now);
+    musicBus.gain.exponentialRampToValueAtTime(0.55, now + 0.25);
     if (!schedTimer) {
-      setSchedTimer(setInterval(tick, 25));
+      setSchedTimer(setInterval(scheduleUpcomingSteps, 25));
     }
-    galAmbience(musicStyle === 'andromeda');
+    setAndromedaAmbience(musicStyle === 'andromeda');
     if (hzS) {
       hzS.crashed = false;
     }
     tensionOn();
-    tick();
+    scheduleUpcomingSteps();
   } catch (e) {}
 }
-let galAmb = null; // ambiente de Andrómeda sonando: {g, nodes}
+let andromedaAmbience = null; // ambiente de Andrómeda sonando: {g, nodes}
 /**
  * Enciende o apaga el ambiente grave de Andrómeda: cinco tonos que respiran lentamente.
  *
- * @param {boolean} on true para encender, false para apagar con un fundido de 0,6 segundos.
+ * @param {boolean} isOn true para encender, false para apagar con un fundido de 0,6 segundos.
  */
-function galAmbience(on) {
+function setAndromedaAmbience(isOn) {
   if (!AC) {
     return;
   }
   try {
-    const n = AC.currentTime;
-    if (galAmb) {
-      const a = galAmb;
-      galAmb = null;
-      a.g.gain.cancelScheduledValues(n);
-      a.g.gain.setValueAtTime(Math.max(a.g.gain.value, 0.0001), n);
-      a.g.gain.exponentialRampToValueAtTime(0.0001, n + 0.6);
-      a.nodes.forEach(o => {
+    const now = AC.currentTime;
+    if (andromedaAmbience) {
+      const fadingAmbience = andromedaAmbience;
+      andromedaAmbience = null;
+      fadingAmbience.g.gain.cancelScheduledValues(now);
+      fadingAmbience.g.gain.setValueAtTime(Math.max(fadingAmbience.g.gain.value, 0.0001), now);
+      fadingAmbience.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+      fadingAmbience.nodes.forEach(node => {
         try {
-          o.stop(n + 0.7);
+          node.stop(now + 0.7);
         } catch (e) {}
       });
     }
-    if (!on) {
+    if (!isOn) {
       return;
     }
     const g = AC.createGain();
-    g.gain.setValueAtTime(0.0001, n);
-    g.gain.exponentialRampToValueAtTime(0.22, n + 3);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.22, now + 3);
     g.connect(musVol || master);
     const nodes = [],
-      lp = AC.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 900;
-    lp.connect(g);
-    for (const [f, gn, rate] of [
+      lowpass = AC.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = 900;
+    lowpass.connect(g);
+    for (const [frequency, baseGain, lfoRate] of [
       [ROOT_A / 8, 0.35, 0.05],
       [(ROOT_A / 8) * 1.5, 0.18, 0.07],
       [(ROOT_A / 2) * 2.0, 0.03, 0.11],
       [(ROOT_A / 2) * 2.52, 0.025, 0.09],
       [(ROOT_A / 2) * 3.0, 0.02, 0.13],
     ]) {
-      const o = AC.createOscillator(),
-        og = AC.createGain(),
-        l = AC.createOscillator(),
-        lg = AC.createGain();
-      o.type = 'sine';
-      o.frequency.value = f;
-      og.gain.value = gn;
-      l.frequency.value = rate;
-      lg.gain.value = gn * 0.8;
-      l.connect(lg);
-      lg.connect(og.gain);
-      o.connect(og);
-      og.connect(lp);
-      og.connect(echoBus());
-      o.start(n);
-      l.start(n);
-      nodes.push(o, l);
+      const osc = AC.createOscillator(),
+        oscGain = AC.createGain(),
+        lfo = AC.createOscillator(),
+        lfoGain = AC.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = frequency;
+      oscGain.gain.value = baseGain;
+      lfo.frequency.value = lfoRate;
+      lfoGain.gain.value = baseGain * 0.8;
+      lfo.connect(lfoGain);
+      lfoGain.connect(oscGain.gain);
+      osc.connect(oscGain);
+      oscGain.connect(lowpass);
+      oscGain.connect(echoBus());
+      osc.start(now);
+      lfo.start(now);
+      nodes.push(osc, lfo);
     }
-    galAmb = { g, nodes };
+    andromedaAmbience = { g, nodes };
   } catch (e) {}
 }
 /**
  * Detiene la música con un fundido.
  *
- * @param {boolean} [quick] true para un corte casi inmediato (0,06 s en vez de 0,35 s).
+ * @param {boolean} [isQuick] true para un corte casi inmediato (0,06 s en vez de 0,35 s).
  */
-function stopMusic(quick) {
-  galAmbience(false);
+function stopMusic(isQuick) {
+  setAndromedaAmbience(false);
   try {
-    hzDroneStop(quick);
+    hzDroneStop(isQuick);
   } catch (e) {}
   if (!AC) {
     return;
   }
   try {
     setMusicOn(false);
-    const n = AC.currentTime;
-    musicBus.gain.cancelScheduledValues(n);
-    musicBus.gain.setValueAtTime(Math.max(musicBus.gain.value, 0.0001), n);
-    musicBus.gain.exponentialRampToValueAtTime(0.0001, n + (quick ? 0.06 : 0.35));
+    const now = AC.currentTime;
+    musicBus.gain.cancelScheduledValues(now);
+    musicBus.gain.setValueAtTime(Math.max(musicBus.gain.value, 0.0001), now);
+    musicBus.gain.exponentialRampToValueAtTime(0.0001, now + (isQuick ? 0.06 : 0.35));
   } catch (e) {}
 }
 
