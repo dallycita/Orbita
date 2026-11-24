@@ -18,39 +18,42 @@ import { doblesHechos } from '../game/progress.js';
  * @param {number} y Posición vertical, en píxeles de pantalla.
  * @param {number} r Radio, en píxeles de pantalla.
  * @param {number} seed Semilla que elige la forma.
- * @param {number} rot Giro, en radianes.
- * @param {string} col Color CSS de respaldo.
+ * @param {number} rotation Giro, en radianes.
+ * @param {string} color Color CSS de respaldo.
  * @param {number} alpha Opacidad, de 0 a 1.
  */
-function drawAst(x, y, r, seed, rot, col, alpha) {
-  let sc = 1;
+function drawAst(x, y, r, seed, rotation, color, alpha) {
+  let pixelScale = 1;
   try {
-    const m = ctx.getTransform && ctx.getTransform();
-    sc = m ? Math.hypot(m.a, m.b) : window.devicePixelRatio || 1;
+    const transform = ctx.getTransform && ctx.getTransform();
+    pixelScale = transform ? Math.hypot(transform.a, transform.b) : window.devicePixelRatio || 1;
   } catch (e) {}
-  const rp = AST_B.find(v => v >= r * sc) || AST_B[AST_B.length - 1],
+  const spriteRadius =
+      ASTEROID_SPRITE_RADII.find(size => size >= r * pixelScale) ||
+      ASTEROID_SPRITE_RADII[ASTEROID_SPRITE_RADII.length - 1],
     shape = Math.floor(frac(Math.abs(seed) * 0.137) * 8),
-    fr =
-      Math.floor(((((rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2)) * 12) %
-      12;
-  const spr = astSprite(shape, fr, rp);
-  if (!spr) {
+    frameIndex =
+      Math.floor(
+        ((((rotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2)) * 12,
+      ) % 12;
+  const sprite = getAsteroidSprite(shape, frameIndex, spriteRadius);
+  if (!sprite) {
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = col;
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     return;
   }
-  const aC = Math.atan2(CY - y, CX - x),
-    w = (spr.width / sc) * ((r * sc) / rp);
+  const angleToCenter = Math.atan2(CY - y, CX - x),
+    drawSize = (sprite.width / pixelScale) * ((r * pixelScale) / spriteRadius);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(x, y);
-  ctx.rotate(aC - Math.PI / 2);
-  ctx.drawImage(spr, -w / 2, -w / 2, w, w);
+  ctx.rotate(angleToCenter - Math.PI / 2);
+  ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
   ctx.restore();
 }
 
@@ -65,16 +68,16 @@ function drawPowerAura(px, py) {
   if (run.charge < chargeMax()) {
     return;
   }
-  const rad = PR * S * 1.15 * sizeK(),
+  const planetRadius = PR * S * 1.15 * sizeK(),
     beat = 0.5 + 0.5 * Math.sin(effects.readyT * 6),
-    R = rad * (2.1 + 0.35 * beat);
-  const g = ctx.createRadialGradient(px, py, rad * 0.8, px, py, R);
-  if (g && g.addColorStop) {
-    g.addColorStop(0, 'rgba(255,211,107,' + (0.55 + 0.25 * beat) + ')');
-    g.addColorStop(1, 'rgba(255,160,60,0)');
-    ctx.fillStyle = g;
+    auraRadius = planetRadius * (2.1 + 0.35 * beat);
+  const glow = ctx.createRadialGradient(px, py, planetRadius * 0.8, px, py, auraRadius);
+  if (glow && glow.addColorStop) {
+    glow.addColorStop(0, 'rgba(255,211,107,' + (0.55 + 0.25 * beat) + ')');
+    glow.addColorStop(1, 'rgba(255,160,60,0)');
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(px, py, R, 0, Math.PI * 2);
+    ctx.arc(px, py, auraRadius, 0, Math.PI * 2);
     ctx.fill();
   }
   if (effects.chargeFlash > 0) {
@@ -82,7 +85,7 @@ function drawPowerAura(px, py) {
     ctx.strokeStyle = '#fff1c4';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(px, py, rad * (1.3 + (1 - effects.chargeFlash) * 2.5), 0, Math.PI * 2);
+    ctx.arc(px, py, planetRadius * (1.3 + (1 - effects.chargeFlash) * 2.5), 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
@@ -94,42 +97,42 @@ function drawPowerAura(px, py) {
  *
  * @param {number} px Posición horizontal del planeta, en píxeles de pantalla.
  * @param {number} py Posición vertical del planeta, en píxeles de pantalla.
- * @param {number} z Zoom de la escena (no se usa).
+ * @param {number} zoom Zoom de la escena (no se usa).
  */
-function drawCharge(px, py, z) {
-  const rad = PR * S * 1.15 * sizeK(),
-    cm = chargeMax(),
-    ready = run.charge >= cm,
-    R = rad + 5,
+function drawCharge(px, py, zoom) {
+  const planetRadius = PR * S * 1.15 * sizeK(),
+    maxCharge = chargeMax(),
+    isReady = run.charge >= maxCharge,
+    ringRadius = planetRadius + 5,
     gap = 0.22,
-    seg = (Math.PI * 2) / cm;
+    segmentAngle = (Math.PI * 2) / maxCharge;
   ctx.lineCap = 'round';
-  if (cm > 6) {
+  if (maxCharge > 6) {
     // Con muchos Perfectos (Plutón) un solo arco que se llena se lee mejor que muchas rayitas.
-    const fl = Math.max(...pipFlash),
-      a0 = -Math.PI / 2,
-      a1 = a0 + Math.PI * 2 * Math.min(1, run.charge / cm);
+    const flash = Math.max(...pipFlash),
+      startAngle = -Math.PI / 2,
+      endAngle = startAngle + Math.PI * 2 * Math.min(1, run.charge / maxCharge);
     ctx.globalAlpha = 0.22;
     ctx.strokeStyle = BONE;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(px, py, R, 0, Math.PI * 2);
+    ctx.arc(px, py, ringRadius, 0, Math.PI * 2);
     ctx.stroke();
     if (run.charge > 0) {
-      ctx.globalAlpha = ready ? 0.95 : 0.85;
+      ctx.globalAlpha = isReady ? 0.95 : 0.85;
       ctx.strokeStyle = '#ffd36b';
-      ctx.lineWidth = 2.6 + fl * 2.2;
+      ctx.lineWidth = 2.6 + flash * 2.2;
       ctx.beginPath();
-      ctx.arc(px, py, R + fl * 1.5, a0, a1);
+      ctx.arc(px, py, ringRadius + flash * 1.5, startAngle, endAngle);
       ctx.stroke();
-      if (!ready) {
+      if (!isReady) {
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = '#fff4cf';
         ctx.beginPath();
         ctx.arc(
-          px + Math.cos(a1) * (R + fl * 1.5),
-          py + Math.sin(a1) * (R + fl * 1.5),
-          1.8 + fl * 1.5,
+          px + Math.cos(endAngle) * (ringRadius + flash * 1.5),
+          py + Math.sin(endAngle) * (ringRadius + flash * 1.5),
+          1.8 + flash * 1.5,
           0,
           Math.PI * 2,
         );
@@ -137,55 +140,55 @@ function drawCharge(px, py, z) {
       }
     }
   } else {
-    for (let i = 0; i < cm; i++) {
-      const a0 = -Math.PI / 2 + i * seg + gap / 2,
-        a1 = a0 + seg - gap,
-        on = i < run.charge;
-      ctx.globalAlpha = on ? (ready ? 0.95 : 0.85) : 0.22;
-      ctx.strokeStyle = on ? '#ffd36b' : BONE;
+    for (let i = 0; i < maxCharge; i++) {
+      const startAngle = -Math.PI / 2 + i * segmentAngle + gap / 2,
+        endAngle = startAngle + segmentAngle - gap,
+        isFilled = i < run.charge;
+      ctx.globalAlpha = isFilled ? (isReady ? 0.95 : 0.85) : 0.22;
+      ctx.strokeStyle = isFilled ? '#ffd36b' : BONE;
       ctx.lineWidth = 2.6 + pipFlash[i] * 2.2;
       ctx.beginPath();
-      ctx.arc(px, py, R + pipFlash[i] * 2, a0, a1);
+      ctx.arc(px, py, ringRadius + pipFlash[i] * 2, startAngle, endAngle);
       ctx.stroke();
     }
   }
-  if (ready && Math.random() < 0.5) {
+  if (isReady && Math.random() < 0.5) {
     // estela de chispas doradas que salen del planeta
-    const a = Math.random() * Math.PI * 2,
-      wx = (px - CX) / S,
-      wy = (py - CY) / S;
+    const angle = Math.random() * Math.PI * 2,
+      worldX = (px - CX) / S,
+      worldY = (py - CY) / S;
     effects.particles.push({
-      x: wx + Math.cos(a) * PR * 1.1,
-      y: wy + Math.sin(a) * PR * 1.1,
-      vx: Math.cos(a) * 25,
-      vy: Math.sin(a) * 25 + 20,
+      x: worldX + Math.cos(angle) * PR * 1.1,
+      y: worldY + Math.sin(angle) * PR * 1.1,
+      vx: Math.cos(angle) * 25,
+      vy: Math.sin(angle) * 25 + 20,
       life: 0.5 + Math.random() * 0.4,
       col: Math.random() < 0.5 ? '#ffd36b' : '#ffb34d',
       s: 1 + Math.random() * 1.6,
     });
   }
   // Mientras se aprende el salto doble (menos de 3 usados), una flecha sube sobre el planeta.
-  const learn = !tutorialState.tutorial && doblesHechos < 3;
-  if (ready && (learn || tutorialState.hintT > 0) && !wh && !whShock && !bend.on) {
-    const a0 = learn ? 1 : Math.min(1, tutorialState.hintT),
-      cyc = (time.t * 1.4) % 1,
-      y0 = py - rad - 12;
+  const isLearning = !tutorialState.tutorial && doblesHechos < 3;
+  if (isReady && (isLearning || tutorialState.hintT > 0) && !wh && !whShock && !bend.on) {
+    const arrowAlpha = isLearning ? 1 : Math.min(1, tutorialState.hintT),
+      cycle = (time.t * 1.4) % 1,
+      arrowBaseY = py - planetRadius - 12;
     for (let k = 0; k < 2; k++) {
-      const ph = (cyc + k * 0.5) % 1,
-        yy = y0 - ph * 22,
-        al = Math.sin(Math.PI * ph);
-      ctx.globalAlpha = a0 * al * 0.95;
+      const phase = (cycle + k * 0.5) % 1,
+        arrowY = arrowBaseY - phase * 22,
+        alpha = Math.sin(Math.PI * phase);
+      ctx.globalAlpha = arrowAlpha * alpha * 0.95;
       ctx.strokeStyle = '#ffd36b';
       ctx.lineWidth = 2.2;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(px - 6, yy + 3);
-      ctx.lineTo(px, yy - 3);
-      ctx.lineTo(px + 6, yy + 3);
+      ctx.moveTo(px - 6, arrowY + 3);
+      ctx.lineTo(px, arrowY - 3);
+      ctx.lineTo(px + 6, arrowY + 3);
       ctx.stroke();
     }
-    if (learn) {
+    if (isLearning) {
       ctx.globalAlpha = 0.9;
       ctx.fillStyle = '#ffd36b';
       ctx.textAlign = 'center';
@@ -194,7 +197,7 @@ function drawCharge(px, py, z) {
       if (ctx.letterSpacing !== undefined) {
         ctx.letterSpacing = '2px';
       }
-      ctx.fillText('DESLIZA', px, y0 - 30);
+      ctx.fillText('DESLIZA', px, arrowBaseY - 30);
       if (ctx.letterSpacing !== undefined) {
         ctx.letterSpacing = '0px';
       }
@@ -206,13 +209,13 @@ function drawCharge(px, py, z) {
 // Asteroides en 3D con WebGL, con la misma luz cálida del disco del agujero negro que los
 // planetas. Cada roca es un elipsoide deformado con ruido, con cráteres hundidos de borde
 // levantado, calculado con trazado de rayos.
-const ASTGL = (() => {
-  let cv = null,
+const asteroidGL = (() => {
+  let canvas = null,
     gl = null,
-    pr = null,
-    U = {},
-    ok = null;
-  const FS = `precision highp float;
+    program = null,
+    uniforms = {},
+    isReady = null;
+  const FRAGMENT_SOURCE = `precision highp float;
     uniform vec2 uRes; uniform float uSeed, uAng; uniform vec3 uAx, uE, uLC;
     float h31(vec3 p){ p = fract(p*vec3(.1031, .11369, .13787)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y)*p.z); }
     float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
@@ -254,14 +257,14 @@ const ASTGL = (() => {
       col = col/(1. + col*.35); col = pow(col, vec3(.92));
       gl_FragColor = vec4(col, 1.);
     }`;
-  function init() {
-    if (ok !== null) {
-      return ok;
+  function initGL() {
+    if (isReady !== null) {
+      return isReady;
     }
-    ok = false;
+    isReady = false;
     try {
-      cv = document.createElement('canvas');
-      gl = cv.getContext('webgl', {
+      canvas = document.createElement('canvas');
+      gl = canvas.getContext('webgl', {
         premultipliedAlpha: false,
         preserveDrawingBuffer: true,
         antialias: false,
@@ -269,100 +272,112 @@ const ASTGL = (() => {
       if (!gl) {
         return false;
       }
-      const sh = (ty, src) => {
-        const o = gl.createShader(ty);
-        gl.shaderSource(o, src);
-        gl.compileShader(o);
-        if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) {
-          console.warn('ASTGL', gl.getShaderInfoLog(o));
+      const compileShader = (type, source) => {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          console.warn('ASTGL', gl.getShaderInfoLog(shader));
           return null;
         }
-        return o;
+        return shader;
       };
-      const v = sh(
+      const vertexShader = compileShader(
           gl.VERTEX_SHADER,
           'attribute vec2 aP; void main(){ gl_Position = vec4(aP, 0., 1.); }',
         ),
-        f = sh(gl.FRAGMENT_SHADER, FS);
-      if (!v || !f) {
+        fragmentShader = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SOURCE);
+      if (!vertexShader || !fragmentShader) {
         return false;
       }
-      pr = gl.createProgram();
-      gl.attachShader(pr, v);
-      gl.attachShader(pr, f);
-      gl.bindAttribLocation(pr, 0, 'aP');
-      gl.linkProgram(pr);
-      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+      program = gl.createProgram();
+      gl.attachShader(program, vertexShader);
+      gl.attachShader(program, fragmentShader);
+      gl.bindAttribLocation(program, 0, 'aP');
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         return false;
       }
-      const b = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       ['uRes', 'uSeed', 'uAng', 'uAx', 'uE', 'uLC'].forEach(
-        k => (U[k] = gl.getUniformLocation(pr, k)),
+        name => (uniforms[name] = gl.getUniformLocation(program, name)),
       );
-      ok = true;
+      isReady = true;
     } catch (e) {
-      ok = false;
+      isReady = false;
     }
-    return ok;
+    return isReady;
   }
   /**
    * Dibuja una roca en una imagen, a doble resolución y luego reducida para suavizar los bordes.
    *
    * @param {number} shape Forma, de 0 a 7.
    * @param {number} frame Giro, de 0 a 11 (doceavos de vuelta).
-   * @param {number} sz Lado de la imagen, en píxeles reales.
+   * @param {number} size Lado de la imagen, en píxeles reales.
    * @returns {HTMLCanvasElement|null} La imagen, o null sin WebGL.
    */
-  function bake(shape, frame, sz) {
-    if (!init()) {
+  function bake(shape, frame, size) {
+    if (!initGL()) {
       return null;
     }
-    const big = sz * 2;
-    if (cv.width !== big || cv.height !== big) {
-      cv.width = big;
-      cv.height = big;
+    const renderSize = size * 2;
+    if (canvas.width !== renderSize || canvas.height !== renderSize) {
+      canvas.width = renderSize;
+      canvas.height = renderSize;
     }
-    gl.viewport(0, 0, big, big);
+    gl.viewport(0, 0, renderSize, renderSize);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(pr);
+    gl.useProgram(program);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    const sd = shape * 7.31 + 1.7,
-      fr = x => x - Math.floor(x),
-      rnd = k => fr(Math.sin(sd * 91.7 + k * 12.9898) * 43758.5453);
-    gl.uniform2f(U.uRes, big, big);
-    gl.uniform1f(U.uSeed, sd);
-    gl.uniform1f(U.uAng, (frame / 12) * Math.PI * 2 + shape);
-    gl.uniform3f(U.uAx, 0.3 + rnd(1), 1, 0.2 + rnd(2) * 0.6);
-    gl.uniform3f(U.uE, 1.18 + 0.14 * rnd(5), 0.74 + 0.14 * rnd(3), 0.8 + 0.12 * rnd(4));
-    gl.uniform3f(U.uLC, 1.25, 0.98, 0.82);
+    const seed = shape * 7.31 + 1.7,
+      fractional = x => x - Math.floor(x),
+      random = index => fractional(Math.sin(seed * 91.7 + index * 12.9898) * 43758.5453);
+    gl.uniform2f(uniforms.uRes, renderSize, renderSize);
+    gl.uniform1f(uniforms.uSeed, seed);
+    gl.uniform1f(uniforms.uAng, (frame / 12) * Math.PI * 2 + shape);
+    gl.uniform3f(uniforms.uAx, 0.3 + random(1), 1, 0.2 + random(2) * 0.6);
+    gl.uniform3f(
+      uniforms.uE,
+      1.18 + 0.14 * random(5),
+      0.74 + 0.14 * random(3),
+      0.8 + 0.12 * random(4),
+    );
+    gl.uniform3f(uniforms.uLC, 1.25, 0.98, 0.82);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const out = document.createElement('canvas');
-    out.width = out.height = sz;
-    const g = out.getContext('2d');
-    if (!g) {
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = size;
+    const spriteCtx = sprite.getContext('2d');
+    if (!spriteCtx) {
       return null;
     }
     // Sombra suave detrás, para que la roca se despegue del cielo (como el halo de los planetas).
-    const hg = g.createRadialGradient(sz / 2, sz / 2, sz * 0.26, sz / 2, sz / 2, sz * 0.44);
-    hg.addColorStop(0, 'rgba(3,4,10,.22)');
-    hg.addColorStop(1, 'rgba(3,4,10,0)');
-    g.fillStyle = hg;
-    g.fillRect(0, 0, sz, sz);
-    g.imageSmoothingEnabled = true;
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(cv, 0, 0, sz, sz);
-    return out;
+    const shadow = spriteCtx.createRadialGradient(
+      size / 2,
+      size / 2,
+      size * 0.26,
+      size / 2,
+      size / 2,
+      size * 0.44,
+    );
+    shadow.addColorStop(0, 'rgba(3,4,10,.22)');
+    shadow.addColorStop(1, 'rgba(3,4,10,0)');
+    spriteCtx.fillStyle = shadow;
+    spriteCtx.fillRect(0, 0, size, size);
+    spriteCtx.imageSmoothingEnabled = true;
+    spriteCtx.imageSmoothingQuality = 'high';
+    spriteCtx.drawImage(canvas, 0, 0, size, size);
+    return sprite;
   }
-  return { bake, ok: () => init() };
+  return { bake, ok: () => initGL() };
 })();
 
-const AST_SPR = {};
+const asteroidSpriteCache = {};
 
-const AST_B = [8, 12, 16, 22, 30, 40, 54, 72];
+const ASTEROID_SPRITE_RADII = [8, 12, 16, 22, 30, 40, 54, 72];
 
 // radios fijos en píxeles: la memoria no crece
 /**
@@ -371,133 +386,148 @@ const AST_B = [8, 12, 16, 22, 30, 40, 54, 72];
  *
  * @param {number} shape Forma, de 0 a 7.
  * @param {number} frame Giro, de 0 a 11.
- * @param {number} rp Radio, en píxeles reales (uno de AST_B).
+ * @param {number} spriteRadius Radio, en píxeles reales (uno de ASTEROID_SPRITE_RADII).
  * @returns {HTMLCanvasElement|null} La imagen, o null si no se pudo crear.
  */
-function astSprite(shape, frame, rp) {
-  const key = shape + '_' + frame + '_' + rp;
-  if (AST_SPR[key]) {
-    return AST_SPR[key];
+function getAsteroidSprite(shape, frame, spriteRadius) {
+  const key = shape + '_' + frame + '_' + spriteRadius;
+  if (asteroidSpriteCache[key]) {
+    return asteroidSpriteCache[key];
   }
   {
-    const g3 = ASTGL.bake(shape, frame, Math.ceil(rp * 2.9) + 2);
-    if (g3) {
-      return (AST_SPR[key] = g3);
+    const bakedSprite = asteroidGL.bake(shape, frame, Math.ceil(spriteRadius * 2.9) + 2);
+    if (bakedSprite) {
+      return (asteroidSpriteCache[key] = bakedSprite);
     }
   } // sin GPU sigue el dibujo 2D de abajo
-  const sz = Math.ceil(rp * 2.9) + 2,
-    c = document.createElement('canvas');
-  c.width = c.height = sz;
-  const g = c.getContext('2d');
-  if (!g) {
+  const size = Math.ceil(spriteRadius * 2.9) + 2,
+    canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const spriteCtx = canvas.getContext('2d');
+  if (!spriteCtx) {
     return null;
   }
-  const cx = sz / 2,
-    cy = sz / 2,
-    rot = (frame / 12) * Math.PI * 2,
+  const cx = size / 2,
+    cy = size / 2,
+    rotation = (frame / 12) * Math.PI * 2,
     seed = shape * 7.31 + 1.7,
-    N = 13,
-    pts = [];
-  const rnd = k => frac(Math.sin(seed * 91.7 + k * 12.9898) * 43758.5453);
-  const el = 0.8 + 0.14 * rnd(99); // roca alargada tipo papa, no bola
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2,
-      k = rp * (0.92 + 0.2 * rnd(i) + 0.08 * Math.sin(a * 3 + seed)),
-      lx = Math.cos(a) * k,
-      ly = Math.sin(a) * k * el;
-    pts.push([
-      cx + lx * Math.cos(rot) - ly * Math.sin(rot),
-      cy + lx * Math.sin(rot) + ly * Math.cos(rot),
+    pointCount = 13,
+    points = [];
+  const random = index => frac(Math.sin(seed * 91.7 + index * 12.9898) * 43758.5453);
+  const elongation = 0.8 + 0.14 * random(99); // roca alargada tipo papa, no bola
+  for (let i = 0; i < pointCount; i++) {
+    const angle = (i / pointCount) * Math.PI * 2,
+      radius = spriteRadius * (0.92 + 0.2 * random(i) + 0.08 * Math.sin(angle * 3 + seed)),
+      localX = Math.cos(angle) * radius,
+      localY = Math.sin(angle) * radius * elongation;
+    points.push([
+      cx + localX * Math.cos(rotation) - localY * Math.sin(rotation),
+      cy + localX * Math.sin(rotation) + localY * Math.cos(rotation),
     ]);
   }
-  const shapePath = () => {
-    g.beginPath();
-    for (let i = 0; i <= N; i++) {
-      const p0 = pts[i % N],
-        p1 = pts[(i + 1) % N],
-        mx = (p0[0] + p1[0]) / 2,
-        my = (p0[1] + p1[1]) / 2;
-      i ? g.quadraticCurveTo(p0[0], p0[1], mx, my) : g.moveTo(mx, my);
+  const traceOutline = () => {
+    spriteCtx.beginPath();
+    for (let i = 0; i <= pointCount; i++) {
+      const point = points[i % pointCount],
+        nextPoint = points[(i + 1) % pointCount],
+        midX = (point[0] + nextPoint[0]) / 2,
+        midY = (point[1] + nextPoint[1]) / 2;
+      i ? spriteCtx.quadraticCurveTo(point[0], point[1], midX, midY) : spriteCtx.moveTo(midX, midY);
     }
-    g.closePath();
+    spriteCtx.closePath();
   };
   // cuerpo: hueso cálido, la luz llega desde abajo (el disco del agujero negro)
-  shapePath();
-  const body = g.createLinearGradient(0, cy - rp, 0, cy + rp);
+  traceOutline();
+  const body = spriteCtx.createLinearGradient(0, cy - spriteRadius, 0, cy + spriteRadius);
   body.addColorStop(0, '#887f71');
   body.addColorStop(0.42, '#c6bca8');
   body.addColorStop(0.8, '#ece3d0');
   body.addColorStop(1, '#f7efdf');
-  g.fillStyle = body;
-  g.fill();
-  g.save();
-  shapePath();
-  g.clip();
+  spriteCtx.fillStyle = body;
+  spriteCtx.fill();
+  spriteCtx.save();
+  traceOutline();
+  spriteCtx.clip();
   // volumen: oscurece los bordes para que se lea redondeada
-  const vol = g.createRadialGradient(cx, cy + rp * 0.2, rp * 0.3, cx, cy, rp * 1.1);
-  vol.addColorStop(0, 'rgba(40,34,28,0)');
-  vol.addColorStop(1, 'rgba(40,34,28,.45)');
-  g.fillStyle = vol;
-  g.fillRect(0, 0, sz, sz);
+  const shading = spriteCtx.createRadialGradient(
+    cx,
+    cy + spriteRadius * 0.2,
+    spriteRadius * 0.3,
+    cx,
+    cy,
+    spriteRadius * 1.1,
+  );
+  shading.addColorStop(0, 'rgba(40,34,28,0)');
+  shading.addColorStop(1, 'rgba(40,34,28,.45)');
+  spriteCtx.fillStyle = shading;
+  spriteCtx.fillRect(0, 0, size, size);
   // grano de roca (gira con ella)
   for (let j = 0; j < 46; j++) {
-    const a = rot + rnd(200 + j) * 6.283,
-      d = rp * Math.sqrt(rnd(300 + j)),
-      x = cx + Math.cos(a) * d,
-      y = cy + Math.sin(a) * d * el,
-      s2 = Math.max(0.6, rp * (0.025 + 0.04 * rnd(400 + j)));
-    g.fillStyle = rnd(500 + j) < 0.55 ? 'rgba(60,52,44,.22)' : 'rgba(255,250,236,.18)';
-    g.beginPath();
-    g.arc(x, y, s2, 0, 6.283);
-    g.fill();
+    const angle = rotation + random(200 + j) * 6.283,
+      distance = spriteRadius * Math.sqrt(random(300 + j)),
+      x = cx + Math.cos(angle) * distance,
+      y = cy + Math.sin(angle) * distance * elongation,
+      grainSize = Math.max(0.6, spriteRadius * (0.025 + 0.04 * random(400 + j)));
+    spriteCtx.fillStyle = random(500 + j) < 0.55 ? 'rgba(60,52,44,.22)' : 'rgba(255,250,236,.18)';
+    spriteCtx.beginPath();
+    spriteCtx.arc(x, y, grainSize, 0, 6.283);
+    spriteCtx.fill();
   }
   // cráteres de tamaños distintos: sombra dentro del lado de la luz, borde iluminado del lado
   // contrario
-  const nc = 3 + Math.floor(rnd(7) * 3);
-  for (let j = 0; j < nc; j++) {
-    const a = rot + rnd(30 + j) * 6.283,
-      d = rp * (0.15 + 0.55 * rnd(40 + j)),
-      cr = rp * (j ? 0.08 + 0.13 * rnd(50 + j) : 0.2 + 0.08 * rnd(50)),
-      x = cx + Math.cos(a) * d,
-      y = cy + Math.sin(a) * d * el;
-    g.fillStyle = 'rgba(60,52,44,.22)';
-    g.beginPath();
-    g.ellipse(x, y, cr, cr * 0.85, 0, 0, 6.283);
-    g.fill();
-    g.fillStyle = 'rgba(42,36,30,.35)';
-    g.beginPath();
-    g.ellipse(x, y + cr * 0.25, cr * 0.85, cr * 0.6, 0, 0, Math.PI);
-    g.fill();
-    g.strokeStyle = 'rgba(255,248,232,.5)';
-    g.lineWidth = Math.max(0.7, cr * 0.22);
-    g.beginPath();
-    g.ellipse(x, y, cr, cr * 0.85, 0, Math.PI * 1.12, Math.PI * 1.88);
-    g.stroke();
+  const craterCount = 3 + Math.floor(random(7) * 3);
+  for (let j = 0; j < craterCount; j++) {
+    const angle = rotation + random(30 + j) * 6.283,
+      distance = spriteRadius * (0.15 + 0.55 * random(40 + j)),
+      craterRadius = spriteRadius * (j ? 0.08 + 0.13 * random(50 + j) : 0.2 + 0.08 * random(50)),
+      x = cx + Math.cos(angle) * distance,
+      y = cy + Math.sin(angle) * distance * elongation;
+    spriteCtx.fillStyle = 'rgba(60,52,44,.22)';
+    spriteCtx.beginPath();
+    spriteCtx.ellipse(x, y, craterRadius, craterRadius * 0.85, 0, 0, 6.283);
+    spriteCtx.fill();
+    spriteCtx.fillStyle = 'rgba(42,36,30,.35)';
+    spriteCtx.beginPath();
+    spriteCtx.ellipse(
+      x,
+      y + craterRadius * 0.25,
+      craterRadius * 0.85,
+      craterRadius * 0.6,
+      0,
+      0,
+      Math.PI,
+    );
+    spriteCtx.fill();
+    spriteCtx.strokeStyle = 'rgba(255,248,232,.5)';
+    spriteCtx.lineWidth = Math.max(0.7, craterRadius * 0.22);
+    spriteCtx.beginPath();
+    spriteCtx.ellipse(x, y, craterRadius, craterRadius * 0.85, 0, Math.PI * 1.12, Math.PI * 1.88);
+    spriteCtx.stroke();
   }
   // borde naranja del lado que mira al agujero negro
-  const rim = g.createLinearGradient(0, cy + rp, 0, cy + rp * 0.2);
+  const rim = spriteCtx.createLinearGradient(0, cy + spriteRadius, 0, cy + spriteRadius * 0.2);
   rim.addColorStop(0, 'rgba(255,140,60,.8)');
   rim.addColorStop(0.45, 'rgba(255,120,50,.22)');
   rim.addColorStop(1, 'rgba(255,120,50,0)');
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = rim;
-  g.fillRect(0, 0, sz, sz);
-  g.globalCompositeOperation = 'source-over';
-  g.restore();
+  spriteCtx.globalCompositeOperation = 'source-atop';
+  spriteCtx.fillStyle = rim;
+  spriteCtx.fillRect(0, 0, size, size);
+  spriteCtx.globalCompositeOperation = 'source-over';
+  spriteCtx.restore();
   // contorno: claro abajo (luz), casi invisible arriba
-  shapePath();
-  const ol = g.createLinearGradient(0, cy - rp, 0, cy + rp);
-  ol.addColorStop(0, 'rgba(255,240,220,.12)');
-  ol.addColorStop(1, 'rgba(255,200,150,.7)');
-  g.strokeStyle = ol;
-  g.lineWidth = Math.max(0.8, rp * 0.05);
-  g.stroke();
-  return (AST_SPR[key] = c);
+  traceOutline();
+  const outline = spriteCtx.createLinearGradient(0, cy - spriteRadius, 0, cy + spriteRadius);
+  outline.addColorStop(0, 'rgba(255,240,220,.12)');
+  outline.addColorStop(1, 'rgba(255,200,150,.7)');
+  spriteCtx.strokeStyle = outline;
+  spriteCtx.lineWidth = Math.max(0.8, spriteRadius * 0.05);
+  spriteCtx.stroke();
+  return (asteroidSpriteCache[key] = canvas);
 }
 
-let astPre = null;
+let prebakeQueue = null;
 
-let astPreK = '';
+let prebakeKey = '';
 
 // escala y densidad de píxeles con que se armó la cola
 /**
@@ -506,40 +536,44 @@ let astPreK = '';
  * juego. Son exactamente las mismas imágenes que se crearían al jugar.
  */
 function astPrebake() {
-  const k = S + '_' + DPR;
-  if (k !== astPreK) {
-    astPreK = k;
-    astPre = null;
+  const key = S + '_' + DPR;
+  if (key !== prebakeKey) {
+    prebakeKey = key;
+    prebakeQueue = null;
   }
-  if (!astPre) {
+  if (!prebakeQueue) {
     // Primero los tamaños de los asteroides comunes (radio 9 a 10.5, aparecen desde el 40 %);
     // después los de "Respiración" (24, se encogen hasta el 30 %), que llegan más tarde y al
     // derretirse crecen hasta el 115 %.
-    const bk = r => AST_B.find(v => v >= r) || AST_B[AST_B.length - 1],
-      full0 = bk(9 * S * DPR),
-      full1 = bk(10.5 * S * DPR),
-      top = bk(24 * S * DPR * 1.15);
-    const sizes = AST_B.filter(v => v >= full0 && v <= full1).concat(
-      AST_B.filter(v => v < full0).reverse(),
-      AST_B.filter(v => v > full1 && v <= top),
+    const spriteRadiusFor = radius =>
+        ASTEROID_SPRITE_RADII.find(size => size >= radius) ||
+        ASTEROID_SPRITE_RADII[ASTEROID_SPRITE_RADII.length - 1],
+      smallestCommon = spriteRadiusFor(9 * S * DPR),
+      largestCommon = spriteRadiusFor(10.5 * S * DPR),
+      largest = spriteRadiusFor(24 * S * DPR * 1.15);
+    const sizes = ASTEROID_SPRITE_RADII.filter(
+      size => size >= smallestCommon && size <= largestCommon,
+    ).concat(
+      ASTEROID_SPRITE_RADII.filter(size => size < smallestCommon).reverse(),
+      ASTEROID_SPRITE_RADII.filter(size => size > largestCommon && size <= largest),
     );
-    astPre = [];
-    for (const rp of sizes) {
-      for (let f = 0; f < 12; f++) {
-        for (let s = 0; s < 8; s++) {
-          astPre.push([s, f, rp]);
+    prebakeQueue = [];
+    for (const spriteRadius of sizes) {
+      for (let frameIndex = 0; frameIndex < 12; frameIndex++) {
+        for (let shape = 0; shape < 8; shape++) {
+          prebakeQueue.push([shape, frameIndex, spriteRadius]);
         }
       }
     }
   }
-  if (!astPre.length || !ASTGL.ok()) {
+  if (!prebakeQueue.length || !asteroidGL.ok()) {
     return;
   }
   const t0 = performance.now();
-  for (let n = 0; n < 4 && astPre.length && performance.now() - t0 < 3; n++) {
-    const [s, f, rp] = astPre.shift();
-    if (!AST_SPR[s + '_' + f + '_' + rp]) {
-      astSprite(s, f, rp);
+  for (let n = 0; n < 4 && prebakeQueue.length && performance.now() - t0 < 3; n++) {
+    const [shape, frameIndex, spriteRadius] = prebakeQueue.shift();
+    if (!asteroidSpriteCache[shape + '_' + frameIndex + '_' + spriteRadius]) {
+      getAsteroidSprite(shape, frameIndex, spriteRadius);
     } else {
       n--;
     }
