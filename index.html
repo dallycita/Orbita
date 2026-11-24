@@ -10852,24 +10852,24 @@ const CHEV_R =
   var flow = 0;
   var jour = 0;
   var spd = 0;
-  var band = 0;
+  var rawBand = 0;
   var bandE = 0;
-  function advanceJourney(d, speed, target) {
-    flow += d * speed;
-    spd += (Math.min(speed, 3) / 3 - spd) * Math.min(1, d * 4);
+  function advanceJourney(dt, speed, target) {
+    flow += dt * speed;
+    spd += (Math.min(speed, 3) / 3 - spd) * Math.min(1, dt * 4);
     if (target !== void 0) {
-      jour += (target - jour) * Math.min(1, d * 1.5);
+      jour += (target - jour) * Math.min(1, dt * 1.5);
     }
   }
-  function setJourneyBand(target, d) {
-    const st = d / 6;
-    band = band < target ? Math.min(target, band + st) : Math.max(target, band - st);
-    const x = band - Math.floor(band), e = x * x * (3 - 2 * x);
-    bandE = Math.floor(band) + e;
+  function setJourneyBand(target, dt) {
+    const step2 = dt / 6;
+    rawBand = rawBand < target ? Math.min(target, rawBand + step2) : Math.max(target, rawBand - step2);
+    const x = rawBand - Math.floor(rawBand), eased = x * x * (3 - 2 * x);
+    bandE = Math.floor(rawBand) + eased;
   }
   function resetJourney() {
     jour = 0;
-    band = bandE = 0;
+    rawBand = bandE = 0;
   }
 
   // src/js/game/rings.js
@@ -18929,11 +18929,11 @@ const CHEV_R =
     g.save();
     g.translate(coreX, coreY);
     g.rotate(0.66);
-    const band2 = g.createLinearGradient(0, -D * 0.32, 0, D * 0.32);
-    band2.addColorStop(0, "rgba(90,110,220,0)");
-    band2.addColorStop(0.5, "rgba(120,145,240,.2)");
-    band2.addColorStop(1, "rgba(90,110,220,0)");
-    g.fillStyle = band2;
+    const band = g.createLinearGradient(0, -D * 0.32, 0, D * 0.32);
+    band.addColorStop(0, "rgba(90,110,220,0)");
+    band.addColorStop(0.5, "rgba(120,145,240,.2)");
+    band.addColorStop(1, "rgba(90,110,220,0)");
+    g.fillStyle = band;
     g.fillRect(-D * 0.3, -D * 0.32, D * 1.8, D * 0.64);
     g.restore();
     g.save();
