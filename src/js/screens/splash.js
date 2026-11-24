@@ -2,7 +2,7 @@
  * Presentación de marca (10 s): el agujero negro se encoge hasta ser la Ó del logotipo de Órbita y
  * la Tierra escapa para ser su acento. También da el dibujo del agujero negro de la marca
  * (`bhDiskK`, `bhCore`, `brandHole`, `drawLogo`), que usan otras pantallas, con versión WebGL
- * (`BHGL`) y respaldo 2D con degradados cónicos.
+ * (`blackHoleGL`) y respaldo 2D con degradados cónicos.
  */
 import { BONE, CX, CY, H, W, buzz, clamp, ctx, elHud, elPanel, stars } from '../core/display.js';
 import { AC, NOISE, ROOT, master, noiseHit } from '../audio/engine.js';

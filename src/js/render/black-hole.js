@@ -23,23 +23,23 @@ function setSplashFont(value) {
  *
  * @param {number} cx Centro horizontal, en píxeles de pantalla.
  * @param {number} cy Centro vertical, en píxeles de pantalla.
- * @param {number} R Radio del horizonte, en píxeles de pantalla.
+ * @param {number} radius Radio del horizonte, en píxeles de pantalla.
  * @param {number} alpha Opacidad, de 0 a 1.
  * @param {number} flare Destello del borde, de 0 a 1.
  */
-function brandHole(cx, cy, R, alpha, flare) {
-  bhDiskK(cx, cy, R, 0.96, 1.06, 1.6, 0, Math.PI * 2, alpha);
+function brandHole(cx, cy, radius, alpha, flare) {
+  bhDiskK(cx, cy, radius, 0.96, 1.06, 1.6, 0, Math.PI * 2, alpha);
   ctx.globalAlpha = alpha;
   ctx.fillStyle = '#000';
   ctx.beginPath();
-  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = bcol(0.95, 0.9);
-  ctx.lineWidth = Math.max(1.2, R * 0.03) + flare * 5;
+  ctx.lineWidth = Math.max(1.2, radius * 0.03) + flare * 5;
   ctx.shadowColor = '#ff5a1f';
   ctx.shadowBlur = 10 + flare * 36;
   ctx.beginPath();
-  ctx.arc(cx, cy, R * 1.015, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radius * 1.015, 0, Math.PI * 2);
   ctx.stroke();
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;
@@ -50,58 +50,66 @@ function brandHole(cx, cy, R, alpha, flare) {
  *
  * @param {number} midX Centro horizontal del logotipo, en píxeles de pantalla.
  * @param {number} cy Línea central vertical, en píxeles de pantalla.
- * @param {number} fs Tamaño de letra, en píxeles de pantalla.
- * @param {number} [p] Tiempo de la animación, en segundos (sin él, el logotipo completo).
+ * @param {number} fontSize Tamaño de letra, en píxeles de pantalla.
+ * @param {number} [elapsed] Tiempo de la animación, en segundos (sin él, el logotipo completo).
  */
-function drawLogo(midX, cy, fs, p) {
-  if (p === undefined) {
-    p = 99;
+function drawLogo(midX, cy, fontSize, elapsed) {
+  if (elapsed === undefined) {
+    elapsed = 99;
   }
   ctx.save();
-  const pO = easeIO2(clamp(p / 1.0, 0, 1)),
-    Rf0 = fs * LOGO.r,
+  const introProgress = easeIO2(clamp(elapsed / 1.0, 0, 1)),
+    fullRadius = fontSize * LOGO.r,
     word = 'RBITA',
-    ls = fs * LOGO.track;
+    letterSpacing = fontSize * LOGO.track;
   ctx.font =
-    LOGO.weight + ' ' + fs + 'px ' + (splashFont ? 'Unbounded' : 'system-ui') + ', sans-serif';
-  const mw = s => {
-    const m = ctx.measureText(s);
-    return (m && m.width) || s.length * fs * 0.75;
+    LOGO.weight +
+    ' ' +
+    fontSize +
+    'px ' +
+    (splashFont ? 'Unbounded' : 'system-ui') +
+    ', sans-serif';
+  const measureWidth = text => {
+    const metrics = ctx.measureText(text);
+    return (metrics && metrics.width) || text.length * fontSize * 0.75;
   };
-  const tw = mw(word) + ls * (word.length - 1),
-    cx = midX - (Rf0 * LOGO.disk + Rf0 * LOGO.txt + tw) / 2 + Rf0 * LOGO.disk;
-  const Rf = Rf0 * (0.55 + 0.45 * pO);
-  ctx.globalAlpha = pO;
-  const g = ctx.createRadialGradient(cx, cy, Rf, cx, cy, Rf * 4);
-  g.addColorStop(0, 'rgba(255,100,28,.16)');
-  g.addColorStop(1, 'rgba(255,100,28,0)');
-  ctx.fillStyle = g;
+  const wordWidth = measureWidth(word) + letterSpacing * (word.length - 1),
+    cx =
+      midX -
+      (fullRadius * LOGO.disk + fullRadius * LOGO.txt + wordWidth) / 2 +
+      fullRadius * LOGO.disk;
+  const radius = fullRadius * (0.55 + 0.45 * introProgress);
+  ctx.globalAlpha = introProgress;
+  const glow = ctx.createRadialGradient(cx, cy, radius, cx, cy, radius * 4);
+  glow.addColorStop(0, 'rgba(255,100,28,.16)');
+  glow.addColorStop(1, 'rgba(255,100,28,0)');
+  ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(cx, cy, Rf * 4, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radius * 4, 0, Math.PI * 2);
   ctx.fill();
-  bhDisk(cx, cy, Rf, Math.PI - 0.03, Math.PI * 2 + 0.03, pO, LOGO.disk);
-  bhCore(cx, cy, Rf, pO);
-  bhDisk(cx, cy, Rf, 0, Math.PI, pO, LOGO.disk);
+  bhDisk(cx, cy, radius, Math.PI - 0.03, Math.PI * 2 + 0.03, introProgress, LOGO.disk);
+  bhCore(cx, cy, radius, introProgress);
+  bhDisk(cx, cy, radius, 0, Math.PI, introProgress, LOGO.disk);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = BONE;
   // letras una por una, subiendo suavemente (como en la presentación)
   for (let i = 0; i < word.length; i++) {
-    const la = clamp((p - (0.7 + i * 0.16)) / 0.5, 0, 1);
-    if (la <= 0) {
+    const letterAlpha = clamp((elapsed - (0.7 + i * 0.16)) / 0.5, 0, 1);
+    if (letterAlpha <= 0) {
       continue;
     }
-    ctx.globalAlpha = easeIO2(la);
+    ctx.globalAlpha = easeIO2(letterAlpha);
     ctx.fillText(
       word[i],
-      cx + Rf0 * LOGO.txt + mw(word.slice(0, i)) + ls * i,
-      cy + fs * 0.36 + (1 - easeIO2(la)) * 8,
+      cx + fullRadius * LOGO.txt + measureWidth(word.slice(0, i)) + letterSpacing * i,
+      cy + fontSize * 0.36 + (1 - easeIO2(letterAlpha)) * 8,
     );
   }
   ctx.globalAlpha = 1;
   // la Tierra sale disparada del agujero negro y se queda como el acento
-  if (p > 1.6) {
-    drawAccent(cx, cy, Rf, 1 - Math.pow(1 - clamp((p - 1.6) / 0.55, 0, 1), 3));
+  if (elapsed > 1.6) {
+    drawAccent(cx, cy, radius, 1 - Math.pow(1 - clamp((elapsed - 1.6) / 0.55, 0, 1), 3));
   }
   ctx.restore();
 }
@@ -116,23 +124,29 @@ const SK = Math.sin((37 * Math.PI) / 180);
 const easeIO2 = v => (v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2);
 
 /**
- * Color del disco para un brillo dado, interpolado en la paleta `BST`.
+ * Color del disco para un brillo dado, interpolado en la paleta `DISK_PALETTE`.
  *
- * @param {number} b Brillo, de 0 a 1.
- * @param {number} a Opacidad, de 0 a 1.
+ * @param {number} brightness Brillo, de 0 a 1.
+ * @param {number} alpha Opacidad, de 0 a 1.
  * @returns {string} Color CSS rgba.
  */
-function bcol(b, a) {
-  b = Math.max(0, Math.min(1, b));
-  for (let i = 1; i < BST.length; i++) {
-    if (b <= BST[i][0]) {
-      const [p0, c0] = BST[i - 1],
-        [p1, c1] = BST[i],
-        u = (b - p0) / (p1 - p0);
-      return 'rgba(' + c0.map((v, j) => Math.round(v + (c1[j] - v) * u)).join(',') + ',' + a + ')';
+function bcol(brightness, alpha) {
+  brightness = Math.max(0, Math.min(1, brightness));
+  for (let i = 1; i < DISK_PALETTE.length; i++) {
+    if (brightness <= DISK_PALETTE[i][0]) {
+      const [pos0, color0] = DISK_PALETTE[i - 1],
+        [pos1, color1] = DISK_PALETTE[i],
+        blend = (brightness - pos0) / (pos1 - pos0);
+      return (
+        'rgba(' +
+        color0.map((channel, j) => Math.round(channel + (color1[j] - channel) * blend)).join(',') +
+        ',' +
+        alpha +
+        ')'
+      );
     }
   }
-  return 'rgba(255,246,222,' + a + ')';
+  return 'rgba(255,246,222,' + alpha + ')';
 }
 
 /**
@@ -141,25 +155,35 @@ function bcol(b, a) {
  *
  * @param {number} cx Centro horizontal, en píxeles de pantalla.
  * @param {number} cy Centro vertical, en píxeles de pantalla.
- * @param {number} R Radio del horizonte, en píxeles de pantalla.
+ * @param {number} radius Radio del horizonte, en píxeles de pantalla.
  * @param {number} from Ángulo inicial del arco, en radianes.
  * @param {number} to Ángulo final del arco, en radianes.
  * @param {number} alpha Opacidad, de 0 a 1.
- * @param {number} [f1] Radio exterior del disco, en radios del horizonte (BR1 si se omite).
+ * @param {number} [outerRatio] Radio exterior del disco, en radios del horizonte (BR1 si se omite).
  */
-function bhDisk(cx, cy, R, from, to, alpha, f1) {
-  if (BHGL.draw(from > 1 ? 0 : 1, cx, cy, R, SK, BR0, f1 || BR1, alpha)) {
+function bhDisk(cx, cy, radius, from, to, alpha, outerRatio) {
+  if (blackHoleGL.draw(from > 1 ? 0 : 1, cx, cy, radius, SK, BR0, outerRatio || BR1, alpha)) {
     return;
   }
-  const r0 = R * BR0,
-    r1 = R * (f1 || BR1),
-    step = Math.max(1, R * 0.02),
-    n = R > 30 ? 56 : 28;
-  for (let r = r1; r >= r0; r -= step) {
-    const fade = Math.min(1, (r1 - r) / (R * 0.4) + 0.15) * alpha;
+  const innerRadius = radius * BR0,
+    outerRadius = radius * (outerRatio || BR1),
+    step = Math.max(1, radius * 0.02),
+    stopCount = radius > 30 ? 56 : 28;
+  for (let r = outerRadius; r >= innerRadius; r -= step) {
+    const fade = Math.min(1, (outerRadius - r) / (radius * 0.4) + 0.15) * alpha;
     ctx.beginPath();
     ctx.ellipse(cx, cy, r, r * SK, 0, from, to);
-    ctx.strokeStyle = bstyle(cx, cy, r, SK, r0, r1, fade, false, n);
+    ctx.strokeStyle = diskStrokeStyle(
+      cx,
+      cy,
+      r,
+      SK,
+      innerRadius,
+      outerRadius,
+      fade,
+      false,
+      stopCount,
+    );
     ctx.lineWidth = step * 1.8;
     ctx.stroke();
   }
@@ -171,31 +195,33 @@ function bhDisk(cx, cy, R, from, to, alpha, f1) {
  *
  * @param {number} cx Centro horizontal, en píxeles de pantalla.
  * @param {number} cy Centro vertical, en píxeles de pantalla.
- * @param {number} R Radio del horizonte, en píxeles de pantalla.
- * @param {number} k Aplastamiento vertical del disco (1: visto de frente).
- * @param {number} f0 Radio interior del disco, en radios del horizonte.
- * @param {number} f1 Radio exterior del disco, en radios del horizonte.
+ * @param {number} radius Radio del horizonte, en píxeles de pantalla.
+ * @param {number} squash Aplastamiento vertical del disco (1: visto de frente).
+ * @param {number} innerRatio Radio interior del disco, en radios del horizonte.
+ * @param {number} outerRatio Radio exterior del disco, en radios del horizonte.
  * @param {number} from Ángulo inicial del arco, en radianes.
  * @param {number} to Ángulo final del arco, en radianes.
  * @param {number} alpha Opacidad, de 0 a 1.
  */
-function bhDiskK(cx, cy, R, k, f0, f1, from, to, alpha) {
+function bhDiskK(cx, cy, radius, squash, innerRatio, outerRatio, from, to, alpha) {
   if (from === 0 && to > 6) {
-    if (BHGL.draw(0, cx, cy, R, k, f0, f1, alpha)) {
-      BHGL.draw(1, cx, cy, R, k, f0, f1, alpha);
+    if (blackHoleGL.draw(0, cx, cy, radius, squash, innerRatio, outerRatio, alpha)) {
+      blackHoleGL.draw(1, cx, cy, radius, squash, innerRatio, outerRatio, alpha);
       return;
     }
-  } else if (BHGL.draw(from > 1 ? 0 : 1, cx, cy, R, k, f0, f1, alpha)) {
+  } else if (
+    blackHoleGL.draw(from > 1 ? 0 : 1, cx, cy, radius, squash, innerRatio, outerRatio, alpha)
+  ) {
     return;
   }
-  const r0 = R * f0,
-    r1 = R * f1,
-    step = Math.max(1.6, R * 0.035);
-  for (let r = r1; r >= r0; r -= step) {
-    const fade = Math.min(1, (r1 - r) / (R * 0.35) + 0.15) * alpha;
+  const innerRadius = radius * innerRatio,
+    outerRadius = radius * outerRatio,
+    step = Math.max(1.6, radius * 0.035);
+  for (let r = outerRadius; r >= innerRadius; r -= step) {
+    const fade = Math.min(1, (outerRadius - r) / (radius * 0.35) + 0.15) * alpha;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, r, r * k, 0, from, to);
-    ctx.strokeStyle = bstyle(cx, cy, r, k, r0, r1, fade, false);
+    ctx.ellipse(cx, cy, r, r * squash, 0, from, to);
+    ctx.strokeStyle = diskStrokeStyle(cx, cy, r, squash, innerRadius, outerRadius, fade, false);
     ctx.lineWidth = step * 1.3;
     ctx.stroke();
   }
@@ -203,13 +229,13 @@ function bhDiskK(cx, cy, R, k, f0, f1, from, to, alpha) {
 
 // Agujero negro en alta calidad: el mismo diseño (mismos colores, misma forma, mismo giro),
 // dibujado píxel a píxel en la GPU en un canvas aparte y copiado al lienzo principal.
-const BHGL = (() => {
-  let cv = null,
+const blackHoleGL = (() => {
+  let canvas = null,
     gl = null,
-    pr = null,
-    U = {},
-    ok = null;
-  const FS = `precision highp float;
+    program = null,
+    uniforms = {},
+    isReady = null;
+  const FRAGMENT_SHADER = `precision highp float;
     uniform vec2 uSize; uniform float uR, uK, uR0, uR1, uT, uAlpha, uPart, uScale;
     vec3 bcol(float b){ b = clamp(b, 0., 1.);
       vec3 c0 = vec3(50.,10.,4.)/255., c1 = vec3(150.,38.,8.)/255., c2 = vec3(255.,100.,28.)/255., c3 = vec3(255.,196.,96.)/255., c4 = vec3(255.,246.,222.)/255.;
@@ -245,57 +271,57 @@ const BHGL = (() => {
       gl_FragColor = o;
     }`;
   function init() {
-    if (ok !== null) {
-      return ok;
+    if (isReady !== null) {
+      return isReady;
     }
     try {
-      cv = document.createElement('canvas');
-      gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
+      canvas = document.createElement('canvas');
+      gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
       if (!gl) {
-        ok = false;
-        return ok;
+        isReady = false;
+        return isReady;
       }
-      const sh = (t, src) => {
-        const o = gl.createShader(t);
-        gl.shaderSource(o, src);
-        gl.compileShader(o);
-        if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) {
-          throw new Error(gl.getShaderInfoLog(o));
+      const compileShader = (type, source) => {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(shader));
         }
-        return o;
+        return shader;
       };
-      pr = gl.createProgram();
+      program = gl.createProgram();
       gl.attachShader(
-        pr,
-        sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'),
+        program,
+        compileShader(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'),
       );
-      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
-      gl.linkProgram(pr);
-      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+      gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         throw new Error('link');
       }
-      gl.useProgram(pr);
-      const b = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.useProgram(program);
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(
         gl.ARRAY_BUFFER,
         new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
         gl.STATIC_DRAW,
       );
-      const l = gl.getAttribLocation(pr, 'p');
-      gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+      const positionLocation = gl.getAttribLocation(program, 'p');
+      gl.enableVertexAttribArray(positionLocation);
+      gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
       ['uSize', 'uR', 'uK', 'uR0', 'uR1', 'uT', 'uAlpha', 'uPart', 'uScale'].forEach(
-        n => (U[n] = gl.getUniformLocation(pr, n)),
+        name => (uniforms[name] = gl.getUniformLocation(program, name)),
       );
-      ok = true;
+      isReady = true;
     } catch (e) {
-      ok = false;
+      isReady = false;
       try {
         console.warn('BHGL', e && e.message);
       } catch (_) {}
     }
-    return ok;
+    return isReady;
   }
   /**
    * Dibuja una parte del agujero negro centrada en (cx, cy) del lienzo principal, a la resolución
@@ -304,46 +330,55 @@ const BHGL = (() => {
    * @param {number} part 0: mitad de atrás del disco; 1: mitad de delante; 2: anillo de luz.
    * @param {number} cx Centro horizontal, en píxeles de pantalla.
    * @param {number} cy Centro vertical, en píxeles de pantalla.
-   * @param {number} R Radio del horizonte, en píxeles de pantalla.
-   * @param {number} k Aplastamiento vertical del disco (1: visto de frente).
-   * @param {number} f0 Radio interior del disco, en radios del horizonte.
-   * @param {number} f1 Radio exterior del disco, en radios del horizonte.
+   * @param {number} radius Radio del horizonte, en píxeles de pantalla.
+   * @param {number} squash Aplastamiento vertical del disco (1: visto de frente).
+   * @param {number} innerRatio Radio interior del disco, en radios del horizonte.
+   * @param {number} outerRatio Radio exterior del disco, en radios del horizonte.
    * @param {number} alpha Opacidad, de 0 a 1.
    * @returns {boolean} Falso si no hay WebGL (quien llama dibuja el respaldo 2D).
    */
-  function draw(part, cx, cy, R, k, f0, f1, alpha) {
-    if (!init() || !(R > 2)) {
+  function draw(part, cx, cy, radius, squash, innerRatio, outerRatio, alpha) {
+    if (!init() || !(radius > 2)) {
       return false;
     }
-    let sc = 1;
+    let scale = 1;
     try {
-      const m = ctx.getTransform && ctx.getTransform();
-      sc = m ? Math.hypot(m.a, m.b) : window.devicePixelRatio || 1;
+      const transform = ctx.getTransform && ctx.getTransform();
+      scale = transform ? Math.hypot(transform.a, transform.b) : window.devicePixelRatio || 1;
     } catch (e) {}
-    const ext = part === 2 ? R * 1.3 : R * f1 + 2,
-      w = Math.min(4096, Math.ceil(ext * 2 * sc) + 4),
-      h = part === 2 ? w : Math.min(4096, Math.ceil((R * f1 * k + 2) * 2 * sc) + 4);
-    if (cv.width !== w || cv.height !== h) {
-      cv.width = w;
-      cv.height = h;
+    const extent = part === 2 ? radius * 1.3 : radius * outerRatio + 2,
+      width = Math.min(4096, Math.ceil(extent * 2 * scale) + 4),
+      height =
+        part === 2
+          ? width
+          : Math.min(4096, Math.ceil((radius * outerRatio * squash + 2) * 2 * scale) + 4);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
     }
-    gl.viewport(0, 0, w, h);
+    gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(U.uSize, w, h);
-    gl.uniform1f(U.uR, R * sc);
-    gl.uniform1f(U.uK, k);
-    gl.uniform1f(U.uR0, f0);
-    gl.uniform1f(U.uR1, f1);
-    gl.uniform1f(U.uT, time.t);
-    gl.uniform1f(U.uAlpha, alpha);
-    gl.uniform1f(U.uPart, part);
-    gl.uniform1f(U.uScale, sc);
+    gl.uniform2f(uniforms.uSize, width, height);
+    gl.uniform1f(uniforms.uR, radius * scale);
+    gl.uniform1f(uniforms.uK, squash);
+    gl.uniform1f(uniforms.uR0, innerRatio);
+    gl.uniform1f(uniforms.uR1, outerRatio);
+    gl.uniform1f(uniforms.uT, time.t);
+    gl.uniform1f(uniforms.uAlpha, alpha);
+    gl.uniform1f(uniforms.uPart, part);
+    gl.uniform1f(uniforms.uScale, scale);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    const ga = ctx.globalAlpha;
+    const previousAlpha = ctx.globalAlpha;
     ctx.globalAlpha = 1;
-    ctx.drawImage(cv, cx - w / sc / 2, cy - h / sc / 2, w / sc, h / sc);
-    ctx.globalAlpha = ga;
+    ctx.drawImage(
+      canvas,
+      cx - width / scale / 2,
+      cy - height / scale / 2,
+      width / scale,
+      height / scale,
+    );
+    ctx.globalAlpha = previousAlpha;
     return true;
   }
   return { draw };
@@ -358,35 +393,35 @@ const LOGO = { r: 0.42, disk: 1.8, txt: 1.55, track: 0.2, weight: 400 };
  *
  * @param {number} cx Centro horizontal de la Ó, en píxeles de pantalla.
  * @param {number} cy Centro vertical de la Ó, en píxeles de pantalla.
- * @param {number} R Radio del agujero de la Ó, en píxeles de pantalla.
- * @param {number} p Avance del vuelo de la Tierra, de 0 (en el agujero) a 1 (en su lugar).
+ * @param {number} radius Radio del agujero de la Ó, en píxeles de pantalla.
+ * @param {number} progress Avance del vuelo de la Tierra, de 0 (en el agujero) a 1 (en su lugar).
  */
-function drawAccent(cx, cy, R, p) {
+function drawAccent(cx, cy, radius, progress) {
   const dx = 0.574,
     dy = -0.819,
-    ex = cx + R * 0.55 - dx * (1 - p) * R * 3,
-    ey = cy - R * 1.62 - dy * (1 - p) * R * 3;
-  const re = Math.max(3, R * 0.19),
-    L = R * (0.55 + 0.25 * p),
-    tx = ex - dx * L,
-    ty = ey - dy * L,
-    px = -dy * re * 0.85,
-    py = dx * re * 0.85;
-  const g = ctx.createLinearGradient(tx, ty, ex, ey);
-  if (g && g.addColorStop) {
-    g.addColorStop(0, 'rgba(143,208,255,0)');
-    g.addColorStop(1, 'rgba(143,208,255,.75)');
-    ctx.fillStyle = g;
+    earthX = cx + radius * 0.55 - dx * (1 - progress) * radius * 3,
+    earthY = cy - radius * 1.62 - dy * (1 - progress) * radius * 3;
+  const earthRadius = Math.max(3, radius * 0.19),
+    trailLength = radius * (0.55 + 0.25 * progress),
+    tailX = earthX - dx * trailLength,
+    tailY = earthY - dy * trailLength,
+    sideX = -dy * earthRadius * 0.85,
+    sideY = dx * earthRadius * 0.85;
+  const trailGradient = ctx.createLinearGradient(tailX, tailY, earthX, earthY);
+  if (trailGradient && trailGradient.addColorStop) {
+    trailGradient.addColorStop(0, 'rgba(143,208,255,0)');
+    trailGradient.addColorStop(1, 'rgba(143,208,255,.75)');
+    ctx.fillStyle = trailGradient;
   } else {
     ctx.fillStyle = 'rgba(143,208,255,.5)';
   }
   ctx.beginPath();
-  ctx.moveTo(tx, ty);
-  ctx.lineTo(ex + px, ey + py);
-  ctx.lineTo(ex - px, ey - py);
+  ctx.moveTo(tailX, tailY);
+  ctx.lineTo(earthX + sideX, earthY + sideY);
+  ctx.lineTo(earthX - sideX, earthY - sideY);
   ctx.closePath();
   ctx.fill();
-  splashEarth(ex, ey, re);
+  drawSplashEarth(earthX, earthY, earthRadius);
 }
 
 /**
@@ -395,65 +430,68 @@ function drawAccent(cx, cy, R, p) {
  *
  * @param {number} cx Centro horizontal, en píxeles de pantalla.
  * @param {number} cy Centro vertical, en píxeles de pantalla.
- * @param {number} R Radio del horizonte, en píxeles de pantalla.
+ * @param {number} radius Radio del horizonte, en píxeles de pantalla.
  * @param {number} alpha Opacidad del anillo, de 0 a 1.
  */
-function bhCore(cx, cy, R, alpha) {
+function bhCore(cx, cy, radius, alpha) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#000';
   ctx.beginPath();
-  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fill();
   // la luz curvada alrededor de la esfera: un solo anillo continuo, más grueso arriba y más fino
   // abajo
-  const dq = R > 30 ? 0.04 : 0.1,
-    N = 120,
-    ns = R > 30 ? 48 : 28;
-  if (BHGL.draw(2, cx, cy, R, 1, 1, 1, alpha)) {
+  const layerStep = radius > 30 ? 0.04 : 0.1,
+    segmentCount = 120,
+    stopCount = radius > 30 ? 48 : 28;
+  if (blackHoleGL.draw(2, cx, cy, radius, 1, 1, 1, alpha)) {
     /* Con WebGL el anillo ya está dibujado. */
   } else {
-    for (let q = 0; q <= 1.0001; q += dq) {
-      const rd = R * BR0 + q * R * (BR1 - BR0),
-        g = ctx.createConicGradient ? ctx.createConicGradient(0, cx, cy) : null;
-      if (g) {
-        for (let i = 0; i <= ns; i++) {
-          const ph = (i / ns) * Math.PI * 2,
-            up = 0.5 - 0.5 * Math.sin(ph);
-          g.addColorStop(
-            i / ns,
-            bcol(bbright(ph, rd, R * BR0, R * BR1), alpha * (1 - q * 0.6) * (0.45 + 0.45 * up)),
+    for (let layer = 0; layer <= 1.0001; layer += layerStep) {
+      const layerRadius = radius * BR0 + layer * radius * (BR1 - BR0),
+        gradient = ctx.createConicGradient ? ctx.createConicGradient(0, cx, cy) : null;
+      if (gradient) {
+        for (let i = 0; i <= stopCount; i++) {
+          const angle = (i / stopCount) * Math.PI * 2,
+            topWeight = 0.5 - 0.5 * Math.sin(angle);
+          gradient.addColorStop(
+            i / stopCount,
+            bcol(
+              diskBrightness(angle, layerRadius, radius * BR0, radius * BR1),
+              alpha * (1 - layer * 0.6) * (0.45 + 0.45 * topWeight),
+            ),
           );
         }
       }
       ctx.beginPath();
-      for (let i = 0; i <= N; i++) {
-        const ph = (i / N) * Math.PI * 2,
-          up = 0.5 - 0.5 * Math.sin(ph),
-          rr2 = R * (1.03 + (0.08 + 0.16 * up) * q);
-        const px = cx + Math.cos(ph) * rr2,
-          py = cy + Math.sin(ph) * rr2;
-        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      for (let i = 0; i <= segmentCount; i++) {
+        const angle = (i / segmentCount) * Math.PI * 2,
+          topWeight = 0.5 - 0.5 * Math.sin(angle),
+          ringRadius = radius * (1.03 + (0.08 + 0.16 * topWeight) * layer);
+        const pointX = cx + Math.cos(angle) * ringRadius,
+          pointY = cy + Math.sin(angle) * ringRadius;
+        i ? ctx.lineTo(pointX, pointY) : ctx.moveTo(pointX, pointY);
       }
       ctx.closePath();
-      ctx.strokeStyle = g || bcol(0.6, alpha * 0.45 * (1 - q * 0.6));
-      ctx.lineWidth = Math.max(1.8, R * 0.03);
+      ctx.strokeStyle = gradient || bcol(0.6, alpha * 0.45 * (1 - layer * 0.6));
+      ctx.lineWidth = Math.max(1.8, radius * 0.03);
       ctx.stroke();
     }
   }
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = bcol(0.95, 0.85);
-  ctx.lineWidth = Math.max(1.2, R * 0.022) + sfl * 5;
+  ctx.lineWidth = Math.max(1.2, radius * 0.022) + sfl * 5;
   ctx.shadowColor = '#ff5a1f';
   ctx.shadowBlur = sfl * 40;
   ctx.beginPath();
-  ctx.arc(cx, cy, R * 1.015, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radius * 1.015, 0, Math.PI * 2);
   ctx.stroke();
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;
 }
 
 // Colores del disco según su brillo (de 0 a 1): de rojo oscuro a blanco cálido.
-const BST = [
+const DISK_PALETTE = [
   [0, [50, 10, 4]],
   [0.35, [150, 38, 8]],
   [0.6, [255, 100, 28]],
@@ -467,17 +505,22 @@ let sfl = 0;
  * Brillo del disco en un punto: más brillante por dentro, más del lado que se acerca (efecto
  * Doppler) y con vetas que giran más rápido cerca del centro (como una órbita de Kepler).
  *
- * @param {number} th Ángulo en el disco, en radianes.
+ * @param {number} angle Ángulo en el disco, en radianes.
  * @param {number} r Distancia al centro, en píxeles de pantalla.
- * @param {number} r0 Radio interior del disco, en píxeles de pantalla.
- * @param {number} r1 Radio exterior del disco, en píxeles de pantalla.
+ * @param {number} innerRadius Radio interior del disco, en píxeles de pantalla.
+ * @param {number} outerRadius Radio exterior del disco, en píxeles de pantalla.
  * @returns {number} Brillo, de 0 a 1 aproximadamente.
  */
-function bbright(th, r, r0, r1) {
-  const rad = 1 - (r - r0) / (r1 - r0),
-    dop = 0.5 - 0.5 * Math.cos(th),
-    s = 0.82 + 0.18 * Math.sin(th * 5 + (r / r0) * 10 - time.t * 2.4 * Math.pow(r0 / r, 1.5));
-  return (0.25 + 0.75 * Math.pow(rad, 0.8)) * (0.4 + 0.6 * dop) * s;
+function diskBrightness(angle, r, innerRadius, outerRadius) {
+  const radialFalloff = 1 - (r - innerRadius) / (outerRadius - innerRadius),
+    doppler = 0.5 - 0.5 * Math.cos(angle),
+    streaks =
+      0.82 +
+      0.18 *
+        Math.sin(
+          angle * 5 + (r / innerRadius) * 10 - time.t * 2.4 * Math.pow(innerRadius / r, 1.5),
+        );
+  return (0.25 + 0.75 * Math.pow(radialFalloff, 0.8)) * (0.4 + 0.6 * doppler) * streaks;
 }
 
 /**
@@ -487,51 +530,56 @@ function bbright(th, r, r0, r1) {
  * @param {number} cx Centro horizontal, en píxeles de pantalla.
  * @param {number} cy Centro vertical, en píxeles de pantalla.
  * @param {number} r Radio del anillo, en píxeles de pantalla.
- * @param {number} k Aplastamiento vertical del disco (1: visto de frente).
- * @param {number} r0 Radio interior del disco, en píxeles de pantalla.
- * @param {number} r1 Radio exterior del disco, en píxeles de pantalla.
- * @param {number} a Opacidad, de 0 a 1.
+ * @param {number} squash Aplastamiento vertical del disco (1: visto de frente).
+ * @param {number} innerRadius Radio interior del disco, en píxeles de pantalla.
+ * @param {number} outerRadius Radio exterior del disco, en píxeles de pantalla.
+ * @param {number} alpha Opacidad, de 0 a 1.
  * @param {boolean} lensMode Verdadero para usar el ángulo de pantalla sin corregir la inclinación.
- * @param {number} [nStops] Cantidad de paradas de color (28 si se omite).
+ * @param {number} [stopCount] Cantidad de paradas de color (28 si se omite).
  * @returns {CanvasGradient|string} Estilo de trazo.
  */
-function bstyle(cx, cy, r, k, r0, r1, a, lensMode, nStops) {
-  const g = ctx.createConicGradient ? ctx.createConicGradient(0, cx, cy) : null;
-  if (!g) {
-    return bcol(bbright(Math.PI, r, r0, r1), a);
+function diskStrokeStyle(cx, cy, r, squash, innerRadius, outerRadius, alpha, lensMode, stopCount) {
+  const gradient = ctx.createConicGradient ? ctx.createConicGradient(0, cx, cy) : null;
+  if (!gradient) {
+    return bcol(diskBrightness(Math.PI, r, innerRadius, outerRadius), alpha);
   }
-  const n = nStops || 28;
-  for (let i = 0; i <= n; i++) {
-    const ph = (i / n) * Math.PI * 2,
-      th = lensMode ? ph : Math.atan2(Math.sin(ph) / k, Math.cos(ph));
-    g.addColorStop(i / n, bcol(bbright(th, r, r0, r1), a));
+  const totalStops = stopCount || 28;
+  for (let i = 0; i <= totalStops; i++) {
+    const screenAngle = (i / totalStops) * Math.PI * 2,
+      angle = lensMode
+        ? screenAngle
+        : Math.atan2(Math.sin(screenAngle) / squash, Math.cos(screenAngle));
+    gradient.addColorStop(
+      i / totalStops,
+      bcol(diskBrightness(angle, r, innerRadius, outerRadius), alpha),
+    );
   }
-  return g;
+  return gradient;
 }
 
 /**
  * Dibuja la Tierra pequeña del acento: océano, un continente y su lado de noche.
  *
- * @param {number} ex Centro horizontal, en píxeles de pantalla.
- * @param {number} ey Centro vertical, en píxeles de pantalla.
+ * @param {number} centerX Centro horizontal, en píxeles de pantalla.
+ * @param {number} centerY Centro vertical, en píxeles de pantalla.
  * @param {number} r Radio, en píxeles de pantalla.
  */
-function splashEarth(ex, ey, r) {
+function drawSplashEarth(centerX, centerY, r) {
   ctx.fillStyle = '#3d8bff';
   ctx.beginPath();
-  ctx.arc(ex, ey, r, 0, Math.PI * 2);
+  ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   ctx.beginPath();
-  ctx.arc(ex, ey, r, 0, Math.PI * 2);
+  ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
   ctx.clip();
   ctx.fillStyle = '#5ccf6b';
   ctx.beginPath();
-  ctx.ellipse(ex - r * 0.25, ey - r * 0.15, r * 0.45, r * 0.3, 0.4, 0, Math.PI * 2);
+  ctx.ellipse(centerX - r * 0.25, centerY - r * 0.15, r * 0.45, r * 0.3, 0.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = 'rgba(10,14,30,.55)';
   ctx.beginPath();
-  ctx.arc(ex + r * 0.5, ey - r * 0.5, r * 1.1, 0, Math.PI * 2);
+  ctx.arc(centerX + r * 0.5, centerY - r * 0.5, r * 1.1, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
