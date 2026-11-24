@@ -20883,59 +20883,59 @@ void main(){
 
   // src/js/render/backgrounds/engine.js
   var GLBG = /* @__PURE__ */ (() => {
-    let cv = null, gl = null, progs = {}, buf = null, failed = false, photoTex = {};
-    function init() {
-      if (gl || failed) {
+    let canvas = null, gl = null, programs = {}, vertexBuffer = null, hasFailed = false, photoTextures = {};
+    function initWebGL() {
+      if (gl || hasFailed) {
         return !!gl;
       }
       try {
         if (!document.createElement) {
-          failed = true;
+          hasFailed = true;
           return false;
         }
-        cv = document.createElement("canvas");
-        gl = cv && cv.getContext && (cv.getContext("webgl", { preserveDrawingBuffer: true, antialias: false }) || cv.getContext("experimental-webgl", { preserveDrawingBuffer: true }));
+        canvas = document.createElement("canvas");
+        gl = canvas && canvas.getContext && (canvas.getContext("webgl", { preserveDrawingBuffer: true, antialias: false }) || canvas.getContext("experimental-webgl", { preserveDrawingBuffer: true }));
         if (!gl || !gl.createShader) {
           gl = null;
-          failed = true;
+          hasFailed = true;
           return false;
         }
-        buf = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        vertexBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
         return true;
-      } catch (e) {
+      } catch (error) {
         gl = null;
-        failed = true;
+        hasFailed = true;
         return false;
       }
     }
-    function prog(name, fs) {
-      if (progs[name] !== void 0) {
-        return progs[name];
+    function getProgram(name, fragmentSource) {
+      if (programs[name] !== void 0) {
+        return programs[name];
       }
-      const sh = (type, src) => {
-        const s = gl.createShader(type);
-        gl.shaderSource(s, src);
-        gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-          console.warn(gl.getShaderInfoLog(s));
+      const compileShader = (type, source) => {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          console.warn(gl.getShaderInfoLog(shader));
           return null;
         }
-        return s;
+        return shader;
       };
-      const v = sh(gl.VERTEX_SHADER, BG_VS), f = sh(gl.FRAGMENT_SHADER, fs);
-      if (!v || !f) {
-        progs[name] = null;
+      const vertexShader = compileShader(gl.VERTEX_SHADER, BG_VS), fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentSource);
+      if (!vertexShader || !fragmentShader) {
+        programs[name] = null;
         return null;
       }
       const p = gl.createProgram();
-      gl.attachShader(p, v);
-      gl.attachShader(p, f);
+      gl.attachShader(p, vertexShader);
+      gl.attachShader(p, fragmentShader);
       gl.bindAttribLocation(p, 0, "p");
       gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-        progs[name] = null;
+        programs[name] = null;
         return null;
       }
       const U = {};
@@ -20954,121 +20954,132 @@ void main(){
         "uImgSize",
         "uFit",
         "uKind"
-      ].forEach((k) => U[k] = gl.getUniformLocation(p, k));
-      return progs[name] = { p, U };
+      ].forEach((uniformName) => U[uniformName] = gl.getUniformLocation(p, uniformName));
+      return programs[name] = { p, U };
     }
-    function photo(name, src) {
-      if (photoTex[name]) {
-        return photoTex[name];
+    function loadPhotoTexture(name, source) {
+      if (photoTextures[name]) {
+        return photoTextures[name];
       }
-      const rec = photoTex[name] = { ready: false, w: 1, h: 1, tex: null };
-      if (src && src.getContext) {
+      const photoRecord = photoTextures[name] = { ready: false, w: 1, h: 1, tex: null };
+      if (source && source.getContext) {
         try {
-          rec.tex = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, rec.tex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+          photoRecord.tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, photoRecord.tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          rec.w = src.width;
-          rec.h = src.height;
-          rec.ready = true;
-        } catch (e) {
+          photoRecord.w = source.width;
+          photoRecord.h = source.height;
+          photoRecord.ready = true;
+        } catch (error) {
         }
-        return rec;
+        return photoRecord;
       }
       try {
-        const img = new Image();
-        img.onload = () => {
+        const image = new Image();
+        image.onload = () => {
           if (!gl) {
             return;
           }
-          rec.tex = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, rec.tex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+          photoRecord.tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, photoRecord.tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          rec.w = img.width;
-          rec.h = img.height;
-          rec.ready = true;
+          photoRecord.w = image.width;
+          photoRecord.h = image.height;
+          photoRecord.ready = true;
         };
-        img.src = src;
-      } catch (e) {
+        image.src = source;
+      } catch (error) {
       }
-      return rec;
+      return photoRecord;
     }
-    function draw(kind, opts) {
-      if (!init()) {
+    function draw(kind, options) {
+      if (!initWebGL()) {
         return false;
       }
-      const p = kind === "photo" ? prog("photo", FS_PHOTO) : kind === "mw" ? prog("mw", FS_MW) : kind === "lmc" ? prog("lmc", FS_LMC) : kind === "and2" ? prog("and2", FS_AND2) : kind === "gx" ? prog("gx", FS_GX) : prog("and", FS_AND);
-      if (!p) {
+      const program = kind === "photo" ? getProgram("photo", FS_PHOTO) : kind === "mw" ? getProgram("mw", FS_MW) : kind === "lmc" ? getProgram("lmc", FS_LMC) : kind === "and2" ? getProgram("and2", FS_AND2) : kind === "gx" ? getProgram("gx", FS_GX) : getProgram("and", FS_AND);
+      if (!program) {
         return false;
       }
-      let rec = null;
+      let photoRecord = null;
       if (kind === "photo") {
-        rec = photo(opts.name, opts.src);
-        if (!rec.ready) {
+        photoRecord = loadPhotoTexture(options.name, options.src);
+        if (!photoRecord.ready) {
           return false;
         }
       }
-      const sc = kind === "mw" || kind === "lmc" || kind === "and2" || kind === "gx" ? Math.min(window.devicePixelRatio || 1, 1.6, 2400 / Math.max(W, H)) : Math.min(1, 900 / Math.max(W, H)), w = Math.max(2, Math.round(W * sc)), h = Math.max(2, Math.round(H * sc));
-      if (cv.width !== w || cv.height !== h) {
-        cv.width = w;
-        cv.height = h;
+      const resolutionScale = kind === "mw" || kind === "lmc" || kind === "and2" || kind === "gx" ? Math.min(window.devicePixelRatio || 1, 1.6, 2400 / Math.max(W, H)) : Math.min(1, 900 / Math.max(W, H)), width = Math.max(2, Math.round(W * resolutionScale)), height = Math.max(2, Math.round(H * resolutionScale));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
       }
-      gl.viewport(0, 0, w, h);
-      gl.useProgram(p.p);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.viewport(0, 0, width, height);
+      gl.useProgram(program.p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      const Rg = Math.max(rr(hole.sunLevel), SUN) * S;
-      gl.uniform2f(p.U.uRes, w, h);
-      gl.uniform1f(p.U.uT, time.t);
-      gl.uniform1f(p.U.uFlow, flow);
-      gl.uniform1f(p.U.uBeat, opts.beat || 0);
-      if (p.U.uJour) {
-        gl.uniform1f(p.U.uJour, jour);
+      const holeRadius = Math.max(rr(hole.sunLevel), SUN) * S;
+      gl.uniform2f(program.U.uRes, width, height);
+      gl.uniform1f(program.U.uT, time.t);
+      gl.uniform1f(program.U.uFlow, flow);
+      gl.uniform1f(program.U.uBeat, options.beat || 0);
+      if (program.U.uJour) {
+        gl.uniform1f(program.U.uJour, jour);
       }
-      if (p.U.uSpd) {
-        gl.uniform1f(p.U.uSpd, spd);
+      if (program.U.uSpd) {
+        gl.uniform1f(program.U.uSpd, spd);
       }
-      if (p.U.uBand) {
-        gl.uniform1f(p.U.uBand, bandE);
+      if (program.U.uBand) {
+        gl.uniform1f(program.U.uBand, bandE);
       }
-      gl.uniform3f(p.U.uBH, CX * sc, CY * sc, Rg * 1.9 * sc);
-      if (p.U.uWH) {
-        const wh2 = opts.wh;
-        if (wh2) {
-          gl.uniform4f(p.U.uWH, wh2[0] * sc, (H - wh2[1]) * sc, wh2[2] * sc, wh2[3]);
+      gl.uniform3f(
+        program.U.uBH,
+        CX * resolutionScale,
+        CY * resolutionScale,
+        holeRadius * 1.9 * resolutionScale
+      );
+      if (program.U.uWH) {
+        const wormhole = options.wh;
+        if (wormhole) {
+          gl.uniform4f(
+            program.U.uWH,
+            wormhole[0] * resolutionScale,
+            (H - wormhole[1]) * resolutionScale,
+            wormhole[2] * resolutionScale,
+            wormhole[3]
+          );
         } else {
-          gl.uniform4f(p.U.uWH, 0, 0, 1, 0);
+          gl.uniform4f(program.U.uWH, 0, 0, 1, 0);
         }
       }
-      if (p.U.uScale) {
-        gl.uniform1f(p.U.uScale, Math.max(W, H) * sc * 0.9);
+      if (program.U.uScale) {
+        gl.uniform1f(program.U.uScale, Math.max(W, H) * resolutionScale * 0.9);
       }
-      if (p.U.uKind) {
-        gl.uniform1f(p.U.uKind, opts.kind || 0);
+      if (program.U.uKind) {
+        gl.uniform1f(program.U.uKind, options.kind || 0);
       }
-      if (rec) {
+      if (photoRecord) {
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, rec.tex);
-        gl.uniform1i(p.U.uImg, 0);
-        gl.uniform2f(p.U.uImgSize, rec.w, rec.h);
-        gl.uniform4f(p.U.uFit, opts.fx || 0.5, opts.fy || 0.4, opts.zoom || 1.15, 0);
+        gl.bindTexture(gl.TEXTURE_2D, photoRecord.tex);
+        gl.uniform1i(program.U.uImg, 0);
+        gl.uniform2f(program.U.uImgSize, photoRecord.w, photoRecord.h);
+        gl.uniform4f(program.U.uFit, options.fx || 0.5, options.fy || 0.4, options.zoom || 1.15, 0);
       }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       ctx.save();
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(cv, 0, 0, W, H);
+      ctx.drawImage(canvas, 0, 0, W, H);
       ctx.restore();
       return true;
     }
-    return { draw, ok: () => init(), canvas: () => cv };
+    return { draw, ok: () => initWebGL(), canvas: () => canvas };
   })();
   var REMOLINO_PHOTO = "";
   function remolinoSource() {
