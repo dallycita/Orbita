@@ -11489,16 +11489,28 @@ const CHEV_R =
     { ring: BONE, ast: BONE, s1: "#ffe2b0", s2: "#ff5a1f", bg: "#0f1220" },
     { ring: BONE, ast: BONE, s1: "#ffe2b0", s2: "#ff5a1f", bg: "#120c22" }
   ];
-  var ZONE_AND = { ring: "#ece6d8", ast: "#ece6d8", s1: "#ffe2b0", s2: "#ff5a1f", bg: "#060714" };
-  var ZONE_MAG = { ring: "#ece6d8", ast: "#ece6d8", s1: "#ffe2b0", s2: "#ff5a1f", bg: "#04070e" };
-  var ZONE_LV = {
+  var ZONE_ANDROMEDA = {
+    ring: "#ece6d8",
+    ast: "#ece6d8",
+    s1: "#ffe2b0",
+    s2: "#ff5a1f",
+    bg: "#060714"
+  };
+  var ZONE_MAGELLANIC = {
+    ring: "#ece6d8",
+    ast: "#ece6d8",
+    s1: "#ffe2b0",
+    s2: "#ff5a1f",
+    bg: "#04070e"
+  };
+  var ZONES_BY_LEVEL = {
     3: { ring: "#ece6d8", ast: "#ece6d8", s1: "#ffe2b0", s2: "#ff5a1f", bg: "#07060a" },
     4: { ring: "#ece6d8", ast: "#ece6d8", s1: "#ffe2b0", s2: "#ff5a1f", bg: "#050712" },
     5: { ring: "#ece6d8", ast: "#ece6d8", s1: "#ffe2b0", s2: "#ff5a1f", bg: "#05050a" },
     6: { ring: "#ece6d8", ast: "#ece6d8", s1: "#ffe2b0", s2: "#ff5a1f", bg: "#07050a" },
     7: { ring: "#ece6d8", ast: "#ece6d8", s1: "#ffe2b0", s2: "#ff5a1f", bg: "#0a0607" }
   };
-  var zoneOf = (k) => run.lvl >= 3 && !tutorialState.tutorial ? ZONE_LV[run.lvl] : run.lvl === 1 && !tutorialState.tutorial ? ZONE_MAG : run.lvl === 2 && !tutorialState.tutorial ? ZONE_AND : ZONES[Math.floor(k / 25) % ZONES.length];
+  var zoneOf = (ringLevel) => run.lvl >= 3 && !tutorialState.tutorial ? ZONES_BY_LEVEL[run.lvl] : run.lvl === 1 && !tutorialState.tutorial ? ZONE_MAGELLANIC : run.lvl === 2 && !tutorialState.tutorial ? ZONE_ANDROMEDA : ZONES[Math.floor(ringLevel / 25) % ZONES.length];
 
   // src/js/game/run.js
   function setup() {

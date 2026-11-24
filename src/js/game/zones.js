@@ -12,11 +12,23 @@ const ZONES = [
   { ring: BONE, ast: BONE, s1: '#ffe2b0', s2: '#ff5a1f', bg: '#120c22' },
 ];
 
-const ZONE_AND = { ring: '#ece6d8', ast: '#ece6d8', s1: '#ffe2b0', s2: '#ff5a1f', bg: '#060714' };
+const ZONE_ANDROMEDA = {
+  ring: '#ece6d8',
+  ast: '#ece6d8',
+  s1: '#ffe2b0',
+  s2: '#ff5a1f',
+  bg: '#060714',
+};
 
-const ZONE_MAG = { ring: '#ece6d8', ast: '#ece6d8', s1: '#ffe2b0', s2: '#ff5a1f', bg: '#04070e' };
+const ZONE_MAGELLANIC = {
+  ring: '#ece6d8',
+  ast: '#ece6d8',
+  s1: '#ffe2b0',
+  s2: '#ff5a1f',
+  bg: '#04070e',
+};
 
-const ZONE_LV = {
+const ZONES_BY_LEVEL = {
   3: { ring: '#ece6d8', ast: '#ece6d8', s1: '#ffe2b0', s2: '#ff5a1f', bg: '#07060a' },
   4: { ring: '#ece6d8', ast: '#ece6d8', s1: '#ffe2b0', s2: '#ff5a1f', bg: '#050712' },
   5: { ring: '#ece6d8', ast: '#ece6d8', s1: '#ffe2b0', s2: '#ff5a1f', bg: '#05050a' },
@@ -28,16 +40,16 @@ const ZONE_LV = {
  * Colores de la zona de un anillo: cada nivel lejano tiene los suyos; en el Sistema solar y el
  * tutorial cambian cada 25 anillos.
  *
- * @param {number} k Nivel de anillo.
+ * @param {number} ringLevel Nivel de anillo.
  * @returns {object} Zona {ring, ast, s1, s2, bg}.
  */
-const zoneOf = k =>
+const zoneOf = ringLevel =>
   run.lvl >= 3 && !tutorialState.tutorial
-    ? ZONE_LV[run.lvl]
+    ? ZONES_BY_LEVEL[run.lvl]
     : run.lvl === 1 && !tutorialState.tutorial
-      ? ZONE_MAG
+      ? ZONE_MAGELLANIC
       : run.lvl === 2 && !tutorialState.tutorial
-        ? ZONE_AND
-        : ZONES[Math.floor(k / 25) % ZONES.length];
+        ? ZONE_ANDROMEDA
+        : ZONES[Math.floor(ringLevel / 25) % ZONES.length];
 
 export { ZONES, zoneOf };
