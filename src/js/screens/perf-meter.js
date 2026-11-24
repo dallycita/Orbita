@@ -10,13 +10,13 @@ let MEDIR = false;
 let medEl = null;
 let medPrev = 0;
 let medMid = 0;
-let medShow = 0;
+let lastDisplayTime = 0;
 // Últimos 120 cuadros: tiempo entre cuadros, tiempo de código y tiempo de lógica (en ms); y
 // momentos de los tirones de los últimos 10 s.
-const medInt = [];
-const medJs = [];
-const medUpd = [];
-const medJank = [];
+const frameIntervals = [];
+const codeTimes = [];
+const updateTimes = [];
+const jankTimes = [];
 /**
  * Registra un cuadro al final del bucle principal y, cada 0,5 s, actualiza el recuadro del
  * medidor. `medMid` lo marca el bucle al terminar la lógica, para separar lógica y dibujo.
@@ -25,31 +25,31 @@ const medJank = [];
  * @param {number} t0 Momento en que empezó el código del cuadro (performance.now()), en ms.
  */
 function medFrame(now, t0) {
-  const t1 = performance.now();
+  const codeEndTime = performance.now();
   if (medPrev) {
-    medInt.push(now - medPrev);
+    frameIntervals.push(now - medPrev);
     if (now - medPrev > 25) {
-      medJank.push(now);
+      jankTimes.push(now);
     }
   }
   medPrev = now;
-  medJs.push(t1 - t0);
-  medUpd.push(medMid ? medMid - t0 : -1);
+  codeTimes.push(codeEndTime - t0);
+  updateTimes.push(medMid ? medMid - t0 : -1);
   medMid = 0;
-  while (medInt.length > 120) {
-    medInt.shift();
+  while (frameIntervals.length > 120) {
+    frameIntervals.shift();
   }
-  while (medJs.length > 120) {
-    medJs.shift();
-    medUpd.shift();
+  while (codeTimes.length > 120) {
+    codeTimes.shift();
+    updateTimes.shift();
   }
-  while (medJank.length && now - medJank[0] > 10000) {
-    medJank.shift();
+  while (jankTimes.length && now - jankTimes[0] > 10000) {
+    jankTimes.shift();
   }
-  if (now - medShow < 500) {
+  if (now - lastDisplayTime < 500) {
     return;
   }
-  medShow = now;
+  lastDisplayTime = now;
   if (!medEl) {
     medEl = document.createElement('div');
     medEl.id = 'medidor';
@@ -58,33 +58,42 @@ function medFrame(now, t0) {
       'position:fixed;left:10px;bottom:10px;z-index:50;pointer-events:none;padding:8px 10px;border-radius:10px;background:rgba(5,7,13,.78);border:1px solid rgba(236,230,216,.18);font:400 10px/1.55 "Space Mono",ui-monospace,monospace;color:#ece6d8;white-space:pre;letter-spacing:.02em';
     document.body.appendChild(medEl);
   }
-  const srt = a => [...a].sort((x, y) => x - y),
-    q = (s, p) => (s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0);
-  const iv = srt(medInt),
-    js = srt(medJs),
-    up = medUpd.filter(x => x >= 0),
-    med = q(iv, 0.5),
-    fps = med ? 1000 / med : 0;
-  const upm = up.length ? q(srt(up), 0.5) : -1,
-    jsm = q(js, 0.5);
-  const col = fps >= 55 ? '#8ff0c0' : fps >= 40 ? '#ffd36b' : '#ff7a6b';
+  const sortedCopy = values => [...values].sort((x, y) => x - y),
+    percentile = (sorted, fraction) =>
+      sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))] : 0;
+  const sortedIntervals = sortedCopy(frameIntervals),
+    sortedCodeTimes = sortedCopy(codeTimes),
+    validUpdateTimes = updateTimes.filter(x => x >= 0),
+    medianInterval = percentile(sortedIntervals, 0.5),
+    fps = medianInterval ? 1000 / medianInterval : 0;
+  const medianUpdateTime = validUpdateTimes.length
+      ? percentile(sortedCopy(validUpdateTimes), 0.5)
+      : -1,
+    medianCodeTime = percentile(sortedCodeTimes, 0.5);
+  const fpsColor = fps >= 55 ? '#8ff0c0' : fps >= 40 ? '#ffd36b' : '#ff7a6b';
   medEl.innerHTML =
     '<b style="color:' +
-    col +
+    fpsColor +
     ';font-weight:400">FPS ' +
     fps.toFixed(0).padStart(3) +
     '</b>   cuadro ' +
-    med.toFixed(1) +
+    medianInterval.toFixed(1) +
     ' ms (peor ' +
-    q(iv, 0.95).toFixed(1) +
+    percentile(sortedIntervals, 0.95).toFixed(1) +
     ')\n' +
     'código ' +
-    jsm.toFixed(1) +
+    medianCodeTime.toFixed(1) +
     ' ms' +
-    (upm >= 0 ? ' (lógica ' + upm.toFixed(1) + ' · dibujo ' + (jsm - upm).toFixed(1) + ')' : '') +
+    (medianUpdateTime >= 0
+      ? ' (lógica ' +
+        medianUpdateTime.toFixed(1) +
+        ' · dibujo ' +
+        (medianCodeTime - medianUpdateTime).toFixed(1) +
+        ')'
+      : '') +
     '\n' +
     'tirones ' +
-    medJank.length +
+    jankTimes.length +
     ' en 10 s   partículas ' +
     effects.particles.length;
 }

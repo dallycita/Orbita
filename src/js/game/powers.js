@@ -73,33 +73,33 @@ function strainNow() {
   if (tutorialState.tutorial || state !== 'play') {
     return 0;
   }
-  const frag = clamp(-pst().res / 50, 0, 1),
-    near = clamp((1.5 - (run.pLevel - hole.sunLevel - catchMargin())) / 1.1, 0, 1);
-  return near * (0.25 + 0.75 * frag);
+  const fragility = clamp(-pst().res / 50, 0, 1),
+    nearness = clamp((1.5 - (run.pLevel - hole.sunLevel - catchMargin())) / 1.1, 0, 1);
+  return nearness * (0.25 + 0.75 * fragility);
 }
-function powerName() {
-  const P = curP();
-  return P && P.power ? P.power[0] : '';
+function getPowerName() {
+  const planet = curP();
+  return planet && planet.power ? planet.power[0] : '';
 }
 let bhWob = 0;
 let BURN_DUR = 1.5;
 /**
  * Anuncia un poder: destello de encendido, acorde propio del planeta y su nombre en pantalla.
  *
- * @param {string} [col] Color del destello y del texto, en CSS.
+ * @param {string} [color] Color del destello y del texto, en CSS.
  */
-function powerShout(col) {
-  pfx.push({ k: 'ignite', t: 0, col: col || '#ffd36b' });
+function announcePower(color) {
+  pfx.push({ k: 'ignite', t: 0, col: color || '#ffd36b' });
   setPulse(1);
   try {
     if (AC && !settings.muted) {
-      const n = AC.currentTime;
-      [0, 5, 12].forEach((sm, i) =>
+      const now = AC.currentTime;
+      [0, 5, 12].forEach((semitones, i) =>
         uiTone(
           ROOT *
             Math.pow(
               2,
-              (sm +
+              (semitones +
                 {
                   luna: 3,
                   mercurio: 9,
@@ -113,7 +113,7 @@ function powerShout(col) {
                   sol: 0,
                 }[curPlanet] || 0) / 12,
             ),
-          n + i * 0.05,
+          now + i * 0.05,
           0.8,
           0.04,
         ),
@@ -121,15 +121,17 @@ function powerShout(col) {
     }
   } catch (e) {}
   setTexts(
-    effects.texts.filter(x => !x.tip && x.key !== 'pow' && x.y !== -R0 - 96 && x.y !== -R0 - 76),
+    effects.texts.filter(
+      text => !text.tip && text.key !== 'pow' && text.y !== -R0 - 96 && text.y !== -R0 - 76,
+    ),
   );
   effects.texts.push({
-    txt: powerName(),
+    txt: getPowerName(),
     x: 0,
     y: -R0 - 96,
     life: 1.4,
     size: 20,
-    col: col || '#ffd36b',
+    col: color || '#ffd36b',
     center: true,
     key: 'pow',
   });
@@ -138,12 +140,13 @@ function powerShout(col) {
  * Usa el poder del planeta actual y gasta la carga. Plutón no tiene poder activo: Caronte lo
  * salva solo (ver `caronteSaves`), así que aquí solo avisa si está listo.
  *
- * @param {boolean} mid Verdadero si se usa a mitad de un salto (Marte y Mercurio lo aprovechan).
+ * @param {boolean} isMidJump Verdadero si se usa a mitad de un salto (Marte y Mercurio lo
+ *   aprovechan).
  */
-function usePower(mid) {
-  const id = curPlanet;
-  if (id === 'pluton') {
-    if (!effects.texts.some(x => x.key === 'pow')) {
+function usePower(isMidJump) {
+  const planetId = curPlanet;
+  if (planetId === 'pluton') {
+    if (!effects.texts.some(text => text.key === 'pow')) {
       effects.texts.push({
         txt: shieldLeft > 0 ? 'Caronte está listo: te salvará una vez' : 'Caronte ya te salvó',
         x: 0,
@@ -163,36 +166,36 @@ function usePower(mid) {
   setUsedDouble(true);
   noteDouble();
   buzz([15, 30, 25]);
-  const nr = run.rings.get(run.level + 1);
-  if (id === 'marte') {
+  const nextRing = run.rings.get(run.level + 1);
+  if (planetId === 'marte') {
     // Monte Olimpo: salto triple
-    const up = Math.min(3, curGoal() - run.level);
-    if (mid) {
-      const p1 = Math.min(run.jumpT / jumpDur(), 1),
-        e1 = 1 - Math.pow(1 - p1, 3);
-      setJumpT((1 - Math.cbrt(1 - e1 / up)) * (0.24 + (up - 2) * 0.1));
+    const ringsUp = Math.min(3, curGoal() - run.level);
+    if (isMidJump) {
+      const jumpProgress = Math.min(run.jumpT / jumpDur(), 1),
+        jumpEased = 1 - Math.pow(1 - jumpProgress, 3);
+      setJumpT((1 - Math.cbrt(1 - jumpEased / ringsUp)) * (0.24 + (ringsUp - 2) * 0.1));
     } else {
       setJumping(true);
       setJumpT(0);
     }
-    setJumpTarget(up);
+    setJumpTarget(ringsUp);
     setCrossed(false);
     pfx.push({ k: 'olimpo', t: 0 });
     noise(0.4, 200, 5000, 0.3, 'bandpass');
     cowbell(SCALE[5] + 12);
-    powerShout('#ff8a5c');
-  } else if (id === 'luna') {
+    announcePower('#ff8a5c');
+  } else if (planetId === 'luna') {
     // Eclipse: cámara lenta
     eclipseT = 2.5;
     setTimeScale(0.42);
     setSlowTimer(2.5);
     pfx.push({ k: 'eclipse', t: 0 });
     noise(1.2, 3000, 200, 0.2, 'lowpass');
-    powerShout('#dfe6ff');
-  } else if (id === 'mercurio') {
+    announcePower('#dfe6ff');
+  } else if (planetId === 'mercurio') {
     // Perihelio: tus dos siguientes saltos son instantáneos
     periLeft = 2;
-    if (mid) {
+    if (isMidJump) {
       periLeft = 1;
       pfx.push({ k: 'destello', t: 0, a: run.pAng, l0: run.pLevel });
       setJumpT(99);
@@ -201,29 +204,32 @@ function usePower(mid) {
     setFlash(0.2);
     noise(0.18, 6000, 9000, 0.25, 'highpass');
     cowbell(SCALE[7] + 12);
-    powerShout('#ffe9b8');
-  } else if (id === 'venus') {
+    announcePower('#ffe9b8');
+  } else if (planetId === 'venus') {
     // Efecto invernadero: derrite los dos asteroides más cercanos del anillo de arriba
-    if (nr) {
-      const near = nr.obs
-        .filter(o => !o.melt && !o.star)
-        .map(o => [
+    if (nextRing) {
+      const nearest = nextRing.obs
+        .filter(obstacle => !obstacle.melt && !obstacle.star)
+        .map(obstacle => [
           Math.abs(
-            Math.atan2(Math.sin(obsAng(nr, o) - run.pAng), Math.cos(obsAng(nr, o) - run.pAng)),
+            Math.atan2(
+              Math.sin(obsAng(nextRing, obstacle) - run.pAng),
+              Math.cos(obsAng(nextRing, obstacle) - run.pAng),
+            ),
           ),
-          o,
+          obstacle,
         ])
         .sort((a, b) => a[0] - b[0])
         .slice(0, 2);
-      for (const [, o] of near) {
-        o.melt = time.t;
+      for (const [, obstacle] of nearest) {
+        obstacle.melt = time.t;
       }
-      nr.heatT = 1;
+      nextRing.heatT = 1;
     }
     pfx.push({ k: 'calor', t: 0 });
     noise(0.9, 400, 2500, 0.3, 'bandpass');
-    powerShout('#ffb070');
-  } else if (id === 'jupiter') {
+    announcePower('#ffb070');
+  } else if (planetId === 'jupiter') {
     // Empujón gravitacional: aleja al agujero negro
     setSunLevel(Math.max(-1.6, hole.sunLevel - 0.4));
     setLastEaten(Math.min(hole.lastEaten, Math.floor(hole.sunLevel)));
@@ -231,48 +237,48 @@ function usePower(mid) {
     pfx.push({ k: 'empujon', t: 0, a: run.pAng, l: run.pLevel, left: 0.8 });
     sub();
     noise(0.8, 2500, 120, 0.4, 'lowpass');
-    powerShout('#f0c08a');
-  } else if (id === 'saturno') {
+    announcePower('#f0c08a');
+  } else if (planetId === 'saturno') {
     // Anillos protectores: un rato sin choques (shieldT, en segundos)
     shieldT = 1.5;
     pfx.push({ k: 'anillos', t: 0 });
     noise(0.5, 500, 4000, 0.2, 'bandpass');
     cowbell(SCALE[4] + 12);
-    powerShout('#f3dfa6');
-  } else if (id === 'urano') {
+    announcePower('#f3dfa6');
+  } else if (planetId === 'urano') {
     // Congelar: los dos anillos de arriba se detienen (el segundo, un poco más)
-    if (nr) {
-      nr.frozenT = 3;
-      nr.frz0 = 3;
-      nr.frzA = run.pAng;
-      nr.shat = 0;
+    if (nextRing) {
+      nextRing.frozenT = 3;
+      nextRing.frz0 = 3;
+      nextRing.frzA = run.pAng;
+      nextRing.shat = 0;
     }
     {
-      const n2 = run.rings.get(run.level + 2);
-      if (n2) {
-        n2.frozenT = 3.6;
-        n2.frz0 = 3.6;
-        n2.frzA = run.pAng;
-        n2.shat = 0;
+      const secondRing = run.rings.get(run.level + 2);
+      if (secondRing) {
+        secondRing.frozenT = 3.6;
+        secondRing.frz0 = 3.6;
+        secondRing.frzA = run.pAng;
+        secondRing.shat = 0;
       }
     }
     pfx.push({ k: 'hielo', t: 0 });
     noise(0.5, 7000, 2500, 0.18, 'highpass');
-    powerShout('#bff0ff');
-  } else if (id === 'neptuno') {
+    announcePower('#bff0ff');
+  } else if (planetId === 'neptuno') {
     // Predicción: ves dónde estarán los asteroides cuando caigas
     predT = 3;
     pfx.push({ k: 'viento', t: 0 });
     noise(0.6, 2500, 600, 0.2, 'bandpass');
     try {
       if (AC) {
-        [0, 7, 12].forEach((sm, i) =>
-          uiTone(ROOT * 2 * Math.pow(2, sm / 12), AC.currentTime + i * 0.07, 0.9, 0.035),
+        [0, 7, 12].forEach((semitones, i) =>
+          uiTone(ROOT * 2 * Math.pow(2, semitones / 12), AC.currentTime + i * 0.07, 0.9, 0.035),
         );
       }
     } catch (e) {}
-    powerShout('#9cc0ff');
-  } else if (id === 'sol') {
+    announcePower('#9cc0ff');
+  } else if (planetId === 'sol') {
     // Arder: 1.5 segundos en los que los asteroides que tocas se vuelven plasma
     burnT = BURN_DUR;
     pfx.push({ k: 'arder', t: 0 });
@@ -280,7 +286,7 @@ function usePower(mid) {
     setShake(reduceMotion ? 0 : 5);
     sub();
     noise(1.4, 300, 3000, 0.35, 'bandpass');
-    powerShout('#ffb347');
+    announcePower('#ffb347');
   }
 }
 /**
@@ -288,27 +294,27 @@ function usePower(mid) {
  * chispas de plasma, temblor y sonido).
  *
  * @param {object} ring Anillo del asteroide.
- * @param {object} o Asteroide.
+ * @param {object} obstacle Asteroide.
  * @param {number} x Posición horizontal del choque, en píxeles de pantalla.
  * @param {number} y Posición vertical del choque, en píxeles de pantalla.
  */
-function vaporize(ring, o, x, y) {
-  o.melt = time.t;
-  o.burn = 1;
+function vaporize(ring, obstacle, x, y) {
+  obstacle.melt = time.t;
+  obstacle.burn = 1;
   setShake(Math.max(effects.shake, reduceMotion ? 0 : 4));
   setFlash(Math.max(effects.flash, 0.12));
   buzz([12]);
-  const wx = (x - CX) / S,
-    wy = (y - CY) / S;
-  pfx.push({ k: 'plasma', t: 0, x: wx, y: wy });
+  const worldX = (x - CX) / S,
+    worldY = (y - CY) / S;
+  pfx.push({ k: 'plasma', t: 0, x: worldX, y: worldY });
   for (let i = 0; i < 34; i++) {
-    const a = Math.random() * Math.PI * 2,
-      v = 60 + Math.random() * 190;
+    const angle = Math.random() * Math.PI * 2,
+      speed = 60 + Math.random() * 190;
     effects.particles.push({
-      x: wx,
-      y: wy,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v,
+      x: worldX,
+      y: worldY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
       life: 0.35 + Math.random() * 0.45,
       col: ['#ffffff', '#fff3c4', '#ffd36b', '#ff9a3c', '#ff5a1f'][i % 5],
       s: 1.2 + Math.random() * 2.6,
@@ -323,11 +329,12 @@ function vaporize(ring, o, x, y) {
  *
  * @param {number} x Posición horizontal del planeta, en unidades del mundo (centro en el agujero).
  * @param {number} y Posición vertical del planeta, en unidades del mundo.
- * @param {number} [tx] Posición horizontal de lo que golpea; sin ella, el golpe viene del centro.
- * @param {number} [ty] Posición vertical de lo que golpea, en unidades del mundo.
+ * @param {number} [targetX] Posición horizontal de lo que golpea; sin ella, el golpe viene del
+ *   centro.
+ * @param {number} [targetY] Posición vertical de lo que golpea, en unidades del mundo.
  * @returns {boolean} Verdadero si Caronte salvó al planeta.
  */
-function caronteSaves(x, y, tx, ty) {
+function caronteSaves(x, y, targetX, targetY) {
   if (
     tutorialState.tutorial ||
     curPlanet !== 'pluton' ||
@@ -336,8 +343,9 @@ function caronteSaves(x, y, tx, ty) {
   ) {
     return false;
   }
-  const ta = tx !== undefined ? Math.atan2(ty - y, tx - x) : Math.atan2(-y, -x);
-  pfx.push({ k: 'caronte', t: 0, x, y, a: ta, ca: caronteAng() });
+  const hitAngle =
+    targetX !== undefined ? Math.atan2(targetY - y, targetX - x) : Math.atan2(-y, -x);
+  pfx.push({ k: 'caronte', t: 0, x, y, a: hitAngle, ca: getCaronteAngle() });
   setShieldLeft(0);
   setCharge(0);
   ghostT = 0.9;
@@ -347,17 +355,17 @@ function caronteSaves(x, y, tx, ty) {
   buzz([30, 20, 60]);
   noise(0.6, 3000, 200, 0.35, 'lowpass'); // el choque te frena: el agujero negro se acerca
   {
-    const cx = x + Math.cos(ta) * PR * sizeK() * 1.9,
+    const debrisX = x + Math.cos(hitAngle) * PR * sizeK() * 1.9,
       // Caronte se rompe en pedazos de hielo (gris, con su polo rojizo)
-      cy = y + Math.sin(ta) * PR * sizeK() * 1.9;
+      debrisY = y + Math.sin(hitAngle) * PR * sizeK() * 1.9;
     for (let i = 0; i < 46; i++) {
-      const a = ta + (Math.random() - 0.5) * 2.6,
-        v = 50 + Math.random() * 210;
+      const angle = hitAngle + (Math.random() - 0.5) * 2.6,
+        speed = 50 + Math.random() * 210;
       effects.particles.push({
-        x: cx,
-        y: cy,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
+        x: debrisX,
+        y: debrisY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
         life: 0.7 + Math.random() * 0.7,
         col: ['#bdb5ad', '#8e8780', '#e9e4de', '#9a5a46', '#ffffff', '#6f6a66'][i % 6],
         s: i % 4 ? 1 + Math.random() * 1.5 : 2.4 + Math.random() * 2.6,
@@ -376,7 +384,7 @@ function caronteSaves(x, y, tx, ty) {
   return true;
 }
 /** Ángulo de Caronte en su órbita alrededor de Plutón, en radianes. */
-const caronteAng = () => time.t * 2.2;
+const getCaronteAngle = () => time.t * 2.2;
 /**
  * Saturno: con los anillos protectores, la roca que toca al planeta rebota en el disco de hielo y
  * salta en chispas.
@@ -386,13 +394,13 @@ const caronteAng = () => time.t * 2.2;
  */
 function ringSpark(x, y) {
   for (let i = 0; i < 26; i++) {
-    const a = Math.random() * Math.PI * 2,
-      v = 40 + Math.random() * 150;
+    const angle = Math.random() * Math.PI * 2,
+      speed = 40 + Math.random() * 150;
     effects.particles.push({
       x,
       y,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
       life: 0.4 + Math.random() * 0.5,
       col: ['#ffffff', '#f3e6c4', '#d9e8f0', '#cbb68a'][i % 4],
       s: 0.8 + Math.random() * 1.4,
@@ -400,8 +408,8 @@ function ringSpark(x, y) {
   }
   try {
     if (AC && !settings.muted) {
-      [19, 24].forEach((sm, i) =>
-        uiTone(ROOT * 2 * Math.pow(2, sm / 12), AC.currentTime + i * 0.04, 0.4, 0.03),
+      [19, 24].forEach((semitones, i) =>
+        uiTone(ROOT * 2 * Math.pow(2, semitones / 12), AC.currentTime + i * 0.04, 0.4, 0.03),
       );
     }
   } catch (e) {}
@@ -412,9 +420,9 @@ function ringSpark(x, y) {
  * del salto triple de Marte.
  *
  * @param {number} dt Tiempo real del cuadro, en segundos (sin la cámara lenta).
- * @param {number} d Tiempo de juego del cuadro, en segundos (no se usa aquí).
+ * @param {number} gameDt Tiempo de juego del cuadro, en segundos (no se usa aquí).
  */
-function powerUpdate(dt, d) {
+function powerUpdate(dt, gameDt) {
   ghostT = Math.max(0, ghostT - dt);
   shieldT = Math.max(0, shieldT - dt);
   burnT = Math.max(0, burnT - dt);
@@ -423,33 +431,37 @@ function powerUpdate(dt, d) {
   if (eclipseT > 0 && time.slowTimer > 0) {
     setTimeScale(0.42);
   }
-  for (const r of run.rings.values()) {
-    if (r.revT) {
-      r.revT = Math.max(0, r.revT - dt * 1.2);
+  for (const ring of run.rings.values()) {
+    if (ring.revT) {
+      ring.revT = Math.max(0, ring.revT - dt * 1.2);
     }
-    if (r.windT) {
-      r.windT = Math.max(0, r.windT - dt * 1.5);
+    if (ring.windT) {
+      ring.windT = Math.max(0, ring.windT - dt * 1.5);
     }
-    if (r.heatT) {
-      r.heatT = Math.max(0, r.heatT - dt * 0.9);
+    if (ring.heatT) {
+      ring.heatT = Math.max(0, ring.heatT - dt * 0.9);
     }
-    for (const o of r.obs) {
-      if (o.melt && !o.gone && time.t - o.melt > (o.burn ? 0.16 : 0.7)) {
-        o.gone = true;
-        if (o.burn) {
+    for (const obstacle of ring.obs) {
+      if (
+        obstacle.melt &&
+        !obstacle.gone &&
+        time.t - obstacle.melt > (obstacle.burn ? 0.16 : 0.7)
+      ) {
+        obstacle.gone = true;
+        if (obstacle.burn) {
           continue;
         }
-        const R = rr(r.k !== undefined ? r.k : run.level + 1),
-          oa = obsAng(r, o);
+        const ringRadius = rr(ring.k !== undefined ? ring.k : run.level + 1),
+          obstacleAngle = obsAng(ring, obstacle);
         // Gotas de roca fundida que caen hacia el agujero negro.
         for (let i = 0; i < 30; i++) {
-          const a = Math.random() * Math.PI * 2,
-            v = 15 + Math.random() * 70;
+          const angle = Math.random() * Math.PI * 2,
+            speed = 15 + Math.random() * 70;
           effects.particles.push({
-            x: Math.cos(oa) * R,
-            y: Math.sin(oa) * R,
-            vx: Math.cos(a) * v,
-            vy: Math.sin(a) * v,
+            x: Math.cos(obstacleAngle) * ringRadius,
+            y: Math.sin(obstacleAngle) * ringRadius,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
             life: 0.9 + Math.random() * 0.8,
             col: ['#fff1c0', '#ffb347', '#ff6a2a', '#d23a10', '#7a7068'][i % 5],
             s: 1.5 + Math.random() * 3,
@@ -457,51 +469,53 @@ function powerUpdate(dt, d) {
         }
       }
     }
-    if (r.spin) {
-      r.spin.t += dt / 0.4;
-      const u = Math.min(1, r.spin.t),
-        e = 1 - Math.pow(1 - u, 3);
-      r.off = r.spin.from + (r.spin.to - r.spin.from) * e;
-      if (u >= 1) {
-        r.spin = null;
+    if (ring.spin) {
+      ring.spin.t += dt / 0.4;
+      const spinProgress = Math.min(1, ring.spin.t),
+        eased = 1 - Math.pow(1 - spinProgress, 3);
+      ring.off = ring.spin.from + (ring.spin.to - ring.spin.from) * eased;
+      if (spinProgress >= 1) {
+        ring.spin = null;
       }
     }
   }
-  for (const f of pfx) {
-    f.t += dt;
-    if (f.k === 'empujon' && f.t >= 0.42 && f.left > 0) {
+  for (const effect of pfx) {
+    effect.t += dt;
+    if (effect.k === 'empujon' && effect.t >= 0.42 && effect.left > 0) {
       // la magnetosfera llega al agujero negro y lo empuja
-      if (!f.hit) {
-        f.hit = 1;
+      if (!effect.hit) {
+        effect.hit = 1;
         setHoleFlare(1);
         bhWob = 1;
         setShake(reduceMotion ? 0 : 10);
         sub();
         noise(0.7, 1800, 90, 0.35, 'lowpass');
       }
-      const q = Math.min(f.left, dt * 2.8);
-      f.left -= q;
-      setSunLevel(Math.max(-1.6, hole.sunLevel - q));
+      const pushAmount = Math.min(effect.left, dt * 2.8);
+      effect.left -= pushAmount;
+      setSunLevel(Math.max(-1.6, hole.sunLevel - pushAmount));
       setLastEaten(Math.min(hole.lastEaten, Math.floor(hole.sunLevel)));
     }
-    if (f.k === 'arder' && burnT > 0) {
-      f.t = Math.min(f.t, 0.5);
+    if (effect.k === 'arder' && burnT > 0) {
+      effect.t = Math.min(effect.t, 0.5);
     }
   }
-  pfx = pfx.filter(f => f.t < (f.k === 'arder' ? 1.2 : f.k === 'viento' ? 3.2 : 1.6));
+  pfx = pfx.filter(
+    effect => effect.t < (effect.k === 'arder' ? 1.2 : effect.k === 'viento' ? 3.2 : 1.6),
+  );
   bhWob = Math.max(0, bhWob - dt * 1.1);
   if (run.jumping && run.jumpTarget === 3 && state === 'play' && Math.random() < 0.9) {
     // Marte: la tormenta de polvo que deja el salto
-    const pr = rr(run.pLevel),
-      x = Math.cos(run.pAng) * pr,
-      y = Math.sin(run.pAng) * pr,
-      a = run.pAng + Math.PI + (Math.random() - 0.5) * 1.2,
-      v = 20 + Math.random() * 60;
+    const orbitRadius = rr(run.pLevel),
+      x = Math.cos(run.pAng) * orbitRadius,
+      y = Math.sin(run.pAng) * orbitRadius,
+      angle = run.pAng + Math.PI + (Math.random() - 0.5) * 1.2,
+      speed = 20 + Math.random() * 60;
     effects.particles.push({
       x,
       y,
-      vx: Math.cos(a) * v + (Math.random() - 0.5) * 40,
-      vy: Math.sin(a) * v + (Math.random() - 0.5) * 40,
+      vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 40,
+      vy: Math.sin(angle) * speed + (Math.random() - 0.5) * 40,
       life: 0.8 + Math.random() * 0.7,
       col: ['#c8573a', '#e0866a', '#8f3a24', '#f0b090'][Math.floor(Math.random() * 4)],
       s: 2 + Math.random() * 3.5,
@@ -519,31 +533,31 @@ function powerUpdate(dt, d) {
  */
 const hsh = (i, k) => frac(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453);
 /** Transición suave (smoothstep) de 0 a 1 cuando x va de a a b. */
-const smst = (a, b, x) => {
-  const u = clamp((x - a) / (b - a), 0, 1);
-  return u * u * (3 - 2 * u);
+const smst = (edge0, edge1, x) => {
+  const progress = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return progress * progress * (3 - 2 * progress);
 };
 /** @returns {number[]} Posición [x, y] del planeta, en píxeles de pantalla. */
 function plPos() {
-  const pr = rr(run.pLevel) * S;
-  return [CX + Math.cos(run.pAng) * pr, CY + Math.sin(run.pAng) * pr];
+  const orbitRadius = rr(run.pLevel) * S;
+  return [CX + Math.cos(run.pAng) * orbitRadius, CY + Math.sin(run.pAng) * orbitRadius];
 }
 /**
  * Traza un copo de hielo: estrella de seis puntas con el trazo actual.
  *
  * @param {number} x Centro horizontal, en píxeles de pantalla.
  * @param {number} y Centro vertical, en píxeles de pantalla.
- * @param {number} s Largo de cada brazo, en píxeles de pantalla.
- * @param {number} rot Giro, en radianes.
+ * @param {number} size Largo de cada brazo, en píxeles de pantalla.
+ * @param {number} rotation Giro, en radianes.
  */
-function flake(x, y, s, rot) {
+function flake(x, y, size, rotation) {
   ctx.beginPath();
   for (let i = 0; i < 3; i++) {
-    const a = rot + (i * Math.PI) / 3,
-      c = Math.cos(a) * s,
-      d = Math.sin(a) * s;
-    ctx.moveTo(x - c, y - d);
-    ctx.lineTo(x + c, y + d);
+    const angle = rotation + (i * Math.PI) / 3,
+      dx = Math.cos(angle) * size,
+      dy = Math.sin(angle) * size;
+    ctx.moveTo(x - dx, y - dy);
+    ctx.lineTo(x + dx, y + dy);
   }
   ctx.stroke();
 }
@@ -553,26 +567,26 @@ function flake(x, y, s, rot) {
  * @param {number} px Centro horizontal del planeta, en píxeles de pantalla.
  * @param {number} py Centro vertical del planeta, en píxeles de pantalla.
  * @param {number} r Radio del planeta, en píxeles de pantalla.
- * @param {string} col Color del trazo, en CSS.
- * @param {number} k Intensidad, de 0 a 1.
+ * @param {string} color Color del trazo, en CSS.
+ * @param {number} strength Intensidad, de 0 a 1.
  */
-function heatHaze(px, py, r, col, k) {
+function heatHaze(px, py, r, color, strength) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineWidth = 1;
   for (let i = 0; i < 3; i++) {
-    ctx.globalAlpha = k * (0.22 - i * 0.05);
-    ctx.strokeStyle = col;
+    ctx.globalAlpha = strength * (0.22 - i * 0.05);
+    ctx.strokeStyle = color;
     ctx.beginPath();
     for (let j = 0; j <= 48; j++) {
-      const th = (j / 48) * Math.PI * 2,
-        rq =
+      const angle = (j / 48) * Math.PI * 2,
+        waveRadius =
           r * (1.22 + 0.16 * i) +
-          Math.sin(th * 7 + time.t * 13 + i * 2) * r * 0.045 +
-          Math.sin(th * 3 - time.t * 9) * r * 0.03;
+          Math.sin(angle * 7 + time.t * 13 + i * 2) * r * 0.045 +
+          Math.sin(angle * 3 - time.t * 9) * r * 0.03;
       j
-        ? ctx.lineTo(px + Math.cos(th) * rq, py + Math.sin(th) * rq)
-        : ctx.moveTo(px + Math.cos(th) * rq, py + Math.sin(th) * rq);
+        ? ctx.lineTo(px + Math.cos(angle) * waveRadius, py + Math.sin(angle) * waveRadius)
+        : ctx.moveTo(px + Math.cos(angle) * waveRadius, py + Math.sin(angle) * waveRadius);
     }
     ctx.closePath();
     ctx.stroke();
@@ -591,13 +605,13 @@ function heatHaze(px, py, r, col, k) {
  * @returns {number[]} [x, y, z]: posición en píxeles y profundidad (z < 0: detrás de Plutón).
  */
 function caronteXY(px, py, r) {
-  const a = caronteAng(),
-    x = Math.cos(a) * r * 2.4,
-    y = Math.sin(a) * r * 0.7;
+  const angle = getCaronteAngle(),
+    x = Math.cos(angle) * r * 2.4,
+    y = Math.sin(angle) * r * 0.7;
   return [
     px + x * Math.cos(0.25) - y * Math.sin(0.25),
     py + x * Math.sin(0.25) + y * Math.cos(0.25),
-    Math.sin(a),
+    Math.sin(angle),
   ];
 }
 /** @returns {boolean} Verdadero si Caronte está listo para salvar a Plutón y debe verse. */

@@ -73,9 +73,9 @@ import { drawBendSphere } from './lens.js';
  * Lo llama 21-dibujo en cada cuadro de juego.
  */
 function renderScene() {
-  const z = zoneOf(run.level);
+  const zone = zoneOf(run.level);
   ctx.save();
-  ctx.fillStyle = z.bg;
+  ctx.fillStyle = zone.bg;
   ctx.fillRect(0, 0, W, H);
   if (effects.shake > 0) {
     ctx.translate((Math.random() - 0.5) * effects.shake, (Math.random() - 0.5) * effects.shake);
@@ -88,25 +88,25 @@ function renderScene() {
   }
 
   // estrellas (en Andrómeda, la galaxia entera ocupa el cielo)
-  const sr = Math.max(W, H) * 0.62;
-  const ww = state === 'win' ? Math.min(1, outcome.winT / 1.2) : 0;
-  const andro =
+  const starFieldRadius = Math.max(W, H) * 0.62;
+  const winWarp = state === 'win' ? Math.min(1, outcome.winT / 1.2) : 0;
+  const isGalaxyLevel =
     run.lvl >= 1 &&
     !tutorialState.tutorial &&
     (state === 'play' || state === 'dead' || state === 'win' || state === 'menu');
-  const solar =
+  const isSolarLevel =
     run.lvl === 0 &&
     !tutorialState.tutorial &&
     (state === 'play' || state === 'dead' || state === 'win' || state === 'menu');
-  let lw = null;
+  let lensMouth = null;
   if (bend.str > 0.01 && !viewInside) {
-    const [wx, wy] = bendW();
-    lw = [CX + wx * S, CY + wy * S, bendRad() * S * 0.92, bend.str];
+    const [mouthX, mouthY] = bendW();
+    lensMouth = [CX + mouthX * S, CY + mouthY * S, bendRad() * S * 0.92, bend.str];
   }
-  if (solar) {
-    GLBG.draw('mw', { beat: beatKick(), wh: lw });
+  if (isSolarLevel) {
+    GLBG.draw('mw', { beat: beatKick(), wh: lensMouth });
   }
-  if (andro) {
+  if (isGalaxyLevel) {
     if (run.lvl === 1) {
       if (!GLBG.draw('lmc', { beat: beatKick() })) {
         drawMagallanes();
@@ -115,7 +115,10 @@ function renderScene() {
       if (!GLBG.draw('and2', { beat: beatKick() }) && !GLBG.draw('and', { beat: beatKick() })) {
         drawAndromeda();
       }
-    } else if (run.lvl >= 3 && GLBG.draw('gx', { beat: beatKick(), kind: run.lvl, wh: lw })) {
+    } else if (
+      run.lvl >= 3 &&
+      GLBG.draw('gx', { beat: beatKick(), kind: run.lvl, wh: lensMouth })
+    ) {
     } else if (run.lvl === 4) {
       const src = remolinoSource();
       if (
@@ -139,329 +142,379 @@ function renderScene() {
     // la Gran Nube se ilumina con la explosión
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const gf = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.8);
-    if (gf && gf.addColorStop) {
-      gf.addColorStop(0, 'rgba(255,190,220,' + (0.42 * skyFlash).toFixed(3) + ')');
-      gf.addColorStop(0.5, 'rgba(255,110,170,' + (0.22 * skyFlash).toFixed(3) + ')');
-      gf.addColorStop(1, 'rgba(160,120,255,' + (0.08 * skyFlash).toFixed(3) + ')');
-      ctx.fillStyle = gf;
+    const novaGlow = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.8);
+    if (novaGlow && novaGlow.addColorStop) {
+      novaGlow.addColorStop(0, 'rgba(255,190,220,' + (0.42 * skyFlash).toFixed(3) + ')');
+      novaGlow.addColorStop(0.5, 'rgba(255,110,170,' + (0.22 * skyFlash).toFixed(3) + ')');
+      novaGlow.addColorStop(1, 'rgba(160,120,255,' + (0.08 * skyFlash).toFixed(3) + ')');
+      ctx.fillStyle = novaGlow;
     }
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
-  if ((!andro && !solar) || ww > 0) {
-    for (const s of stars) {
-      const a = s.a + time.t * 0.015,
-        rad = s.r * sr * (1 + ww * frac(outcome.winT * 0.35 + s.tw) * 0.8),
-        x = CX + Math.cos(a) * rad,
-        y = CY + Math.sin(a) * rad;
-      if (ww > 0) {
-        const r2 = rad * (1 - 0.18 * ww);
-        ctx.globalAlpha = 0.4 * ww;
+  if ((!isGalaxyLevel && !isSolarLevel) || winWarp > 0) {
+    for (const star of stars) {
+      const angle = star.a + time.t * 0.015,
+        starRadius =
+          star.r * starFieldRadius * (1 + winWarp * frac(outcome.winT * 0.35 + star.tw) * 0.8),
+        x = CX + Math.cos(angle) * starRadius,
+        y = CY + Math.sin(angle) * starRadius;
+      if (winWarp > 0) {
+        const streakStart = starRadius * (1 - 0.18 * winWarp);
+        ctx.globalAlpha = 0.4 * winWarp;
         ctx.strokeStyle = BONE;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(CX + Math.cos(a) * r2, CY + Math.sin(a) * r2);
+        ctx.moveTo(CX + Math.cos(angle) * streakStart, CY + Math.sin(angle) * streakStart);
         ctx.lineTo(x, y);
         ctx.stroke();
       }
-      ctx.globalAlpha = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + s.tw));
+      ctx.globalAlpha = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + star.tw));
       ctx.fillStyle = BONE;
-      ctx.fillRect(x, y, s.s * 0.8, s.s * 0.8);
+      ctx.fillRect(x, y, star.s * 0.8, star.s * 0.8);
     }
   }
   ctx.globalAlpha = 1;
 
   // agujero negro: crece desde el centro y se traga los anillos
-  const sunW = Math.max(rr(hole.sunLevel), SUN),
+  const holeRadius = Math.max(rr(hole.sunLevel), SUN),
     // bhWob: el empujón de Júpiter lo hace temblar
-    sunR = (sunW + effects.pulse * 2) * S * (1 + 0.07 * Math.sin(time.t * 38) * bhWob);
-  const g = ctx.createRadialGradient(CX, CY, sunR * 0.9, CX, CY, sunR * 2.5);
-  g.addColorStop(0, 'rgba(255,90,31,.32)');
-  g.addColorStop(0.35, 'rgba(255,90,31,.08)');
-  g.addColorStop(1, 'rgba(255,90,31,0)');
-  ctx.fillStyle = g;
+    holeScreenRadius =
+      (holeRadius + effects.pulse * 2) * S * (1 + 0.07 * Math.sin(time.t * 38) * bhWob);
+  const holeGlow = ctx.createRadialGradient(
+    CX,
+    CY,
+    holeScreenRadius * 0.9,
+    CX,
+    CY,
+    holeScreenRadius * 2.5,
+  );
+  holeGlow.addColorStop(0, 'rgba(255,90,31,.32)');
+  holeGlow.addColorStop(0.35, 'rgba(255,90,31,.08)');
+  holeGlow.addColorStop(1, 'rgba(255,90,31,0)');
+  ctx.fillStyle = holeGlow;
   ctx.beginPath();
-  ctx.arc(CX, CY, sunR * 2.5, 0, Math.PI * 2);
+  ctx.arc(CX, CY, holeScreenRadius * 2.5, 0, Math.PI * 2);
   ctx.fill();
   // restos cayendo en espiral
-  for (const db of effects.debris) {
-    ctx.globalAlpha = 0.22 * clamp((db.r - sunW) / 40, 0, 1);
+  for (const piece of effects.debris) {
+    ctx.globalAlpha = 0.22 * clamp((piece.r - holeRadius) / 40, 0, 1);
     ctx.fillStyle = BONE;
     ctx.fillRect(
-      CX + Math.cos(db.a) * db.r * S - 0.8,
-      CY + Math.sin(db.a) * db.r * S - 0.8,
+      CX + Math.cos(piece.a) * piece.r * S - 0.8,
+      CY + Math.sin(piece.a) * piece.r * S - 0.8,
       1.6,
       1.6,
     );
   }
   ctx.globalAlpha = 1;
-  brandHole(CX, CY, sunR, 1, effects.pulse * 0.35 + effects.holeFlare);
+  brandHole(CX, CY, holeScreenRadius, 1, effects.pulse * 0.35 + effects.holeFlare);
   // anillos que el agujero negro acaba de tragarse: se estiran y caen dentro
-  for (const b of effects.burns) {
-    const R = sunW * S * (1 + 0.3 * b.life);
-    ctx.globalAlpha = b.life * 0.8;
-    ctx.strokeStyle = z.s1;
-    ctx.lineWidth = 5 * b.life + 1;
+  for (const burn of effects.burns) {
+    const burnRadius = holeRadius * S * (1 + 0.3 * burn.life);
+    ctx.globalAlpha = burn.life * 0.8;
+    ctx.strokeStyle = zone.s1;
+    ctx.lineWidth = 5 * burn.life + 1;
     ctx.beginPath();
-    ctx.arc(CX, CY, R, 0, Math.PI * 2);
+    ctx.arc(CX, CY, burnRadius, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
 
-  const bk = state === 'play' || state === 'menu' ? beatKick() : 0,
-    bb = state === 'play' ? bassBreath() : 0;
-  if (bk > 0.01 || bb > 0.01) {
-    const zg = zoneOf(run.level),
-      gr = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.75);
-    if (gr && gr.addColorStop) {
-      gr.addColorStop(0, rgba(zg.s1, 0.05 * bb + 0.07 * bk));
-      gr.addColorStop(1, rgba(zg.s1, 0));
-      ctx.fillStyle = gr;
+  const kick = state === 'play' || state === 'menu' ? beatKick() : 0,
+    breath = state === 'play' ? bassBreath() : 0;
+  if (kick > 0.01 || breath > 0.01) {
+    const currentZone = zoneOf(run.level),
+      beatGlow = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.75);
+    if (beatGlow && beatGlow.addColorStop) {
+      beatGlow.addColorStop(0, rgba(currentZone.s1, 0.05 * breath + 0.07 * kick));
+      beatGlow.addColorStop(1, rgba(currentZone.s1, 0));
+      ctx.fillStyle = beatGlow;
       ctx.fillRect(0, 0, W, H);
     }
   }
   // anillos y asteroides
-  const keys = [...run.rings.keys()].sort((a, b) => a - b);
-  for (const k of keys) {
-    const R = rr(k);
-    if (k <= hole.sunLevel || R < sunW + 2) {
+  const ringLevels = [...run.rings.keys()].sort((a, b) => a - b);
+  for (const ringLevel of ringLevels) {
+    const ringRadius = rr(ringLevel);
+    if (ringLevel <= hole.sunLevel || ringRadius < holeRadius + 2) {
       continue;
     }
-    const ring = run.rings.get(k),
-      zc = zoneOf(k);
+    const ring = run.rings.get(ringLevel),
+      ringZone = zoneOf(ringLevel);
     let alpha;
-    if (k < run.level) {
-      alpha = clamp((R - SUN) / (R0 - SUN), 0, 1) * 0.35;
+    if (ringLevel < run.level) {
+      alpha = clamp((ringRadius - SUN) / (R0 - SUN), 0, 1) * 0.35;
     } else {
-      alpha = [1, 0.85, 0.14, 0.07, 0.04, 0.02, 0.01][Math.min(k - run.level, 6)];
+      alpha = [1, 0.85, 0.14, 0.07, 0.04, 0.02, 0.01][Math.min(ringLevel - run.level, 6)];
     }
-    alpha *= clamp((226 - R) / 30, 0, 1);
+    alpha *= clamp((226 - ringRadius) / 30, 0, 1);
     if (alpha <= 0.01) {
       continue;
     }
-    const cur = k === run.level && state !== 'dead';
-    const rb = k <= run.level + 1 ? bk : 0;
-    ctx.globalAlpha = Math.min(1, alpha * (cur ? 0.9 : 0.55) + rb * 0.35 * alpha);
-    ctx.strokeStyle = zc.ring;
-    ctx.lineWidth = (cur ? 2 : 1) + (cur ? effects.pulse * 1.2 : 0) + rb * 1.3;
+    const isCurrent = ringLevel === run.level && state !== 'dead';
+    const ringKick = ringLevel <= run.level + 1 ? kick : 0;
+    ctx.globalAlpha = Math.min(1, alpha * (isCurrent ? 0.9 : 0.55) + ringKick * 0.35 * alpha);
+    ctx.strokeStyle = ringZone.ring;
+    ctx.lineWidth = (isCurrent ? 2 : 1) + (isCurrent ? effects.pulse * 1.2 : 0) + ringKick * 1.3;
     if (run.lvl === 2 && !tutorialState.tutorial) {
       // órbita de luz: un halo suave y una línea fina y brillante
-      const ga = ctx.globalAlpha,
-        lw = ctx.lineWidth;
+      const baseAlpha = ctx.globalAlpha,
+        baseWidth = ctx.lineWidth;
       ctx.strokeStyle = 'rgba(190,210,255,1)';
-      ctx.globalAlpha = ga * 0.18;
-      ctx.lineWidth = lw * 4.5;
+      ctx.globalAlpha = baseAlpha * 0.18;
+      ctx.lineWidth = baseWidth * 4.5;
       ctx.beginPath();
-      ctx.arc(CX, CY, R * S, 0, Math.PI * 2);
+      ctx.arc(CX, CY, ringRadius * S, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.globalAlpha = ga;
-      ctx.lineWidth = Math.max(1, lw * 0.75);
+      ctx.globalAlpha = baseAlpha;
+      ctx.lineWidth = Math.max(1, baseWidth * 0.75);
       ctx.strokeStyle = '#f4f1ff';
     }
-    const ringPath = () => {
+    const traceRingPath = () => {
       ctx.beginPath();
       if (bend.str > 0.01) {
         for (let i = 0; i <= 160; i++) {
-          const a = (i / 160) * Math.PI * 2,
-            [x, y] = lensP(Math.cos(a) * R, Math.sin(a) * R);
+          const angle = (i / 160) * Math.PI * 2,
+            [x, y] = lensP(Math.cos(angle) * ringRadius, Math.sin(angle) * ringRadius);
           i ? ctx.lineTo(CX + x * S, CY + y * S) : ctx.moveTo(CX + x * S, CY + y * S);
         }
         ctx.closePath();
         return;
       }
       if (ring.type === 'marea') {
-        ctx.ellipse(CX, CY, R * S * 1.05, R * S * 0.95, ring.tid, 0, Math.PI * 2);
+        ctx.ellipse(CX, CY, ringRadius * S * 1.05, ringRadius * S * 0.95, ring.tid, 0, Math.PI * 2);
       } else {
-        ctx.arc(CX, CY, R * S, 0, Math.PI * 2);
+        ctx.arc(CX, CY, ringRadius * S, 0, Math.PI * 2);
       }
     };
-    if (!tutorialState.tutorial && k >= run.level) {
+    if (!tutorialState.tutorial && ringLevel >= run.level) {
       // contorno oscuro detrás y el anillo en blanco firme, para que se lea sobre cielos claros
-      const ga = ctx.globalAlpha,
-        lw = ctx.lineWidth,
-        ss = ctx.strokeStyle;
+      const baseAlpha = ctx.globalAlpha,
+        baseWidth = ctx.lineWidth,
+        baseStroke = ctx.strokeStyle;
       ctx.strokeStyle = '#03040a';
-      ctx.globalAlpha = Math.min(1, ga * 0.55);
-      ctx.lineWidth = lw + 5;
-      ringPath();
+      ctx.globalAlpha = Math.min(1, baseAlpha * 0.55);
+      ctx.lineWidth = baseWidth + 5;
+      traceRingPath();
       ctx.stroke();
-      if (cur) {
+      if (isCurrent) {
         ctx.strokeStyle = 'rgba(255,255,255,1)';
-        ctx.globalAlpha = ga * 0.16;
-        ctx.lineWidth = lw * 5;
-        ringPath();
+        ctx.globalAlpha = baseAlpha * 0.16;
+        ctx.lineWidth = baseWidth * 5;
+        traceRingPath();
         ctx.stroke();
       }
-      ctx.strokeStyle = cur || k === run.level + 1 ? '#ffffff' : ss;
-      ctx.globalAlpha = Math.min(1, ga * (cur ? 1.15 : 1.35));
-      ctx.lineWidth = lw * (cur ? 1.3 : 1.25);
+      ctx.strokeStyle = isCurrent || ringLevel === run.level + 1 ? '#ffffff' : baseStroke;
+      ctx.globalAlpha = Math.min(1, baseAlpha * (isCurrent ? 1.15 : 1.35));
+      ctx.lineWidth = baseWidth * (isCurrent ? 1.3 : 1.25);
     }
-    ringPath();
+    traceRingPath();
     ctx.stroke();
     ctx.globalAlpha = alpha;
-    if (ring.type === 'arrastre' && k >= run.level && k <= run.level + 1) {
+    if (ring.type === 'arrastre' && ringLevel >= run.level && ringLevel <= run.level + 1) {
       ctx.strokeStyle = '#c9a0ff';
       ctx.lineWidth = 2.5;
       ctx.globalAlpha = alpha * 0.8;
-      const sgn = ring.w >= 0 ? 1 : -1;
+      const direction = ring.w >= 0 ? 1 : -1;
       for (let i = 0; i < 12; i++) {
-        const a = ring.phase + (i * Math.PI) / 6;
+        const angle = ring.phase + (i * Math.PI) / 6;
         ctx.beginPath();
-        ctx.arc(CX, CY, R * S, a, a + sgn * 0.14, sgn < 0);
+        ctx.arc(CX, CY, ringRadius * S, angle, angle + direction * 0.14, direction < 0);
         ctx.stroke();
       }
       ctx.globalAlpha = alpha;
     }
-    if (ring.flash > 0 && k === run.level + 1) {
+    if (ring.flash > 0 && ringLevel === run.level + 1) {
       ctx.globalAlpha = ring.flash;
-      ctx.strokeStyle = zc.s2;
+      ctx.strokeStyle = ringZone.s2;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(CX, CY, R * S, 0, Math.PI * 2);
+      ctx.arc(CX, CY, ringRadius * S, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = alpha;
     }
     // asteroides visibles solo en el anillo al que vas a saltar
-    let aA = 0,
-      sc = 1;
-    if (k === run.level + 1) {
-      aA = run.appear;
-      sc = 0.4 + 0.6 * run.appear;
-    } else if (k === run.level && run.astFade > 0) {
-      aA = run.astFade;
-      sc = 0.5 + 0.5 * run.astFade;
-    } else if (wh && wh.ph === 'orb' && k === run.level + 2 && ring.type === 'orbita') {
-      aA = 0.3;
-      sc = 0.8;
+    let asteroidAlpha = 0,
+      asteroidScale = 1;
+    if (ringLevel === run.level + 1) {
+      asteroidAlpha = run.appear;
+      asteroidScale = 0.4 + 0.6 * run.appear;
+    } else if (ringLevel === run.level && run.astFade > 0) {
+      asteroidAlpha = run.astFade;
+      asteroidScale = 0.5 + 0.5 * run.astFade;
+    } else if (wh && wh.ph === 'orb' && ringLevel === run.level + 2 && ring.type === 'orbita') {
+      asteroidAlpha = 0.3;
+      asteroidScale = 0.8;
     }
-    if (aA > 0.01) {
-      for (const o of ring.obs) {
-        if (o.star || o.gone) {
+    if (asteroidAlpha > 0.01) {
+      for (const obstacle of ring.obs) {
+        if (obstacle.star || obstacle.gone) {
           continue;
         }
-        if (o.melt) {
-          const u = Math.min(1, (time.t - o.melt) / (o.burn ? 0.16 : 0.7)),
-            oa = obsAng(ring, o),
-            x = CX + Math.cos(oa) * R * S,
-            y = CY + Math.sin(oa) * R * S,
-            rr4 = obsRad(ring, o) * S * sc * (o.burn ? 1 + u : 1.15 - 0.65 * u * u);
-          if (o.burn) {
+        if (obstacle.melt) {
+          const meltProgress = Math.min(1, (time.t - obstacle.melt) / (obstacle.burn ? 0.16 : 0.7)),
+            obstacleAngle = obsAng(ring, obstacle),
+            x = CX + Math.cos(obstacleAngle) * ringRadius * S,
+            y = CY + Math.sin(obstacleAngle) * ringRadius * S,
+            asteroidRadius =
+              obsRad(ring, obstacle) *
+              S *
+              asteroidScale *
+              (obstacle.burn ? 1 + meltProgress : 1.15 - 0.65 * meltProgress * meltProgress);
+          if (obstacle.burn) {
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
-            const g = ctx.createRadialGradient(x, y, 0, x, y, rr4 * 2);
-            g.addColorStop(0, 'rgba(255,255,245,' + (1 - u) + ')');
-            g.addColorStop(0.5, 'rgba(255,190,90,' + 0.8 * (1 - u) + ')');
-            g.addColorStop(1, 'rgba(255,90,20,0)');
-            ctx.fillStyle = g;
+            const plasmaGlow = ctx.createRadialGradient(x, y, 0, x, y, asteroidRadius * 2);
+            plasmaGlow.addColorStop(0, 'rgba(255,255,245,' + (1 - meltProgress) + ')');
+            plasmaGlow.addColorStop(0.5, 'rgba(255,190,90,' + 0.8 * (1 - meltProgress) + ')');
+            plasmaGlow.addColorStop(1, 'rgba(255,90,20,0)');
+            ctx.fillStyle = plasmaGlow;
             ctx.beginPath();
-            ctx.arc(x, y, rr4 * 2, 0, Math.PI * 2);
+            ctx.arc(x, y, asteroidRadius * 2, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
             continue;
           }
           // Venus: la roca pasa de rojo oscuro a naranja y a blanco, y se escurre hacia el agujero
           // negro
-          const ba = Math.atan2(CY - y, CX - x),
-            hc =
-              u < 0.45
-                ? [170 + 180 * u, 40 + 120 * u, 20]
-                : [255, 95 + 300 * (u - 0.45), 30 + 360 * (u - 0.45)];
+          const holeAngle = Math.atan2(CY - y, CX - x),
+            heatColor =
+              meltProgress < 0.45
+                ? [170 + 180 * meltProgress, 40 + 120 * meltProgress, 20]
+                : [255, 95 + 300 * (meltProgress - 0.45), 30 + 360 * (meltProgress - 0.45)];
           ctx.save();
           ctx.translate(x, y);
-          ctx.rotate(ba);
-          ctx.scale(1 + 0.9 * u * u, 1 - 0.25 * u);
-          ctx.rotate(-ba);
-          drawAst(0, 0, rr4, o.seed, time.t * 0.8 + o.seed, zc.ast, (1 - u * 0.8) * aA);
-          ctx.globalCompositeOperation = 'lighter';
-          const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rr4 * (1.6 + u));
-          g.addColorStop(
+          ctx.rotate(holeAngle);
+          ctx.scale(1 + 0.9 * meltProgress * meltProgress, 1 - 0.25 * meltProgress);
+          ctx.rotate(-holeAngle);
+          drawAst(
             0,
-            'rgba(' + hc.map(v => Math.min(255, v | 0)).join(',') + ',' + (0.6 + 0.35 * u) + ')',
+            0,
+            asteroidRadius,
+            obstacle.seed,
+            time.t * 0.8 + obstacle.seed,
+            ringZone.ast,
+            (1 - meltProgress * 0.8) * asteroidAlpha,
           );
-          g.addColorStop(0.55, 'rgba(255,90,30,' + 0.45 * (1 - u * 0.4) + ')');
-          g.addColorStop(1, 'rgba(255,60,20,0)');
-          ctx.fillStyle = g;
+          ctx.globalCompositeOperation = 'lighter';
+          const heatGlow = ctx.createRadialGradient(
+            0,
+            0,
+            0,
+            0,
+            0,
+            asteroidRadius * (1.6 + meltProgress),
+          );
+          heatGlow.addColorStop(
+            0,
+            'rgba(' +
+              heatColor.map(channel => Math.min(255, channel | 0)).join(',') +
+              ',' +
+              (0.6 + 0.35 * meltProgress) +
+              ')',
+          );
+          heatGlow.addColorStop(0.55, 'rgba(255,90,30,' + 0.45 * (1 - meltProgress * 0.4) + ')');
+          heatGlow.addColorStop(1, 'rgba(255,60,20,0)');
+          ctx.fillStyle = heatGlow;
           ctx.beginPath();
-          ctx.arc(0, 0, rr4 * (1.6 + u), 0, Math.PI * 2);
+          ctx.arc(0, 0, asteroidRadius * (1.6 + meltProgress), 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
-          if (Math.random() < 0.35 * aA) {
-            const wx = (x - CX) / S,
-              wy = (y - CY) / S,
-              v = 30 + Math.random() * 50;
+          if (Math.random() < 0.35 * asteroidAlpha) {
+            const worldX = (x - CX) / S,
+              worldY = (y - CY) / S,
+              speed = 30 + Math.random() * 50;
             effects.particles.push({
-              x: wx,
-              y: wy,
-              vx: Math.cos(ba) * v + (Math.random() - 0.5) * 20,
-              vy: Math.sin(ba) * v + (Math.random() - 0.5) * 20,
+              x: worldX,
+              y: worldY,
+              vx: Math.cos(holeAngle) * speed + (Math.random() - 0.5) * 20,
+              vy: Math.sin(holeAngle) * speed + (Math.random() - 0.5) * 20,
               life: 0.5 + Math.random() * 0.5,
-              col: u < 0.5 ? '#ff6a2a' : '#ffd08a',
+              col: meltProgress < 0.5 ? '#ff6a2a' : '#ffd08a',
               s: 1.4 + Math.random() * 1.8,
             });
           } // gotas
           continue;
         }
-        const oa = obsAng(ring, o);
-        const sR = R * stretchAt(ring, oa),
-          wx0 = Math.cos(oa) * sR,
-          wy0 = Math.sin(oa) * sR,
-          [lx, ly] = lensP(wx0, wy0);
+        const obstacleAngle = obsAng(ring, obstacle);
+        const stretchedRadius = ringRadius * stretchAt(ring, obstacleAngle),
+          worldX = Math.cos(obstacleAngle) * stretchedRadius,
+          worldY = Math.sin(obstacleAngle) * stretchedRadius,
+          [lensedX, lensedY] = lensP(worldX, worldY);
         if (bend.str > 0.01) {
-          const [mt, mr, ang] = lensJ(wx0, wy0);
+          const [tangentialScale, radialScale, lensAngle] = lensJ(worldX, worldY);
           ctx.save();
-          ctx.translate(CX + lx * S, CY + ly * S);
-          ctx.rotate(ang);
-          ctx.scale(mr, Math.min(mt, 3.2));
-          ctx.rotate(-ang);
-          drawAst(0, 0, obsRad(ring, o) * S * sc, o.seed, time.t * 0.8 + o.seed, zc.ast, aA);
+          ctx.translate(CX + lensedX * S, CY + lensedY * S);
+          ctx.rotate(lensAngle);
+          ctx.scale(radialScale, Math.min(tangentialScale, 3.2));
+          ctx.rotate(-lensAngle);
+          drawAst(
+            0,
+            0,
+            obsRad(ring, obstacle) * S * asteroidScale,
+            obstacle.seed,
+            time.t * 0.8 + obstacle.seed,
+            ringZone.ast,
+            asteroidAlpha,
+          );
           ctx.restore();
         } else {
           drawAst(
-            CX + lx * S,
-            CY + ly * S,
-            obsRad(ring, o) * S * sc,
-            o.seed,
-            time.t * 0.8 + o.seed,
-            zc.ast,
-            aA,
+            CX + lensedX * S,
+            CY + lensedY * S,
+            obsRad(ring, obstacle) * S * asteroidScale,
+            obstacle.seed,
+            time.t * 0.8 + obstacle.seed,
+            ringZone.ast,
+            asteroidAlpha,
           );
         }
       }
     }
     if (
-      k >= run.level &&
-      k <= run.level + 2 &&
+      ringLevel >= run.level &&
+      ringLevel <= run.level + 2 &&
       (ring.frozenT > 0 || ring.revT > 0 || ring.windT > 0)
     ) {
-      drawRingPower(ring, R, Math.max(alpha, k === run.level + 2 ? 0.5 : alpha));
+      drawRingPower(ring, ringRadius, Math.max(alpha, ringLevel === run.level + 2 ? 0.5 : alpha));
     }
-    if (ring.type === 'nova' && !tutorialState.tutorial && k >= run.level && k <= run.level + 2) {
+    if (
+      ring.type === 'nova' &&
+      !tutorialState.tutorial &&
+      ringLevel >= run.level &&
+      ringLevel <= run.level + 2
+    ) {
       drawNova(
         ring,
-        R,
-        k === run.level + 1
-          ? Math.max(aA, 0.0)
-          : k === run.level
-            ? Math.max(0.25, aA)
+        ringRadius,
+        ringLevel === run.level + 1
+          ? Math.max(asteroidAlpha, 0.0)
+          : ringLevel === run.level
+            ? Math.max(0.25, asteroidAlpha)
             : 0.35 * alpha,
-        k === run.level + 1,
+        ringLevel === run.level + 1,
       );
     }
-    if (aA > 0.01 && k === run.level + 1) {
+    if (asteroidAlpha > 0.01 && ringLevel === run.level + 1) {
       if (ring.obj && !ring.obj.got) {
-        const sa = ring.obj.a + ring.phase - (ring.poff || 0),
-          ox = CX + Math.cos(sa) * R * S,
-          oy = CY + Math.sin(sa) * R * S;
+        const objectAngle = ring.obj.a + ring.phase - (ring.poff || 0),
+          objectX = CX + Math.cos(objectAngle) * ringRadius * S,
+          objectY = CY + Math.sin(objectAngle) * ringRadius * S;
         if (ring.obj.kind === 'pulsar') {
-          drawPulsar(ox, oy, 4.5 * S, aA);
+          drawPulsar(objectX, objectY, 4.5 * S, asteroidAlpha);
         } else {
-          drawNebula(ox, oy, 5 * S, aA);
+          drawNebula(objectX, objectY, 5 * S, asteroidAlpha);
         }
       }
       if (ring.coin && !ring.coin.got) {
-        const sa = ring.coin.a + ring.phase - (ring.poff || 0);
-        drawCoin(CX + Math.cos(sa) * R * S, CY + Math.sin(sa) * R * S, 4.2 * S, aA);
+        const coinAngle = ring.coin.a + ring.phase - (ring.poff || 0);
+        drawCoin(
+          CX + Math.cos(coinAngle) * ringRadius * S,
+          CY + Math.sin(coinAngle) * ringRadius * S,
+          4.2 * S,
+          asteroidAlpha,
+        );
       }
     }
   }
@@ -469,84 +522,88 @@ function renderScene() {
 
   // la salida del sistema solar
   if (state === 'play' && curGoal() > run.level) {
-    const R = rr(curGoal()),
-      vis = clamp((262 - R) / 44, 0, 1);
-    if (vis > 0.01) {
-      const Rs = R * S,
-        bt = 0.5 + 0.5 * Math.sin(time.t * 5);
-      ctx.globalAlpha = vis * (0.6 + 0.35 * bt);
-      ctx.strokeStyle = z.s2;
+    const exitRadius = rr(curGoal()),
+      visibility = clamp((262 - exitRadius) / 44, 0, 1);
+    if (visibility > 0.01) {
+      const exitScreenRadius = exitRadius * S,
+        blink = 0.5 + 0.5 * Math.sin(time.t * 5);
+      ctx.globalAlpha = visibility * (0.6 + 0.35 * blink);
+      ctx.strokeStyle = zone.s2;
       ctx.lineWidth = 2.5;
       ctx.setLineDash([10, 6]);
       ctx.beginPath();
-      ctx.arc(CX, CY, Rs, 0, Math.PI * 2);
+      ctx.arc(CX, CY, exitScreenRadius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      const la = -Math.PI / 2 + 0.45;
-      ctx.globalAlpha = vis;
-      ctx.fillStyle = z.s2;
+      const labelAngle = -Math.PI / 2 + 0.45;
+      ctx.globalAlpha = visibility;
+      ctx.fillStyle = zone.s2;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = '700 12px Unbounded, system-ui, sans-serif';
-      const fl = curGoal() - run.level,
-        nm = tutorialState.tutorial ? 'Meta' : 'Salida';
+      const ringsLeft = curGoal() - run.level,
+        label = tutorialState.tutorial ? 'Meta' : 'Salida';
       ctx.fillText(
-        fl === 1 ? nm + ' · ¡el último!' : nm + ' · faltan ' + fl,
-        CX + Math.cos(la) * (Rs + 16),
-        CY + Math.sin(la) * (Rs + 16),
+        ringsLeft === 1 ? label + ' · ¡el último!' : label + ' · faltan ' + ringsLeft,
+        CX + Math.cos(labelAngle) * (exitScreenRadius + 16),
+        CY + Math.sin(labelAngle) * (exitScreenRadius + 16),
       );
       ctx.globalAlpha = 1;
     }
   }
   // tu récord (donde caíste la última vez) marcado en el recorrido, en azul como la Tierra
   if (state === 'play' && run.runRecord > run.level && run.runRecord < GOAL) {
-    const R = rr(run.runRecord),
-      vis = clamp((250 - R) / 40, 0, 1);
-    if (vis > 0.01 && R > sunW + 2) {
-      const Rs = R * S,
-        bt = 0.5 + 0.5 * Math.sin(time.t * 4);
-      ctx.globalAlpha = vis * (0.5 + 0.3 * bt);
+    const recordRadius = rr(run.runRecord),
+      visibility = clamp((250 - recordRadius) / 40, 0, 1);
+    if (visibility > 0.01 && recordRadius > holeRadius + 2) {
+      const recordScreenRadius = recordRadius * S,
+        blink = 0.5 + 0.5 * Math.sin(time.t * 4);
+      ctx.globalAlpha = visibility * (0.5 + 0.3 * blink);
       ctx.strokeStyle = '#8fd0ff';
       ctx.lineWidth = 2;
       ctx.setLineDash([3, 6]);
       ctx.beginPath();
-      ctx.arc(CX, CY, Rs, 0, Math.PI * 2);
+      ctx.arc(CX, CY, recordScreenRadius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      const la = -Math.PI / 2 - 0.45;
-      ctx.globalAlpha = vis;
+      const labelAngle = -Math.PI / 2 - 0.45;
+      ctx.globalAlpha = visibility;
       ctx.fillStyle = '#8fd0ff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = '700 12px Unbounded, system-ui, sans-serif';
-      ctx.fillText('Tu récord', CX + Math.cos(la) * (Rs + 16), CY + Math.sin(la) * (Rs + 16));
+      ctx.fillText(
+        'Tu récord',
+        CX + Math.cos(labelAngle) * (recordScreenRadius + 16),
+        CY + Math.sin(labelAngle) * (recordScreenRadius + 16),
+      );
       ctx.globalAlpha = 1;
     }
   }
   // marca de dónde vas a caer: justo encima de ti
   if (state === 'play' && !run.jumping) {
-    const Rn = rr(run.level + 1) * S;
+    const nextRingRadius = rr(run.level + 1) * S;
     ctx.strokeStyle = BONE;
     ctx.globalAlpha = 0.85;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(CX, CY, Rn, run.pAng - 0.07, run.pAng + 0.07);
+    ctx.arc(CX, CY, nextRingRadius, run.pAng - 0.07, run.pAng + 0.07);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
   // el asteroide que te mató, señalado
   if (outcome.culprit && outcome.culpritT > 0) {
-    const ring = run.rings.get(outcome.culprit.k);
-    if (ring) {
-      const oa = obsAng(ring, outcome.culprit.o),
-        R = rr(outcome.culprit.k) * S;
+    const culpritRing = run.rings.get(outcome.culprit.k);
+    if (culpritRing) {
+      const culpritAngle = obsAng(culpritRing, outcome.culprit.o),
+        culpritRadius = rr(outcome.culprit.k) * S;
       ctx.globalAlpha = Math.min(1, outcome.culpritT);
-      ctx.strokeStyle = z.s2;
+      ctx.strokeStyle = zone.s2;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(
-        CX + Math.cos(oa) * R,
-        CY + Math.sin(oa) * R,
+        CX + Math.cos(culpritAngle) * culpritRadius,
+        CY + Math.sin(culpritAngle) * culpritRadius,
         Math.max(1, (outcome.culprit.o.r + 7) * S),
         0,
         Math.PI * 2,
@@ -564,104 +621,119 @@ function renderScene() {
   if (state !== 'dead' && !hideEarth) {
     if (!bend.fixed) {
       for (let i = 1; i < effects.trail.length; i++) {
-        const p0 = effects.trail[i - 1],
-          p1 = effects.trail[i],
-          r0 = rr(p0.l) * S,
-          r1 = rr(p1.l) * S;
-        const rdy = state === 'play' && run.charge >= chargeMax();
-        ctx.globalAlpha = (i / effects.trail.length) * (rdy ? 0.6 : 0.3);
-        ctx.strokeStyle = rdy ? '#ffd36b' : '#8fd0ff';
-        ctx.lineWidth = (i / effects.trail.length) * PR * (rdy ? 2 : 1.4) * S;
+        const prevPoint = effects.trail[i - 1],
+          point = effects.trail[i],
+          prevRadius = rr(prevPoint.l) * S,
+          radius = rr(point.l) * S;
+        const isPowerReady = state === 'play' && run.charge >= chargeMax();
+        ctx.globalAlpha = (i / effects.trail.length) * (isPowerReady ? 0.6 : 0.3);
+        ctx.strokeStyle = isPowerReady ? '#ffd36b' : '#8fd0ff';
+        ctx.lineWidth = (i / effects.trail.length) * PR * (isPowerReady ? 2 : 1.4) * S;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        const [ax, ay] = lensP((Math.cos(p0.a) * r0) / S, (Math.sin(p0.a) * r0) / S),
-          [bx, by] = lensP((Math.cos(p1.a) * r1) / S, (Math.sin(p1.a) * r1) / S);
-        ctx.moveTo(CX + ax * S, CY + ay * S);
-        ctx.lineTo(CX + bx * S, CY + by * S);
+        const [fromX, fromY] = lensP(
+            (Math.cos(prevPoint.a) * prevRadius) / S,
+            (Math.sin(prevPoint.a) * prevRadius) / S,
+          ),
+          [toX, toY] = lensP((Math.cos(point.a) * radius) / S, (Math.sin(point.a) * radius) / S);
+        ctx.moveTo(CX + fromX * S, CY + fromY * S);
+        ctx.lineTo(CX + toX * S, CY + toY * S);
         ctx.stroke();
       }
     }
     ctx.globalAlpha = 1;
-    const onM =
+    const isOnTide =
       !run.jumping && run.rings.get(run.level) && run.rings.get(run.level).type === 'marea';
-    const pr = rr(run.pLevel) * S * (onM ? stretchAt(run.rings.get(run.level), run.pAng) : 1),
-      [lpx, lpy] = lensP((Math.cos(run.pAng) * pr) / S, (Math.sin(run.pAng) * pr) / S),
-      px = CX + lpx * S,
-      py = CY + lpy * S;
+    const orbitRadius =
+        rr(run.pLevel) * S * (isOnTide ? stretchAt(run.rings.get(run.level), run.pAng) : 1),
+      [lensedX, lensedY] = lensP(
+        (Math.cos(run.pAng) * orbitRadius) / S,
+        (Math.sin(run.pAng) * orbitRadius) / S,
+      ),
+      playerX = CX + lensedX * S,
+      playerY = CY + lensedY * S;
     if (state === 'play') {
       drawHazards();
     }
     if (state === 'play') {
-      drawPowerAura(px, py);
+      drawPowerAura(playerX, playerY);
     }
     if (bend.str > 0.01 && !viewInside) {
-      const [mt, mr, ang] = lensJ((Math.cos(run.pAng) * pr) / S, (Math.sin(run.pAng) * pr) / S);
+      const [tangentialScale, radialScale, lensAngle] = lensJ(
+        (Math.cos(run.pAng) * orbitRadius) / S,
+        (Math.sin(run.pAng) * orbitRadius) / S,
+      );
       ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(ang);
-      ctx.scale(mr, Math.min(mt, 4.5));
-      ctx.rotate(-ang);
+      ctx.translate(playerX, playerY);
+      ctx.rotate(lensAngle);
+      ctx.scale(radialScale, Math.min(tangentialScale, 4.5));
+      ctx.rotate(-lensAngle);
       drawPlayer(
         0,
         0,
-        PR * S * 1.15 * (run.jumping ? 1.1 : 1) * (1 + effects.landPop * 0.25) * (1 + 0.08 * bk),
+        PR * S * 1.15 * (run.jumping ? 1.1 : 1) * (1 + effects.landPop * 0.25) * (1 + 0.08 * kick),
       );
       ctx.restore();
     } else {
       setStrainK(strainNow());
-      const sa = Math.atan2(CY - py, CX - px),
-        jit = strainK > 0.3 ? (Math.random() - 0.5) * strainK * 1.6 : 0;
+      const holeAngle = Math.atan2(CY - playerY, CX - playerX),
+        jitter = strainK > 0.3 ? (Math.random() - 0.5) * strainK * 1.6 : 0;
       ctx.save();
-      ctx.translate(px + jit, py + jit);
-      ctx.rotate(sa);
+      ctx.translate(playerX + jitter, playerY + jitter);
+      ctx.rotate(holeAngle);
       ctx.scale(1 + 0.22 * strainK, 1 - 0.1 * strainK);
-      ctx.rotate(-sa);
+      ctx.rotate(-holeAngle);
       drawPlayer(
         0,
         0,
-        PR * S * 1.15 * (run.jumping ? 1.1 : 1) * (1 + effects.landPop * 0.25) * (1 + 0.08 * bk),
+        PR * S * 1.15 * (run.jumping ? 1.1 : 1) * (1 + effects.landPop * 0.25) * (1 + 0.08 * kick),
       );
       ctx.restore();
     }
     if (state === 'play') {
-      drawPowerFx(px, py, PR * S * 1.15);
-      drawCharge(px, py, z);
+      drawPowerFx(playerX, playerY, PR * S * 1.15);
+      drawCharge(playerX, playerY, zone);
     }
   }
   if (hole.swallow && !hole.swallow.done) {
-    const p = hole.swallow.p,
-      sr = hole.swallow.r * S;
-    const px = CX + Math.cos(hole.swallow.a) * sr,
-      py = CY + Math.sin(hole.swallow.a) * sr;
-    const rad = PR * S * 1.15 * (1 - 0.5 * p);
+    const progress = hole.swallow.p,
+      swallowRadius = hole.swallow.r * S;
+    const swallowX = CX + Math.cos(hole.swallow.a) * swallowRadius,
+      swallowY = CY + Math.sin(hole.swallow.a) * swallowRadius;
+    const planetRadius = PR * S * 1.15 * (1 - 0.5 * progress);
     ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(Math.atan2(CY - py, CX - px) - Math.PI / 2);
-    ctx.translate(0, rad * 1.4 * p * p);
-    ctx.scale(1 - 0.6 * p, 1 + 2.8 * p * p);
-    ctx.globalAlpha = 1 - clamp((p - 0.82) / 0.18, 0, 1);
-    drawPlayer(0, 0, rad);
+    ctx.translate(swallowX, swallowY);
+    ctx.rotate(Math.atan2(CY - swallowY, CX - swallowX) - Math.PI / 2);
+    ctx.translate(0, planetRadius * 1.4 * progress * progress);
+    ctx.scale(1 - 0.6 * progress, 1 + 2.8 * progress * progress);
+    ctx.globalAlpha = 1 - clamp((progress - 0.82) / 0.18, 0, 1);
+    drawPlayer(0, 0, planetRadius);
     ctx.beginPath();
-    ctx.arc(0, 0, rad, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(z.s2, 0.35 * p);
+    ctx.arc(0, 0, planetRadius, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(zone.s2, 0.35 * progress);
     ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,' + 0.85 * p * p + ')';
+    ctx.fillStyle = 'rgba(0,0,0,' + 0.85 * progress * progress + ')';
     ctx.fill();
     ctx.restore();
     ctx.globalAlpha = 1;
   }
 
   // partículas
-  for (const p of effects.particles) {
-    ctx.globalAlpha = clamp(p.life, 0, 1);
-    ctx.fillStyle = p.col;
-    if (p.s > 1.8) {
+  for (const particle of effects.particles) {
+    ctx.globalAlpha = clamp(particle.life, 0, 1);
+    ctx.fillStyle = particle.col;
+    if (particle.s > 1.8) {
       ctx.beginPath();
-      ctx.arc(CX + p.x * S, CY + p.y * S, p.s * 0.55, 0, Math.PI * 2);
+      ctx.arc(CX + particle.x * S, CY + particle.y * S, particle.s * 0.55, 0, Math.PI * 2);
       ctx.fill();
     } // las partículas grandes, redondas
     else {
-      ctx.fillRect(CX + p.x * S - p.s / 2, CY + p.y * S - p.s / 2, p.s, p.s);
+      ctx.fillRect(
+        CX + particle.x * S - particle.s / 2,
+        CY + particle.y * S - particle.s / 2,
+        particle.s,
+        particle.s,
+      );
     }
   }
   ctx.globalAlpha = 1;
@@ -669,11 +741,11 @@ function renderScene() {
   // textos flotantes
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const tx of effects.texts) {
-    ctx.globalAlpha = clamp(tx.life, 0, 1);
-    ctx.font = '900 ' + tx.size + 'px Unbounded, system-ui, sans-serif';
-    ctx.fillStyle = tx.col;
-    ctx.fillText(tx.txt, CX + tx.x * S, CY + tx.y * S);
+  for (const text of effects.texts) {
+    ctx.globalAlpha = clamp(text.life, 0, 1);
+    ctx.font = '900 ' + text.size + 'px Unbounded, system-ui, sans-serif';
+    ctx.fillStyle = text.col;
+    ctx.fillText(text.txt, CX + text.x * S, CY + text.y * S);
   }
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;
@@ -682,7 +754,7 @@ function renderScene() {
   if (state === 'play') {
     const danger = clamp((1.1 - (run.pLevel - hole.sunLevel)) / 0.8, 0, 1);
     if (danger > 0) {
-      const vg = ctx.createRadialGradient(
+      const vignette = ctx.createRadialGradient(
         W / 2,
         H / 2,
         Math.min(W, H) * 0.35,
@@ -690,9 +762,12 @@ function renderScene() {
         H / 2,
         Math.max(W, H) * 0.75,
       );
-      vg.addColorStop(0, 'rgba(255,40,70,0)');
-      vg.addColorStop(1, 'rgba(255,40,70,' + danger * (0.35 + 0.15 * Math.sin(time.t * 14)) + ')');
-      ctx.fillStyle = vg;
+      vignette.addColorStop(0, 'rgba(255,40,70,0)');
+      vignette.addColorStop(
+        1,
+        'rgba(255,40,70,' + danger * (0.35 + 0.15 * Math.sin(time.t * 14)) + ')',
+      );
+      ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, W, H);
     }
   }
@@ -707,14 +782,14 @@ function renderScene() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = BONE;
-    let fs = 16;
-    ctx.font = '500 ' + fs + 'px Unbounded, system-ui, sans-serif';
+    let fontSize = 16;
+    ctx.font = '500 ' + fontSize + 'px Unbounded, system-ui, sans-serif';
     const tip = TUT_TIPS[run.level],
-      m = ctx.measureText ? ctx.measureText(tip) : null,
-      w = (m && m.width) || 0;
-    if (w > W - 48) {
-      fs = Math.max(12, (fs * (W - 48)) / w);
-      ctx.font = '500 ' + fs + 'px Unbounded, system-ui, sans-serif';
+      metrics = ctx.measureText ? ctx.measureText(tip) : null,
+      textWidth = (metrics && metrics.width) || 0;
+    if (textWidth > W - 48) {
+      fontSize = Math.max(12, (fontSize * (W - 48)) / textWidth);
+      ctx.font = '500 ' + fontSize + 'px Unbounded, system-ui, sans-serif';
     }
     ctx.globalAlpha = 0.92;
     ctx.fillText(tip, CX, Math.max(150, H * 0.24));
@@ -725,7 +800,7 @@ function renderScene() {
   }
   if (dangerFlash > 0 && state === 'play') {
     // borde rojo que late con la alarma
-    const g = ctx.createRadialGradient(
+    const alarmGlow = ctx.createRadialGradient(
       W / 2,
       H / 2,
       Math.min(W, H) * 0.35,
@@ -733,10 +808,10 @@ function renderScene() {
       H / 2,
       Math.max(W, H) * 0.75,
     );
-    if (g && g.addColorStop) {
-      g.addColorStop(0, 'rgba(255,40,20,0)');
-      g.addColorStop(1, 'rgba(255,40,20,' + (dangerFlash * 0.55).toFixed(3) + ')');
-      ctx.fillStyle = g;
+    if (alarmGlow && alarmGlow.addColorStop) {
+      alarmGlow.addColorStop(0, 'rgba(255,40,20,0)');
+      alarmGlow.addColorStop(1, 'rgba(255,40,20,' + (dangerFlash * 0.55).toFixed(3) + ')');
+      ctx.fillStyle = alarmGlow;
       ctx.fillRect(0, 0, W, H);
     }
   }

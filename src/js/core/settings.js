@@ -15,13 +15,13 @@ const settings = {
 /** Lo que este módulo hace al cargar el juego; main.js lo llama en orden. */
 function initAudioSettings() {
   try {
-    const a = localStorage.getItem('orbita_vol_mus'),
-      b = localStorage.getItem('orbita_vol_sfx');
-    if (a !== null) {
-      settings.volMus = Math.max(0, Math.min(100, +a || 0));
+    const savedMusicVolume = localStorage.getItem('orbita_vol_mus'),
+      savedSfxVolume = localStorage.getItem('orbita_vol_sfx');
+    if (savedMusicVolume !== null) {
+      settings.volMus = Math.max(0, Math.min(100, +savedMusicVolume || 0));
     }
-    if (b !== null) {
-      settings.volSfx = Math.max(0, Math.min(100, +b || 0));
+    if (savedSfxVolume !== null) {
+      settings.volSfx = Math.max(0, Math.min(100, +savedSfxVolume || 0));
     }
   } catch (e) {}
 }

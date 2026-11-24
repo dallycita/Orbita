@@ -8,20 +8,20 @@
 let flow = 0;
 let jour = 0;
 let spd = 0;
-let band = 0;
+let rawBand = 0;
 let bandE = 0;
 /**
  * Avanza el fondo un cuadro.
  *
- * @param {number} d Tiempo del cuadro, en segundos.
+ * @param {number} dt Tiempo del cuadro, en segundos.
  * @param {number} speed Velocidad de avance (0 detiene el flujo).
  * @param {number} [target] Avance del viaje hacia el que se acerca `jour`, de 0 a 1.
  */
-function advanceJourney(d, speed, target) {
-  flow += d * speed;
-  spd += (Math.min(speed, 3) / 3 - spd) * Math.min(1, d * 4);
+function advanceJourney(dt, speed, target) {
+  flow += dt * speed;
+  spd += (Math.min(speed, 3) / 3 - spd) * Math.min(1, dt * 4);
   if (target !== undefined) {
-    jour += (target - jour) * Math.min(1, d * 1.5);
+    jour += (target - jour) * Math.min(1, dt * 1.5);
   }
 }
 /**
@@ -29,21 +29,21 @@ function advanceJourney(d, speed, target) {
  * anillo 15 entran los platillos, en el 28 el bombo, y luego el ritmo acelerado).
  *
  * @param {number} target Tramo de luz al que ir (0, 1, 2, 3).
- * @param {number} d Tiempo del cuadro, en segundos.
+ * @param {number} dt Tiempo del cuadro, en segundos.
  */
-function setJourneyBand(target, d) {
-  const st = d / 6;
-  band = band < target ? Math.min(target, band + st) : Math.max(target, band - st);
-  const x = band - Math.floor(band),
-    e = x * x * (3 - 2 * x);
-  bandE = Math.floor(band) + e;
+function setJourneyBand(target, dt) {
+  const step = dt / 6;
+  rawBand = rawBand < target ? Math.min(target, rawBand + step) : Math.max(target, rawBand - step);
+  const x = rawBand - Math.floor(rawBand),
+    eased = x * x * (3 - 2 * x);
+  bandE = Math.floor(rawBand) + eased;
 }
 /**
  * Vuelve el viaje y la luz al principio, para una partida nueva.
  */
 function resetJourney() {
   jour = 0;
-  band = bandE = 0;
+  rawBand = bandE = 0;
 }
 
 export { advanceJourney, bandE, flow, jour, resetJourney, setJourneyBand, spd };
