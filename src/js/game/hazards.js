@@ -92,20 +92,20 @@ const NOVA_LIFE = 5.2; // segundos que vive cada cáscara de nova (más en la gr
 /**
  * Sacudida, vibración y sonido de cristal cuando una nova lanza una cáscara.
  *
- * @param {object} s Fuente de nova (de novaSrc); s.big indica la gran nova.
+ * @param {object} source Fuente de nova (de novaSrc); source.big indica la gran nova.
  */
-function novaBurst(s) {
-  setShake(Math.max(effects.shake, reduceMotion ? 0 : s.big ? 9 : 3));
-  buzz(s.big ? [30, 30, 80] : 18);
+function novaBurst(source) {
+  setShake(Math.max(effects.shake, reduceMotion ? 0 : source.big ? 9 : 3));
+  buzz(source.big ? [30, 30, 80] : 18);
   if (AC && !settings.muted) {
     try {
-      const n = AC.currentTime;
-      noise(s.big ? 1.2 : 0.5, 7000, 900, s.big ? 0.26 : 0.14, 'highpass');
-      [12, 19, 24].forEach((sm, i) =>
+      const now = AC.currentTime;
+      noise(source.big ? 1.2 : 0.5, 7000, 900, source.big ? 0.26 : 0.14, 'highpass');
+      [12, 19, 24].forEach((semitones, i) =>
         uiTone(
-          ROOT * 2 * Math.pow(2, (sm + (s.big ? -12 : 0)) / 12),
-          n + i * 0.03,
-          s.big ? 1.6 : 0.8,
+          ROOT * 2 * Math.pow(2, (semitones + (source.big ? -12 : 0)) / 12),
+          now + i * 0.03,
+          source.big ? 1.6 : 0.8,
           0.035,
         ),
       );
@@ -116,24 +116,24 @@ function novaBurst(s) {
  * Crea una fuente de nova a un lado del agujero, dos anillos por encima (cuatro si es la grande),
  * sincronizada con los golpes de la música.
  *
- * @param {number} L Nivel de anillo donde aterrizó el planeta.
- * @param {object} cfg Configuración de NOVA_AT para ese anillo.
+ * @param {number} ringLevel Nivel de anillo donde aterrizó el planeta.
+ * @param {object} config Configuración de NOVA_AT para ese anillo.
  */
-function novaSpawn(L, cfg) {
+function spawnNova(ringLevel, config) {
   const side = Math.random() < 0.5 ? -1 : 1,
-    bt = beatTime(),
-    P = cfg.per * TB;
-  const b0 = Math.ceil((bt + 1.1) / TB) * TB; // el primer estallido cae en un golpe
+    currentBeatTime = beatTime(),
+    P = config.per * TB;
+  const b0 = Math.ceil((currentBeatTime + 1.1) / TB) * TB; // el primer estallido cae en un golpe
   novaSrc.push({
-    k: L + (cfg.big ? 4 : 2),
-    ang: -Math.PI / 2 + side * (cfg.big ? 1.25 : 0.95 + Math.random() * 0.3),
+    k: ringLevel + (config.big ? 4 : 2),
+    ang: -Math.PI / 2 + side * (config.big ? 1.25 : 0.95 + Math.random() * 0.3),
     b0,
     P,
-    n: cfg.n,
-    sp: cfg.sp,
-    gaps: cfg.gaps,
-    gw: cfg.gw,
-    big: !!cfg.big,
+    n: config.n,
+    sp: config.sp,
+    gaps: config.gaps,
+    gw: config.gw,
+    big: !!config.big,
     rot: Math.random() * 6.28,
     done: false,
     lastB: -1,
@@ -142,52 +142,52 @@ function novaSpawn(L, cfg) {
 /**
  * Lista las cáscaras de nova vivas en un instante.
  *
- * @param {number} tt Tiempo de la música, en segundos.
- * @param {number} camL Nivel de anillo de la cámara.
+ * @param {number} musicTime Tiempo de la música, en segundos.
+ * @param {number} cameraLevel Nivel de anillo de la cámara.
  * @returns {Array<object>} Cáscaras {cx, cy, r, age, s, i}: centro y radio en unidades del
  *   juego, edad en segundos, fuente e índice de la cáscara.
  */
-function novaShells(tt, camL) {
-  const out = [];
+function getNovaShells(musicTime, cameraLevel) {
+  const shells = [];
   for (const s of novaSrc) {
-    const Rk = R0 + (s.k - camL) * GAP,
-      cx = Math.cos(s.ang) * Rk,
-      cy = Math.sin(s.ang) * Rk;
+    const sourceRadius = R0 + (s.k - cameraLevel) * GAP,
+      cx = Math.cos(s.ang) * sourceRadius,
+      cy = Math.sin(s.ang) * sourceRadius;
     for (let i = 0; i < s.n; i++) {
-      const tb = s.b0 + i * s.P,
-        age = tt - tb;
+      const burstTime = s.b0 + i * s.P,
+        age = musicTime - burstTime;
       if (age < 0 || age > NOVA_LIFE * (s.big ? 1.6 : 1)) {
         continue;
       }
-      out.push({ cx, cy, r: 4 + age * s.sp * (s.big ? 1.5 : 1), age, s, i });
+      shells.push({ cx, cy, r: 4 + age * s.sp * (s.big ? 1.5 : 1), age, s, i });
     }
   }
-  return out;
+  return shells;
 }
 /**
  * Dice si el planeta toca un filamento (no un hueco) de alguna cáscara de nova.
  *
- * @param {number} px Posición horizontal del planeta, en unidades del juego desde el centro.
- * @param {number} py Posición vertical del planeta, en unidades del juego desde el centro.
- * @param {number} tt Tiempo de la música, en segundos.
- * @param {number} camL Nivel de anillo de la cámara.
+ * @param {number} planetX Posición horizontal del planeta, en unidades del juego desde el centro.
+ * @param {number} planetY Posición vertical del planeta, en unidades del juego desde el centro.
+ * @param {number} musicTime Tiempo de la música, en segundos.
+ * @param {number} cameraLevel Nivel de anillo de la cámara.
  * @returns {boolean} true si lo toca.
  */
-function novaHit(px, py, tt, camL) {
-  const hitR = PR * sizeK() + 3.5;
-  for (const sh of novaShells(tt, camL)) {
-    const dx = px - sh.cx,
-      dy = py - sh.cy,
-      d = Math.hypot(dx, dy);
-    if (Math.abs(d - sh.r) > hitR + (sh.s.big ? 4 : 2)) {
+function novaHit(planetX, planetY, musicTime, cameraLevel) {
+  const hitRadius = PR * sizeK() + 3.5;
+  for (const shell of getNovaShells(musicTime, cameraLevel)) {
+    const dx = planetX - shell.cx,
+      dy = planetY - shell.cy,
+      distance = Math.hypot(dx, dy);
+    if (Math.abs(distance - shell.r) > hitRadius + (shell.s.big ? 4 : 2)) {
       continue;
     }
-    const a = Math.atan2(dy, dx) - sh.s.rot - sh.i * 0.9;
+    const angle = Math.atan2(dy, dx) - shell.s.rot - shell.i * 0.9;
     let inGap = false;
-    for (let g = 0; g < sh.s.gaps; g++) {
-      const c = (g * Math.PI * 2) / sh.s.gaps + Math.PI / 2 + 0.35,
-        dd = Math.atan2(Math.sin(a - c), Math.cos(a - c));
-      if (Math.abs(dd) < sh.s.gw / 2) {
+    for (let gapIndex = 0; gapIndex < shell.s.gaps; gapIndex++) {
+      const gapCenter = (gapIndex * Math.PI * 2) / shell.s.gaps + Math.PI / 2 + 0.35,
+        angleFromGap = Math.atan2(Math.sin(angle - gapCenter), Math.cos(angle - gapCenter));
+      if (Math.abs(angleFromGap) < shell.s.gw / 2) {
         inGap = true;
       }
     }
@@ -201,8 +201,8 @@ function novaHit(px, py, tt, camL) {
 // contragiros según el anillo, wv la duración de la onda, hg es el ancho de los huecos de las
 // murallas (radianes) y arc el número de piedras de cada arco del contragiro.
 const TUNE = {
-  1: { cg: k => (k >= 44 ? 2.0 : 1.7), wv: 0.48, hg: 0.4, arc: 10 },
-  2: { cg: k => 1.8, wv: 1, hg: 0.46, arc: 10 },
+  1: { cg: ringLevel => (ringLevel >= 44 ? 2.0 : 1.7), wv: 0.48, hg: 0.4, arc: 10 },
+  2: { cg: ringLevel => 1.8, wv: 1, hg: 0.46, arc: 10 },
 };
 // waveProx: qué tan cerca está la onda del planeta (0 a 1, suavizado); waveBeepT: segundos hasta
 // el siguiente pitido de aviso.
@@ -224,10 +224,10 @@ function hazardsReset() {
  *
  * @param {string} key Clave del peligro en seenTypes.
  * @param {string} title Título del aviso.
- * @param {string} sub Explicación corta.
+ * @param {string} subtitle Explicación corta.
  * @param {string} col Color CSS del título.
  */
-function hazardTip(key, title, sub, col) {
+function hazardTip(key, title, subtitle, col) {
   if (seenTypes[key]) {
     return;
   }
@@ -235,7 +235,7 @@ function hazardTip(key, title, sub, col) {
   try {
     localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
   } catch (e) {}
-  setTexts(effects.texts.filter(x => !x.tip));
+  setTexts(effects.texts.filter(text => !text.tip));
   effects.texts.push({
     txt: title,
     x: 0,
@@ -247,7 +247,7 @@ function hazardTip(key, title, sub, col) {
     tip: true,
   });
   effects.texts.push({
-    txt: sub,
+    txt: subtitle,
     x: 0,
     y: -R0 - 76,
     life: 2.6,
@@ -265,16 +265,16 @@ function hazardsOnLand() {
   if (tutorialState.tutorial) {
     return;
   }
-  const k = run.level;
-  if (COMET_AT[run.lvl] && COMET_AT[run.lvl].has(k)) {
+  const ringLevel = run.level;
+  if (COMET_AT[run.lvl] && COMET_AT[run.lvl].has(ringLevel)) {
     const sg = Math.random() < 0.5 ? -1 : 1,
       span = 2.7,
-      T = COMET_TIME[run.lvl] || 2.5;
+      crossTime = COMET_TIME[run.lvl] || 2.5;
     comets.push({
       k: run.level,
       sg,
       ang: run.pAng - sg * span,
-      w: span / T,
+      w: span / crossTime,
       t: 0,
       delay: 0.55,
       left: span + 1.2,
@@ -284,7 +284,7 @@ function hazardsOnLand() {
         k: run.level,
         sg: -sg,
         ang: run.pAng + sg * span,
-        w: span / T,
+        w: span / crossTime,
         t: 0,
         delay: 0.55,
         left: span + 1.2,
@@ -299,25 +299,25 @@ function hazardsOnLand() {
     hazardTip('cometa', 'Cometa', 'Viene por tu anillo: salta antes de que te alcance', '#bfe6ff');
     if (AC && !settings.muted) {
       try {
-        const n = AC.currentTime,
-          o = AC.createOscillator(),
-          g = AC.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(330, n);
-        o.frequency.exponentialRampToValueAtTime(1320, n + 0.55 + T);
-        g.gain.setValueAtTime(0.0001, n);
-        g.gain.exponentialRampToValueAtTime(0.06, n + 0.55 + T * 0.9);
-        g.gain.exponentialRampToValueAtTime(0.0001, n + 0.6 + T);
-        o.connect(g);
-        g.connect(uiOut());
-        o.start(n);
-        o.stop(n + 0.7 + T);
+        const now = AC.currentTime,
+          oscillator = AC.createOscillator(),
+          envelope = AC.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(330, now);
+        oscillator.frequency.exponentialRampToValueAtTime(1320, now + 0.55 + crossTime);
+        envelope.gain.setValueAtTime(0.0001, now);
+        envelope.gain.exponentialRampToValueAtTime(0.06, now + 0.55 + crossTime * 0.9);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.6 + crossTime);
+        oscillator.connect(envelope);
+        envelope.connect(uiOut());
+        oscillator.start(now);
+        oscillator.stop(now + 0.7 + crossTime);
       } catch (e) {}
     }
   }
-  if (BEAM_AT[run.lvl] && BEAM_AT[run.lvl].has(k)) {
-    const tgt = (setBeamCount(beamCount + 1) - 1) % 2 === 0 ? run.level + 1 : run.level;
-    beams.push({ k: tgt, t: 0, warn: 1.2, fire: 0.35, fired: false });
+  if (BEAM_AT[run.lvl] && BEAM_AT[run.lvl].has(ringLevel)) {
+    const targetLevel = (setBeamCount(beamCount + 1) - 1) % 2 === 0 ? run.level + 1 : run.level;
+    beams.push({ k: targetLevel, t: 0, warn: 1.2, fire: 0.35, fired: false });
     hazardTip(
       'rayo',
       'Chorro de energía',
@@ -326,29 +326,29 @@ function hazardsOnLand() {
     );
     if (AC && !settings.muted) {
       try {
-        const n = AC.currentTime,
-          o = AC.createOscillator(),
-          g = AC.createGain();
-        o.type = 'sawtooth';
-        o.frequency.setValueAtTime(220, n);
-        o.frequency.exponentialRampToValueAtTime(880, n + 1.2);
-        g.gain.setValueAtTime(0.0001, n);
-        g.gain.exponentialRampToValueAtTime(0.05, n + 1.1);
-        g.gain.exponentialRampToValueAtTime(0.0001, n + 1.25);
-        o.connect(g);
-        g.connect(uiOut());
-        o.start(n);
-        o.stop(n + 1.3);
+        const now = AC.currentTime,
+          oscillator = AC.createOscillator(),
+          envelope = AC.createGain();
+        oscillator.type = 'sawtooth';
+        oscillator.frequency.setValueAtTime(220, now);
+        oscillator.frequency.exponentialRampToValueAtTime(880, now + 1.2);
+        envelope.gain.setValueAtTime(0.0001, now);
+        envelope.gain.exponentialRampToValueAtTime(0.05, now + 1.1);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+        oscillator.connect(envelope);
+        envelope.connect(uiOut());
+        oscillator.start(now);
+        oscillator.stop(now + 1.3);
       } catch (e) {}
     }
   }
-  if (SN_AT[run.lvl] && SN_AT[run.lvl][k] && !waves.some(w => !w.over)) {
-    spawnWave(k + SN_AT[run.lvl][k], SN_AT[run.lvl][k]);
+  if (SN_AT[run.lvl] && SN_AT[run.lvl][ringLevel] && !waves.some(wave => !wave.over)) {
+    spawnWave(ringLevel + SN_AT[run.lvl][ringLevel], SN_AT[run.lvl][ringLevel]);
   }
-  if (NOVA_AT[run.lvl] && NOVA_AT[run.lvl][k]) {
-    novaSpawn(k, NOVA_AT[run.lvl][k]);
+  if (NOVA_AT[run.lvl] && NOVA_AT[run.lvl][ringLevel]) {
+    spawnNova(ringLevel, NOVA_AT[run.lvl][ringLevel]);
   }
-  if (FLARE_AT[run.lvl] && FLARE_AT[run.lvl].has(k)) {
+  if (FLARE_AT[run.lvl] && FLARE_AT[run.lvl].has(ringLevel)) {
     setFlareWarn(0.8);
     hazardTip('llamarada', 'Llamarada', 'El agujero negro te ciega: sigue tu ritmo', '#ffe2b0');
   }
@@ -357,21 +357,26 @@ function hazardsOnLand() {
  * Posición de una estrella veloz en su órbita elíptica, resolviendo la ecuación de Kepler
  * (M = E - e·sen E) con cinco pasos de Newton.
  *
- * @param {object} s Órbita: P periodo (segundos), M0 anomalía media inicial, e excentricidad,
+ * @param {object} orbit Órbita: P periodo (segundos), M0 anomalía media inicial, e excentricidad,
  *   a semieje mayor (unidades del juego) y w argumento del periapsis (radianes).
- * @param {number} tt Tiempo, en segundos.
+ * @param {number} orbitTime Tiempo, en segundos.
  * @returns {number[]} [x, y] respecto al agujero negro, en unidades del juego.
  */
-function keplerPos(s, tt) {
-  const M = 2 * Math.PI * (tt / s.P) + s.M0;
+function getKeplerPosition(orbit, orbitTime) {
+  const M = 2 * Math.PI * (orbitTime / orbit.P) + orbit.M0;
   let E = M;
   for (let i = 0; i < 5; i++) {
-    E -= (E - s.e * Math.sin(E) - M) / (1 - s.e * Math.cos(E));
+    E -= (E - orbit.e * Math.sin(E) - M) / (1 - orbit.e * Math.cos(E));
   }
-  const r = s.a * (1 - s.e * Math.cos(E)),
-    nu = 2 * Math.atan2(Math.sqrt(1 + s.e) * Math.sin(E / 2), Math.sqrt(1 - s.e) * Math.cos(E / 2)),
-    an = nu + s.w;
-  return [Math.cos(an) * r, Math.sin(an) * r];
+  const r = orbit.a * (1 - orbit.e * Math.cos(E)),
+    nu =
+      2 *
+      Math.atan2(
+        Math.sqrt(1 + orbit.e) * Math.sin(E / 2),
+        Math.sqrt(1 - orbit.e) * Math.cos(E / 2),
+      ),
+    angle = nu + orbit.w;
+  return [Math.cos(angle) * r, Math.sin(angle) * r];
 }
 /**
  * Programa una onda de supernova: sale en un golpe de la música (la grande, al inicio de un
@@ -382,25 +387,25 @@ function keplerPos(s, tt) {
  */
 function spawnWave(L, reach) {
   const learn = !seenTypes.onda,
-    ph = beatPhase();
-  let wait = ph < 0 ? 0.9 : (1 - ph) * TB;
+    phase = beatPhase();
+  let wait = phase < 0 ? 0.9 : (1 - phase) * TB;
   while (wait < 0.75) {
     wait += TB;
   } // sale justo en un golpe de la música
   const big = reach >= 3;
-  if (big && ph >= 0) {
+  if (big && phase >= 0) {
     const bar = 4 * TB,
-      bt = beatTime() + wait;
-    wait += (bar - (((bt % bar) + bar) % bar)) % bar;
+      releaseTime = beatTime() + wait;
+    wait += (bar - (((releaseTime % bar) + bar) % bar)) % bar;
     if (wait < 1.2) {
       wait += bar;
     }
   } // la gran onda: al inicio de un compás
-  const secs =
+  const travelSeconds =
     (reach === 1 ? 2.6 : reach === 2 ? 4.2 : 5.4) *
     (learn ? 1.45 : 1) *
     (TUNE[run.lvl] ? TUNE[run.lvl].wv : 1);
-  const T = Math.max(2, Math.round(secs / TB)) * TB; // y llega al límite en otro golpe
+  const T = Math.max(2, Math.round(travelSeconds / TB)) * TB; // y llega al límite en otro golpe
   waves.push({
     big,
     t: 0,
@@ -428,121 +433,121 @@ function spawnWave(L, reach) {
   if (AC && !settings.muted) {
     try {
       // un rumor grave que crece hasta el golpe de salida
-      const n = AC.currentTime,
-        o = AC.createOscillator(),
-        g = AC.createGain(),
-        lp = AC.createBiquadFilter();
-      o.type = 'sawtooth';
-      lp.type = 'lowpass';
-      o.frequency.setValueAtTime(55, n);
-      o.frequency.exponentialRampToValueAtTime(110, n + wait);
-      lp.frequency.setValueAtTime(200, n);
-      lp.frequency.exponentialRampToValueAtTime(1400, n + wait);
-      g.gain.setValueAtTime(0.0001, n);
-      g.gain.exponentialRampToValueAtTime(0.12, n + wait * 0.95);
-      g.gain.exponentialRampToValueAtTime(0.0001, n + wait + 0.05);
-      o.connect(lp);
-      lp.connect(g);
-      g.connect(uiOut());
-      o.start(n);
-      o.stop(n + wait + 0.1);
+      const now = AC.currentTime,
+        oscillator = AC.createOscillator(),
+        envelope = AC.createGain(),
+        lowpass = AC.createBiquadFilter();
+      oscillator.type = 'sawtooth';
+      lowpass.type = 'lowpass';
+      oscillator.frequency.setValueAtTime(55, now);
+      oscillator.frequency.exponentialRampToValueAtTime(110, now + wait);
+      lowpass.frequency.setValueAtTime(200, now);
+      lowpass.frequency.exponentialRampToValueAtTime(1400, now + wait);
+      envelope.gain.setValueAtTime(0.0001, now);
+      envelope.gain.exponentialRampToValueAtTime(0.12, now + wait * 0.95);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, now + wait + 0.05);
+      oscillator.connect(lowpass);
+      lowpass.connect(envelope);
+      envelope.connect(uiOut());
+      oscillator.start(now);
+      oscillator.stop(now + wait + 0.1);
     } catch (e) {}
   }
 }
 /**
  * Suelta la onda desde el agujero negro: sacudida, destello y el estampido con su silbido.
  *
- * @param {object} w Onda de supernova (de waves).
+ * @param {object} wave Onda de supernova (de waves).
  */
-function waveRelease(w) {
-  w.released = true;
-  w.k0 = Math.max(hole.sunLevel + 0.35, run.level - 2.4);
-  w.wk = w.k0;
-  setShake(Math.max(effects.shake, reduceMotion ? 0 : w.big ? 14 : 6));
-  setFlash(Math.max(effects.flash, w.big ? 0.55 : 0.25));
-  buzz(w.big ? [60, 30, 60, 30, 90] : [30, 20, 30]);
-  if (w.big) {
+function releaseWave(wave) {
+  wave.released = true;
+  wave.k0 = Math.max(hole.sunLevel + 0.35, run.level - 2.4);
+  wave.wk = wave.k0;
+  setShake(Math.max(effects.shake, reduceMotion ? 0 : wave.big ? 14 : 6));
+  setFlash(Math.max(effects.flash, wave.big ? 0.55 : 0.25));
+  buzz(wave.big ? [60, 30, 60, 30, 90] : [30, 20, 30]);
+  if (wave.big) {
     setSkyFlash(Math.max(skyFlash, 0.5));
   }
   if (AC && !settings.muted) {
     try {
-      const n = AC.currentTime,
-        o = AC.createOscillator(),
-        g = AC.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(90, n);
-      o.frequency.exponentialRampToValueAtTime(30, n + 0.6);
-      g.gain.setValueAtTime(w.big ? 0.95 : 0.7, n);
-      g.gain.exponentialRampToValueAtTime(0.0001, n + (w.big ? 1.4 : 0.7));
-      o.connect(g);
-      g.connect(uiOut());
-      o.start(n);
-      o.stop(n + 1.5);
-      noise(w.big ? 1.4 : 0.7, 5000, 120, w.big ? 0.5 : 0.35, 'lowpass');
-      if (w.big) {
-        [0, 7, 12].forEach(sm => {
-          const c = AC.createOscillator(),
-            cg = AC.createGain();
-          c.type = 'sawtooth';
-          c.frequency.value = (ROOT / 2) * Math.pow(2, sm / 12);
-          const lp = AC.createBiquadFilter();
-          lp.type = 'lowpass';
-          lp.frequency.value = 900; // un acorde que retumba
-          cg.gain.setValueAtTime(0.0001, n);
-          cg.gain.exponentialRampToValueAtTime(0.06, n + 0.05);
-          cg.gain.exponentialRampToValueAtTime(0.0001, n + 2.2);
-          c.connect(lp);
-          lp.connect(cg);
-          cg.connect(uiOut());
-          c.start(n);
-          c.stop(n + 2.3);
+      const now = AC.currentTime,
+        oscillator = AC.createOscillator(),
+        envelope = AC.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(90, now);
+      oscillator.frequency.exponentialRampToValueAtTime(30, now + 0.6);
+      envelope.gain.setValueAtTime(wave.big ? 0.95 : 0.7, now);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, now + (wave.big ? 1.4 : 0.7));
+      oscillator.connect(envelope);
+      envelope.connect(uiOut());
+      oscillator.start(now);
+      oscillator.stop(now + 1.5);
+      noise(wave.big ? 1.4 : 0.7, 5000, 120, wave.big ? 0.5 : 0.35, 'lowpass');
+      if (wave.big) {
+        [0, 7, 12].forEach(semitones => {
+          const chordOscillator = AC.createOscillator(),
+            chordGain = AC.createGain();
+          chordOscillator.type = 'sawtooth';
+          chordOscillator.frequency.value = (ROOT / 2) * Math.pow(2, semitones / 12);
+          const lowpass = AC.createBiquadFilter();
+          lowpass.type = 'lowpass';
+          lowpass.frequency.value = 900; // un acorde que retumba
+          chordGain.gain.setValueAtTime(0.0001, now);
+          chordGain.gain.exponentialRampToValueAtTime(0.06, now + 0.05);
+          chordGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+          chordOscillator.connect(lowpass);
+          lowpass.connect(chordGain);
+          chordGain.connect(uiOut());
+          chordOscillator.start(now);
+          chordOscillator.stop(now + 2.3);
         });
       }
-      const s1 = AC.createOscillator(),
-        sg = AC.createGain(),
-        bp = AC.createBiquadFilter();
-      s1.type = 'triangle';
-      bp.type = 'bandpass';
-      bp.frequency.value = 2200;
-      bp.Q.value = 2; // el silbido de la onda viajando
-      s1.frequency.setValueAtTime(600, n);
-      s1.frequency.exponentialRampToValueAtTime(1800, n + w.T);
-      sg.gain.setValueAtTime(0.0001, n);
-      sg.gain.exponentialRampToValueAtTime(0.05, n + 0.2);
-      sg.gain.exponentialRampToValueAtTime(0.08, n + w.T * 0.9);
-      sg.gain.exponentialRampToValueAtTime(0.0001, n + w.T + 0.05);
-      s1.connect(bp);
-      bp.connect(sg);
-      sg.connect(uiOut());
-      s1.start(n);
-      s1.stop(n + w.T + 0.1);
-      w.whine = { g: sg, o: s1 };
+      const whineOscillator = AC.createOscillator(),
+        whineGain = AC.createGain(),
+        bandpass = AC.createBiquadFilter();
+      whineOscillator.type = 'triangle';
+      bandpass.type = 'bandpass';
+      bandpass.frequency.value = 2200;
+      bandpass.Q.value = 2; // el silbido de la onda viajando
+      whineOscillator.frequency.setValueAtTime(600, now);
+      whineOscillator.frequency.exponentialRampToValueAtTime(1800, now + wave.T);
+      whineGain.gain.setValueAtTime(0.0001, now);
+      whineGain.gain.exponentialRampToValueAtTime(0.05, now + 0.2);
+      whineGain.gain.exponentialRampToValueAtTime(0.08, now + wave.T * 0.9);
+      whineGain.gain.exponentialRampToValueAtTime(0.0001, now + wave.T + 0.05);
+      whineOscillator.connect(bandpass);
+      bandpass.connect(whineGain);
+      whineGain.connect(uiOut());
+      whineOscillator.start(now);
+      whineOscillator.stop(now + wave.T + 0.1);
+      wave.whine = { g: whineGain, o: whineOscillator };
     } catch (e) {}
   }
 }
 /**
  * La onda choca contra su anillo límite y se rompe en partículas, con un acorde brillante.
  *
- * @param {object} w Onda de supernova (de waves).
+ * @param {object} wave Onda de supernova (de waves).
  */
-function waveBreak(w) {
-  w.broken = 0.001;
-  const R = rr(w.L);
-  if (w.big) {
+function breakWave(wave) {
+  wave.broken = 0.001;
+  const limitRadius = rr(wave.L);
+  if (wave.big) {
     setSkyFlash(1);
     setFlash(Math.max(effects.flash, 0.6));
     setShake(Math.max(effects.shake, reduceMotion ? 0 : 10));
     setPulse(1);
     buzz([40, 30, 120]);
   }
-  for (let i = 0; i < (w.big ? 160 : 64); i++) {
-    const a = (i / 64) * Math.PI * 2 + Math.random() * 0.08,
-      v = 25 + Math.random() * 55;
+  for (let i = 0; i < (wave.big ? 160 : 64); i++) {
+    const angle = (i / 64) * Math.PI * 2 + Math.random() * 0.08,
+      speed = 25 + Math.random() * 55;
     effects.particles.push({
-      x: Math.cos(a) * R,
-      y: Math.sin(a) * R,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v,
+      x: Math.cos(angle) * limitRadius,
+      y: Math.sin(angle) * limitRadius,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
       life: 0.7 + Math.random() * 0.6,
       col: ['#ffffff', '#ffc2da', '#ff7fb0', '#ffd9a8'][i % 4],
       s: 1.2 + Math.random() * 2.2,
@@ -550,19 +555,24 @@ function waveBreak(w) {
   }
   if (AC && !settings.muted) {
     try {
-      if (w.whine) {
-        const n = AC.currentTime;
-        w.whine.g.gain.cancelScheduledValues(n);
-        w.whine.g.gain.setValueAtTime(0.06, n);
-        w.whine.g.gain.exponentialRampToValueAtTime(0.0001, n + 0.1);
+      if (wave.whine) {
+        const now = AC.currentTime;
+        wave.whine.g.gain.cancelScheduledValues(now);
+        wave.whine.g.gain.setValueAtTime(0.06, now);
+        wave.whine.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
       }
       noise(0.5, 9000, 2500, 0.22, 'highpass');
-      [24, 28, 31, 36].forEach((sm, i) =>
-        uiTone(ROOT * 2 * Math.pow(2, sm / 12), AC.currentTime + i * 0.035, 0.9, 0.035),
+      [24, 28, 31, 36].forEach((semitones, i) =>
+        uiTone(ROOT * 2 * Math.pow(2, semitones / 12), AC.currentTime + i * 0.035, 0.9, 0.035),
       );
-      if (w.big) {
-        [12, 19, 24, 28, 31, 36, 40, 43].forEach((sm, i) =>
-          uiTone(ROOT * 2 * Math.pow(2, sm / 12), AC.currentTime + 0.12 + i * 0.06, 1.6, 0.03),
+      if (wave.big) {
+        [12, 19, 24, 28, 31, 36, 40, 43].forEach((semitones, i) =>
+          uiTone(
+            ROOT * 2 * Math.pow(2, semitones / 12),
+            AC.currentTime + 0.12 + i * 0.06,
+            1.6,
+            0.03,
+          ),
         );
         noise(1.6, 1200, 9000, 0.2, 'bandpass');
       }
@@ -572,17 +582,17 @@ function waveBreak(w) {
 /**
  * El planeta quedó por encima del límite de la onda: cuenta para las misiones y suena el aviso.
  *
- * @param {object} w Onda de supernova (de waves).
+ * @param {object} wave Onda de supernova (de waves).
  */
-function waveSafe(w) {
-  w.safe = true;
+function markWaveSafe(wave) {
+  wave.safe = true;
   misEvent('onda');
   setPulse(1);
   buzz(10);
   if (AC && !settings.muted) {
     try {
-      [12, 19].forEach((sm, i) =>
-        uiTone(ROOT * 2 * Math.pow(2, sm / 12), AC.currentTime + i * 0.05, 0.5, 0.035),
+      [12, 19].forEach((semitones, i) =>
+        uiTone(ROOT * 2 * Math.pow(2, semitones / 12), AC.currentTime + i * 0.05, 0.5, 0.035),
       );
     } catch (e) {}
   }
@@ -590,13 +600,13 @@ function waveSafe(w) {
 /**
  * La onda alcanzó al planeta: la primera vez lo sobrecalienta; si ya estaba caliente, lo destruye.
  *
- * @param {object} w Onda de supernova (de waves).
- * @param {number} px Posición horizontal del planeta, en unidades del juego desde el centro.
- * @param {number} py Posición vertical del planeta, en unidades del juego desde el centro.
+ * @param {object} wave Onda de supernova (de waves).
+ * @param {number} planetX Posición horizontal del planeta, en unidades del juego desde el centro.
+ * @param {number} planetY Posición vertical del planeta, en unidades del juego desde el centro.
  * @returns {string|undefined} 'onda' si el planeta muere.
  */
-function waveCatch(w, px, py) {
-  w.hitDone = true;
+function catchPlanetInWave(wave, planetX, planetY) {
+  wave.hitDone = true;
   if (hot) {
     return 'onda';
   }
@@ -606,13 +616,13 @@ function waveCatch(w, px, py) {
   setFlash(0.45);
   buzz([60, 40, 80]);
   for (let i = 0; i < 34; i++) {
-    const a = Math.random() * Math.PI * 2,
-      v = 40 + Math.random() * 130;
+    const angle = Math.random() * Math.PI * 2,
+      speed = 40 + Math.random() * 130;
     effects.particles.push({
-      x: px,
-      y: py,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v,
+      x: planetX,
+      y: planetY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
       life: 0.5 + Math.random() * 0.6,
       col: ['#ffb347', '#ff6a2b', '#fff1c4', '#ff3d1f'][i % 4],
       s: 1.5 + Math.random() * 2.5,
@@ -620,31 +630,31 @@ function waveCatch(w, px, py) {
   }
   if (AC && !settings.muted) {
     try {
-      const n = AC.currentTime,
-        src = AC.createBufferSource();
-      src.buffer = NOISE;
-      const f = AC.createBiquadFilter(),
-        g = AC.createGain(); // chisporroteo
-      f.type = 'highpass';
-      f.frequency.value = 3500;
-      g.gain.setValueAtTime(0.3, n);
-      g.gain.exponentialRampToValueAtTime(0.0001, n + 1.2);
-      src.connect(f);
-      f.connect(g);
-      g.connect(uiOut());
-      src.start(n);
-      src.stop(n + 1.25);
-      const o = AC.createOscillator(),
-        og = AC.createGain();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(320, n);
-      o.frequency.exponentialRampToValueAtTime(70, n + 0.5);
-      og.gain.setValueAtTime(0.18, n);
-      og.gain.exponentialRampToValueAtTime(0.0001, n + 0.55);
-      o.connect(og);
-      og.connect(uiOut());
-      o.start(n);
-      o.stop(n + 0.6);
+      const now = AC.currentTime,
+        source = AC.createBufferSource();
+      source.buffer = NOISE;
+      const filter = AC.createBiquadFilter(),
+        envelope = AC.createGain(); // chisporroteo
+      filter.type = 'highpass';
+      filter.frequency.value = 3500;
+      envelope.gain.setValueAtTime(0.3, now);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+      source.connect(filter);
+      filter.connect(envelope);
+      envelope.connect(uiOut());
+      source.start(now);
+      source.stop(now + 1.25);
+      const oscillator = AC.createOscillator(),
+        oscillatorGain = AC.createGain();
+      oscillator.type = 'sawtooth';
+      oscillator.frequency.setValueAtTime(320, now);
+      oscillator.frequency.exponentialRampToValueAtTime(70, now + 0.5);
+      oscillatorGain.gain.setValueAtTime(0.18, now);
+      oscillatorGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+      oscillator.connect(oscillatorGain);
+      oscillatorGain.connect(uiOut());
+      oscillator.start(now);
+      oscillator.stop(now + 0.6);
     } catch (e) {}
   }
   return null;
@@ -652,55 +662,55 @@ function waveCatch(w, px, py) {
 /**
  * Avanza todos los peligros un cuadro y revisa si alguno alcanza al planeta.
  *
- * @param {number} d Tiempo del cuadro, en segundos.
- * @param {number} px Posición horizontal del planeta, en unidades del juego desde el centro.
- * @param {number} py Posición vertical del planeta, en unidades del juego desde el centro.
+ * @param {number} dt Tiempo del cuadro, en segundos.
+ * @param {number} planetX Posición horizontal del planeta, en unidades del juego desde el centro.
+ * @param {number} planetY Posición vertical del planeta, en unidades del juego desde el centro.
  * @returns {string|null} La causa ('onda', 'comet', 'beam', 'sstar') si lo alcanza, o null.
  */
-function hazardsUpdate(d, px, py) {
-  const hitR = PR * sizeK();
+function hazardsUpdate(dt, planetX, planetY) {
+  const hitRadius = PR * sizeK();
   // onda de supernova
-  for (const w of waves) {
-    w.t += d;
-    if (!w.released) {
-      setHoleFlare(Math.max(effects.holeFlare, 0.2 + 0.4 * Math.abs(Math.sin(w.t * 12))));
-      if (w.t >= w.wait) {
-        waveRelease(w);
+  for (const wave of waves) {
+    wave.t += dt;
+    if (!wave.released) {
+      setHoleFlare(Math.max(effects.holeFlare, 0.2 + 0.4 * Math.abs(Math.sin(wave.t * 12))));
+      if (wave.t >= wave.wait) {
+        releaseWave(wave);
       }
       continue;
     }
-    const tt = w.t - w.wait;
-    if (!w.broken) {
-      w.wk = w.k0 + (w.L - w.k0) * Math.min(1, tt / w.T);
-      w.trailT += d;
-      if (w.trailT > 0.12) {
-        w.trailT = 0;
-        w.trail.push({ k: w.wk, a: 1 });
-        if (w.trail.length > 14) {
-          w.trail.shift();
+    const travelTime = wave.t - wave.wait;
+    if (!wave.broken) {
+      wave.wk = wave.k0 + (wave.L - wave.k0) * Math.min(1, travelTime / wave.T);
+      wave.trailT += dt;
+      if (wave.trailT > 0.12) {
+        wave.trailT = 0;
+        wave.trail.push({ k: wave.wk, a: 1 });
+        if (wave.trail.length > 14) {
+          wave.trail.shift();
         }
       }
-      if (!w.safe && !w.hitDone && run.pLevel >= w.L - 0.02) {
-        waveSafe(w);
+      if (!wave.safe && !wave.hitDone && run.pLevel >= wave.L - 0.02) {
+        markWaveSafe(wave);
       }
-      if (!w.safe && !w.hitDone && w.wk >= run.pLevel - 0.04) {
-        const r = waveCatch(w, px, py);
-        if (r) {
-          return r;
+      if (!wave.safe && !wave.hitDone && wave.wk >= run.pLevel - 0.04) {
+        const cause = catchPlanetInWave(wave, planetX, planetY);
+        if (cause) {
+          return cause;
         }
       }
-      if (tt >= w.T) {
-        waveBreak(w);
+      if (travelTime >= wave.T) {
+        breakWave(wave);
       }
     } else {
-      w.broken += d;
+      wave.broken += dt;
     }
-    for (const tr of w.trail) {
-      tr.a -= d * 1.1;
+    for (const trailPoint of wave.trail) {
+      trailPoint.a -= dt * 1.1;
     }
-    if (w.broken > 0.9) {
-      w.over = true;
-      if (w.learn) {
+    if (wave.broken > 0.9) {
+      wave.over = true;
+      if (wave.learn) {
         seenTypes.onda = 1;
         try {
           localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
@@ -708,16 +718,16 @@ function hazardsUpdate(d, px, py) {
       }
     }
   }
-  setWaves(waves.filter(w => !w.over));
-  let px0 = 0;
-  for (const w of waves) {
-    if (w.released && !w.broken && !w.safe && !w.hitDone) {
-      px0 = Math.max(px0, clamp(1 - (run.pLevel - w.wk) / 1.3, 0, 1));
+  setWaves(waves.filter(wave => !wave.over));
+  let maxProximity = 0;
+  for (const wave of waves) {
+    if (wave.released && !wave.broken && !wave.safe && !wave.hitDone) {
+      maxProximity = Math.max(maxProximity, clamp(1 - (run.pLevel - wave.wk) / 1.3, 0, 1));
     }
   }
-  waveProx += (px0 - waveProx) * Math.min(1, d * 10);
+  waveProx += (maxProximity - waveProx) * Math.min(1, dt * 10);
   if (waveProx > 0.15 && state === 'play') {
-    waveBeepT -= d;
+    waveBeepT -= dt;
     if (waveBeepT <= 0) {
       waveBeepT = 0.42 - 0.32 * waveProx; // un pitido que se acelera mientras se acerca
       if (AC && !settings.muted) {
@@ -737,59 +747,63 @@ function hazardsUpdate(d, px, py) {
     waveBeepT = 0;
   }
   if (hot) {
-    setHotT(hotT + d);
+    setHotT(hotT + dt);
   }
-  setSkyFlash(Math.max(0, skyFlash - d * 0.9));
-  for (const c of comets) {
-    c.t += d;
-    if (c.t < c.delay) {
+  setSkyFlash(Math.max(0, skyFlash - dt * 0.9));
+  for (const comet of comets) {
+    comet.t += dt;
+    if (comet.t < comet.delay) {
       continue;
     }
-    const st = c.w * d;
-    c.ang += c.sg * st;
-    c.left -= st;
-    if (Math.abs(run.pLevel - c.k) < 0.4) {
-      const R = rr(c.k),
-        x = Math.cos(c.ang) * R,
-        y = Math.sin(c.ang) * R;
-      if (Math.hypot(px - x, py - y) < hitR + 9) {
+    const step = comet.w * dt;
+    comet.ang += comet.sg * step;
+    comet.left -= step;
+    if (Math.abs(run.pLevel - comet.k) < 0.4) {
+      const cometRadius = rr(comet.k),
+        x = Math.cos(comet.ang) * cometRadius,
+        y = Math.sin(comet.ang) * cometRadius;
+      if (Math.hypot(planetX - x, planetY - y) < hitRadius + 9) {
         return 'comet';
       }
     }
   }
-  setComets(comets.filter(c => c.left > 0 && c.k >= run.level - 1));
-  for (const b of beams) {
-    b.t += d;
-    if (b.t >= b.warn && !b.fired) {
-      b.fired = true;
+  setComets(comets.filter(comet => comet.left > 0 && comet.k >= run.level - 1));
+  for (const beam of beams) {
+    beam.t += dt;
+    if (beam.t >= beam.warn && !beam.fired) {
+      beam.fired = true;
       setShake(reduceMotion ? 0 : 5);
       noise(0.35, 5000, 300, 0.35, 'lowpass');
       buzz(30);
     }
-    if (b.t >= b.warn && b.t < b.warn + b.fire && Math.abs(run.pLevel - b.k) < 0.45) {
+    if (
+      beam.t >= beam.warn &&
+      beam.t < beam.warn + beam.fire &&
+      Math.abs(run.pLevel - beam.k) < 0.45
+    ) {
       return 'beam';
     }
   }
-  setBeams(beams.filter(b => b.t < b.warn + b.fire + 0.3));
+  setBeams(beams.filter(beam => beam.t < beam.warn + beam.fire + 0.3));
   if (flareWarn > 0) {
-    setFlareWarn(flareWarn - d);
+    setFlareWarn(flareWarn - dt);
     setHoleFlare(Math.max(effects.holeFlare, ((0.8 - Math.max(0, flareWarn)) / 0.8) * 0.7));
     if (flareWarn <= 0) {
       setFlareT(0.75);
       noise(0.5, 7000, 500, 0.3, 'highpass');
     }
   }
-  setFlareT(Math.max(0, flareT - d));
-  for (const s of sstars) {
-    if (run.level < s.from) {
+  setFlareT(Math.max(0, flareT - dt));
+  for (const star of sstars) {
+    if (run.level < star.from) {
       continue;
     }
-    const [x, y] = keplerPos(s, time.t);
-    s.trail.push([x, y]);
-    if (s.trail.length > 14) {
-      s.trail.shift();
+    const [x, y] = getKeplerPosition(star, time.t);
+    star.trail.push([x, y]);
+    if (star.trail.length > 14) {
+      star.trail.shift();
     }
-    if (run.jumping && Math.hypot(px - x, py - y) < hitR + 4.5) {
+    if (run.jumping && Math.hypot(planetX - x, planetY - y) < hitRadius + 4.5) {
       return 'sstar';
     }
   }
@@ -799,189 +813,204 @@ function hazardsUpdate(d, px, py) {
  * Radio del frente irregular de la onda en un punto, sumando senos de varias frecuencias que se
  * mueven con el tiempo.
  *
- * @param {object} w Onda de supernova (sus fases aleatorias en w.ph).
+ * @param {object} wave Onda de supernova (sus fases aleatorias en wave.ph).
  * @param {number} R Radio medio, en píxeles de pantalla.
  * @param {number} i Índice del punto en el contorno.
  * @param {number} N Número de puntos del contorno.
- * @param {number} wob Amplitud de la irregularidad, en píxeles de pantalla.
+ * @param {number} wobble Amplitud de la irregularidad, en píxeles de pantalla.
  * @returns {number} Radio en ese punto, en píxeles de pantalla.
  */
-function waveShape(w, R, i, N, wob) {
-  const th = (i / N) * Math.PI * 2,
-    p = w.ph;
+function getWaveRadius(wave, R, i, N, wobble) {
+  const angle = (i / N) * Math.PI * 2,
+    phases = wave.ph;
   return (
     R +
-    wob *
-      (0.35 * Math.sin(2 * th + p[0] + time.t * 0.5) +
-        0.25 * Math.sin(5 * th + p[1] - time.t * 0.9) +
-        0.2 * Math.sin(11 * th + p[2] + time.t * 1.7) +
-        0.12 * Math.sin(23 * th + p[0] * 2 - time.t * 2.6) +
-        0.08 * Math.sin(41 * th + p[1] * 3 + time.t * 3.3))
+    wobble *
+      (0.35 * Math.sin(2 * angle + phases[0] + time.t * 0.5) +
+        0.25 * Math.sin(5 * angle + phases[1] - time.t * 0.9) +
+        0.2 * Math.sin(11 * angle + phases[2] + time.t * 1.7) +
+        0.12 * Math.sin(23 * angle + phases[0] * 2 - time.t * 2.6) +
+        0.08 * Math.sin(41 * angle + phases[1] * 3 + time.t * 3.3))
   );
 }
 /**
  * Dibuja la onda de supernova como en las fotos: un frente irregular con filamentos, nudos
  * brillantes y restos que siguen brillando, más el anillo límite que marca hasta dónde llega.
  *
- * @param {object} w Onda de supernova (de waves).
+ * @param {object} wave Onda de supernova (de waves).
  */
-function drawWave(w) {
-  const N = 128,
-    bk = beatKick();
+function drawWave(wave) {
+  const pointCount = 128,
+    kick = beatKick();
   ctx.save();
   // el anillo límite: hasta aquí llega la onda
-  if (!w.over) {
-    const RL = rr(w.L) * S,
-      fl = w.broken ? Math.max(0, 1 - w.broken * 1.4) : 1;
-    if (RL > 10) {
-      const urg = w.safe ? 0 : waveProx * (0.5 + 0.5 * Math.sin(time.t * 22));
-      ctx.globalAlpha = (0.18 + 0.2 * bk + 0.45 * urg) * fl;
-      ctx.strokeStyle = w.safe ? '#ffe7a8' : '#ff6fa8';
-      ctx.lineWidth = (7 + 6 * urg) * S;
+  if (!wave.over) {
+    const limitRadius = rr(wave.L) * S,
+      fade = wave.broken ? Math.max(0, 1 - wave.broken * 1.4) : 1;
+    if (limitRadius > 10) {
+      const urgency = wave.safe ? 0 : waveProx * (0.5 + 0.5 * Math.sin(time.t * 22));
+      ctx.globalAlpha = (0.18 + 0.2 * kick + 0.45 * urgency) * fade;
+      ctx.strokeStyle = wave.safe ? '#ffe7a8' : '#ff6fa8';
+      ctx.lineWidth = (7 + 6 * urgency) * S;
       ctx.beginPath();
-      ctx.arc(CX, CY, RL, 0, Math.PI * 2);
+      ctx.arc(CX, CY, limitRadius, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.globalAlpha = (0.75 + 0.25 * bk) * fl;
-      ctx.strokeStyle = w.safe ? '#fff3d0' : '#ffc2da';
+      ctx.globalAlpha = (0.75 + 0.25 * kick) * fade;
+      ctx.strokeStyle = wave.safe ? '#fff3d0' : '#ffc2da';
       ctx.lineWidth = 2.6 * S;
       ctx.setLineDash([10 * S, 7 * S]);
       ctx.lineDashOffset = -time.t * 24;
       ctx.beginPath();
-      ctx.arc(CX, CY, RL, 0, Math.PI * 2);
+      ctx.arc(CX, CY, limitRadius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      if (w.learn && !w.safe && !w.hitDone && state === 'play') {
+      if (wave.learn && !wave.safe && !wave.hitDone && state === 'play') {
         // la primera vez: una flecha dorada señala "sube"
-        const pr = rr(run.pLevel) * S,
-          ox = Math.cos(run.pAng),
-          oy = Math.sin(run.pAng),
-          tx = -oy,
-          ty = ox;
+        const orbitRadius = rr(run.pLevel) * S,
+          dirX = Math.cos(run.pAng),
+          dirY = Math.sin(run.pAng),
+          perpX = -dirY,
+          perpY = dirX;
         for (let j = 0; j < 2; j++) {
-          const ph = frac(time.t * 1.6 + j * 0.5),
-            d0 = pr + (18 + ph * (RL - pr - 26)) * 1,
-            hx = CX + ox * d0,
-            hy = CY + oy * d0;
-          ctx.globalAlpha = Math.sin(Math.PI * ph) * 0.95;
+          const phase = frac(time.t * 1.6 + j * 0.5),
+            arrowDistance = orbitRadius + (18 + phase * (limitRadius - orbitRadius - 26)) * 1,
+            arrowX = CX + dirX * arrowDistance,
+            arrowY = CY + dirY * arrowDistance;
+          ctx.globalAlpha = Math.sin(Math.PI * phase) * 0.95;
           ctx.strokeStyle = '#ffd36b';
           ctx.lineWidth = 3 * S;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           ctx.beginPath();
-          ctx.moveTo(hx - ox * 7 * S + tx * 7 * S, hy - oy * 7 * S + ty * 7 * S);
-          ctx.lineTo(hx, hy);
-          ctx.lineTo(hx - ox * 7 * S - tx * 7 * S, hy - oy * 7 * S - ty * 7 * S);
+          ctx.moveTo(arrowX - dirX * 7 * S + perpX * 7 * S, arrowY - dirY * 7 * S + perpY * 7 * S);
+          ctx.lineTo(arrowX, arrowY);
+          ctx.lineTo(arrowX - dirX * 7 * S - perpX * 7 * S, arrowY - dirY * 7 * S - perpY * 7 * S);
           ctx.stroke();
         }
       }
     }
   }
-  if (!w.released) {
+  if (!wave.released) {
     ctx.restore();
     return;
   }
   ctx.globalCompositeOperation = 'lighter';
   // restos de gas que siguen brillando detrás del frente
-  for (const tr of w.trail) {
-    if (tr.a <= 0) {
+  for (const trailPoint of wave.trail) {
+    if (trailPoint.a <= 0) {
       continue;
     }
-    const Rt = rr(tr.k) * S;
-    if (Rt < 4) {
+    const trailRadius = rr(trailPoint.k) * S;
+    if (trailRadius < 4) {
       continue;
     }
-    ctx.globalAlpha = tr.a * 0.16;
+    ctx.globalAlpha = trailPoint.a * 0.16;
     ctx.strokeStyle = '#ff4f8f';
     ctx.lineWidth = 5 * S;
     ctx.setLineDash([2 * S, 9 * S]);
-    ctx.lineDashOffset = tr.k * 40;
+    ctx.lineDashOffset = trailPoint.k * 40;
     ctx.beginPath();
-    for (let i = 0; i <= N; i++) {
-      const r2 = waveShape(w, Rt, i, N, 5 * S),
-        th = (i / N) * Math.PI * 2;
+    for (let i = 0; i <= pointCount; i++) {
+      const pointRadius = getWaveRadius(wave, trailRadius, i, pointCount, 5 * S),
+        angle = (i / pointCount) * Math.PI * 2;
       i
-        ? ctx.lineTo(CX + Math.cos(th) * r2, CY + Math.sin(th) * r2)
-        : ctx.moveTo(CX + Math.cos(th) * r2, CY + Math.sin(th) * r2);
+        ? ctx.lineTo(CX + Math.cos(angle) * pointRadius, CY + Math.sin(angle) * pointRadius)
+        : ctx.moveTo(CX + Math.cos(angle) * pointRadius, CY + Math.sin(angle) * pointRadius);
     }
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  const R = rr(w.wk) * S * (1 + (w.broken ? w.broken * 0.12 : 0)),
-    A = (w.broken ? Math.max(0, 1 - w.broken * 1.5) : 1) * (w.big ? 1.35 : 1),
-    wob = (w.big ? 7 : 4.5) * S + 3 * bk * S;
-  if (R > 4 && A > 0) {
-    const path = (off, wb) => {
+  const frontRadius = rr(wave.wk) * S * (1 + (wave.broken ? wave.broken * 0.12 : 0)),
+    frontAlpha = (wave.broken ? Math.max(0, 1 - wave.broken * 1.5) : 1) * (wave.big ? 1.35 : 1),
+    wobble = (wave.big ? 7 : 4.5) * S + 3 * kick * S;
+  if (frontRadius > 4 && frontAlpha > 0) {
+    const traceFront = (inset, wobbleAmount) => {
       ctx.beginPath();
-      for (let i = 0; i <= N; i++) {
-        const th = (i / N) * Math.PI * 2,
-          r2 = waveShape(w, R - off, i, N, wb);
+      for (let i = 0; i <= pointCount; i++) {
+        const angle = (i / pointCount) * Math.PI * 2,
+          pointRadius = getWaveRadius(wave, frontRadius - inset, i, pointCount, wobbleAmount);
         i
-          ? ctx.lineTo(CX + Math.cos(th) * r2, CY + Math.sin(th) * r2)
-          : ctx.moveTo(CX + Math.cos(th) * r2, CY + Math.sin(th) * r2);
+          ? ctx.lineTo(CX + Math.cos(angle) * pointRadius, CY + Math.sin(angle) * pointRadius)
+          : ctx.moveTo(CX + Math.cos(angle) * pointRadius, CY + Math.sin(angle) * pointRadius);
       }
     };
     ctx.lineJoin = 'round';
-    ctx.globalAlpha = 0.16 * A;
+    ctx.globalAlpha = 0.16 * frontAlpha;
     ctx.strokeStyle = '#ff3d7f';
-    ctx.lineWidth = (w.big ? 56 : 34) * S;
-    path(8 * S, wob);
+    ctx.lineWidth = (wave.big ? 56 : 34) * S;
+    traceFront(8 * S, wobble);
     ctx.stroke(); // resplandor
-    if (w.big) {
-      ctx.globalAlpha = 0.18 * A;
+    if (wave.big) {
+      ctx.globalAlpha = 0.18 * frontAlpha;
       ctx.strokeStyle = '#ffd9a8';
       ctx.lineWidth = 18 * S;
-      path(-4 * S, wob);
+      traceFront(-4 * S, wobble);
       ctx.stroke();
     }
     for (let j = 0; j < 4; j++) {
-      ctx.globalAlpha = (0.3 - j * 0.06) * A;
+      ctx.globalAlpha = (0.3 - j * 0.06) * frontAlpha;
       ctx.strokeStyle = j % 2 ? '#c94bd8' : '#ff6fa8';
       ctx.lineWidth = (3.2 - j * 0.5) * S;
       ctx.setLineDash([(18 + j * 9) * S, (7 + j * 11) * S, (6 + j * 3) * S, (12 + j * 5) * S]);
       ctx.lineDashOffset = j * 37 + time.t * (j % 2 ? 9 : -7);
-      path((5 + j * 7) * S, wob * (1.4 + j * 0.5));
+      traceFront((5 + j * 7) * S, wobble * (1.4 + j * 0.5));
       ctx.stroke();
     } // filamentos rotos detrás del frente
     ctx.setLineDash([]);
-    ctx.globalAlpha = 0.55 * A;
+    ctx.globalAlpha = 0.55 * frontAlpha;
     ctx.strokeStyle = '#ffc2da';
     ctx.lineWidth = 6 * S;
-    path(0, wob);
+    traceFront(0, wobble);
     ctx.stroke();
-    ctx.globalAlpha = 0.95 * A;
+    ctx.globalAlpha = 0.95 * frontAlpha;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.8 * S;
-    path(0, wob);
+    traceFront(0, wobble);
     ctx.stroke(); // el frente de choque
     // hilos radiales: material arrancado que queda atrás
     ctx.lineCap = 'round';
     for (let i = 0; i < 26; i++) {
-      const th = (i / 26) * Math.PI * 2 + w.ph[0] + 0.13 * Math.sin(i * 3.7),
-        r2 = waveShape(w, R, (th / (Math.PI * 2)) * N, N, wob),
-        L = (5 + 22 * Math.pow(0.5 + 0.5 * Math.sin(i * 7.3 + time.t * 1.3), 3)) * S;
-      ctx.globalAlpha = 0.12 * A;
+      const angle = (i / 26) * Math.PI * 2 + wave.ph[0] + 0.13 * Math.sin(i * 3.7),
+        pointRadius = getWaveRadius(
+          wave,
+          frontRadius,
+          (angle / (Math.PI * 2)) * pointCount,
+          pointCount,
+          wobble,
+        ),
+        strandLength = (5 + 22 * Math.pow(0.5 + 0.5 * Math.sin(i * 7.3 + time.t * 1.3), 3)) * S;
+      ctx.globalAlpha = 0.12 * frontAlpha;
       ctx.strokeStyle = '#ff9cc4';
       ctx.lineWidth = 1.2 * S;
       ctx.beginPath();
-      ctx.moveTo(CX + Math.cos(th) * r2, CY + Math.sin(th) * r2);
-      ctx.lineTo(CX + Math.cos(th) * (r2 - L), CY + Math.sin(th) * (r2 - L));
+      ctx.moveTo(CX + Math.cos(angle) * pointRadius, CY + Math.sin(angle) * pointRadius);
+      ctx.lineTo(
+        CX + Math.cos(angle) * (pointRadius - strandLength),
+        CY + Math.sin(angle) * (pointRadius - strandLength),
+      );
       ctx.stroke();
     }
     // nudos brillantes, como las "perlas" del anillo de la 1987A
-    for (const kn of w.knots) {
-      const th = kn.a + time.t * 0.05,
-        r2 = waveShape(w, R, (th / (Math.PI * 2)) * N, N, wob),
-        x = CX + Math.cos(th) * r2,
-        y = CY + Math.sin(th) * r2,
-        tw = 0.55 + 0.45 * Math.sin(time.t * kn.f + kn.s * 20);
-      const gg = ctx.createRadialGradient(x, y, 0, x, y, 7 * S);
-      if (gg && gg.addColorStop) {
-        gg.addColorStop(0, 'rgba(255,255,255,1)');
-        gg.addColorStop(0.3, 'rgba(255,190,220,.7)');
-        gg.addColorStop(1, 'rgba(255,120,170,0)');
-        ctx.fillStyle = gg;
+    for (const knot of wave.knots) {
+      const angle = knot.a + time.t * 0.05,
+        pointRadius = getWaveRadius(
+          wave,
+          frontRadius,
+          (angle / (Math.PI * 2)) * pointCount,
+          pointCount,
+          wobble,
+        ),
+        x = CX + Math.cos(angle) * pointRadius,
+        y = CY + Math.sin(angle) * pointRadius,
+        twinkle = 0.55 + 0.45 * Math.sin(time.t * knot.f + knot.s * 20);
+      const knotGlow = ctx.createRadialGradient(x, y, 0, x, y, 7 * S);
+      if (knotGlow && knotGlow.addColorStop) {
+        knotGlow.addColorStop(0, 'rgba(255,255,255,1)');
+        knotGlow.addColorStop(0.3, 'rgba(255,190,220,.7)');
+        knotGlow.addColorStop(1, 'rgba(255,120,170,0)');
+        ctx.fillStyle = knotGlow;
       }
-      ctx.globalAlpha = tw * A * (0.6 + 0.4 * bk);
+      ctx.globalAlpha = twinkle * frontAlpha * (0.6 + 0.4 * kick);
       ctx.beginPath();
       ctx.arc(x, y, 7 * S, 0, Math.PI * 2);
       ctx.fill();
@@ -994,308 +1023,333 @@ function drawWave(w) {
  * (uno por golpe) y, al estallar, destello, ondas y restos.
  *
  * @param {object} ring Anillo de tipo 'nova' (posición de la estrella en ring.na + ring.phase).
- * @param {number} Rw Radio del anillo, en unidades del juego.
- * @param {number} a Opacidad, de 0 a 1.
- * @param {boolean} next true si es el anillo siguiente al del planeta (el único que estalla).
+ * @param {number} ringRadius Radio del anillo, en unidades del juego.
+ * @param {number} alpha Opacidad, de 0 a 1.
+ * @param {boolean} isNextRing true si es el anillo siguiente al del planeta (el único que
+ *   estalla).
  */
-function drawNova(ring, Rw, a, next) {
+function drawNova(ring, ringRadius, alpha, isNextRing) {
   const tau = novaTau(beatTime()),
     bar = NOVA_BAR(),
-    na = ring.na + ring.phase,
-    x = CX + Math.cos(na) * Rw * S,
-    y = CY + Math.sin(na) * Rw * S;
+    starAngle = ring.na + ring.phase,
+    x = CX + Math.cos(starAngle) * ringRadius * S,
+    y = CY + Math.sin(starAngle) * ringRadius * S;
   const charge = Math.min(3, Math.floor(tau / TB)),
-    e = novaEnv(tau);
+    envelope = novaEnv(tau);
   const grow = tau > 0.9 ? (tau - 0.9) / (bar - 0.9) : 0; // crece mientras se acerca el estallido
-  const r0 = (4.6 + 3.5 * grow * grow + 7 * e) * S,
-    a0 = Math.max(0.15, a);
+  const starRadius = (4.6 + 3.5 * grow * grow + 7 * envelope) * S,
+    visibleAlpha = Math.max(0.15, alpha);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  if (e > 0 && next) {
+  if (envelope > 0 && isNextRing) {
     // el estallido: un resplandor suave (no ciega) y ondas de choque
-    const sh = 1 - Math.min(1, tau / 0.75),
-      fr = ctx.createRadialGradient(x, y, 0, x, y, (60 + 160 * (1 - sh)) * S);
-    if (fr && fr.addColorStop) {
-      fr.addColorStop(0, 'rgba(225,240,255,' + (0.5 * sh * a0).toFixed(3) + ')');
-      fr.addColorStop(0.4, 'rgba(120,180,255,' + (0.18 * sh * a0).toFixed(3) + ')');
-      fr.addColorStop(1, 'rgba(120,120,255,0)');
-      ctx.fillStyle = fr;
+    const flashStrength = 1 - Math.min(1, tau / 0.75),
+      flashGlow = ctx.createRadialGradient(x, y, 0, x, y, (60 + 160 * (1 - flashStrength)) * S);
+    if (flashGlow && flashGlow.addColorStop) {
+      flashGlow.addColorStop(
+        0,
+        'rgba(225,240,255,' + (0.5 * flashStrength * visibleAlpha).toFixed(3) + ')',
+      );
+      flashGlow.addColorStop(
+        0.4,
+        'rgba(120,180,255,' + (0.18 * flashStrength * visibleAlpha).toFixed(3) + ')',
+      );
+      flashGlow.addColorStop(1, 'rgba(120,120,255,0)');
+      ctx.fillStyle = flashGlow;
       ctx.beginPath();
-      ctx.arc(x, y, (60 + 160 * (1 - sh)) * S, 0, Math.PI * 2);
+      ctx.arc(x, y, (60 + 160 * (1 - flashStrength)) * S, 0, Math.PI * 2);
       ctx.fill();
     }
     for (let j = 0; j < 3; j++) {
-      const u = Math.min(1, tau / (0.55 + j * 0.15));
-      ctx.globalAlpha = (1 - u) * (0.9 - j * 0.25) * a0;
+      const progress = Math.min(1, tau / (0.55 + j * 0.15));
+      ctx.globalAlpha = (1 - progress) * (0.9 - j * 0.25) * visibleAlpha;
       ctx.strokeStyle = j === 1 ? '#a58cff' : '#d8eeff';
       ctx.lineWidth = (3.2 - j * 0.7) * S;
       ctx.beginPath();
-      ctx.arc(x, y, (8 + u * (70 + j * 22)) * S, 0, Math.PI * 2);
+      ctx.arc(x, y, (8 + progress * (70 + j * 22)) * S, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.globalAlpha = 0.55 * e * a0;
+    ctx.globalAlpha = 0.55 * envelope * visibleAlpha;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2 * S;
     ctx.beginPath();
-    ctx.arc(CX, CY, Rw * S, 0, Math.PI * 2);
+    ctx.arc(CX, CY, ringRadius * S, 0, Math.PI * 2);
     ctx.stroke(); // la órbita queda libre
-  } else if (tau < 1.3 && next) {
+  } else if (tau < 1.3 && isNextRing) {
     // restos: una cáscara azul y violeta que se apaga
-    const u = (tau - 0.5) / 0.8;
+    const progress = (tau - 0.5) / 0.8;
     for (let j = 0; j < 2; j++) {
-      ctx.globalAlpha = Math.max(0, 0.28 - j * 0.1) * (1 - u) * a0;
+      ctx.globalAlpha = Math.max(0, 0.28 - j * 0.1) * (1 - progress) * visibleAlpha;
       ctx.strokeStyle = j ? '#a58cff' : '#8fd0ff';
       ctx.lineWidth = (5 - j * 2) * S;
       ctx.beginPath();
-      ctx.arc(x, y, (70 + j * 14 + u * 12) * S, 0, Math.PI * 2);
+      ctx.arc(x, y, (70 + j * 14 + progress * 12) * S, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
   // la estrella
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r0 * 4);
-  if (g && g.addColorStop) {
-    g.addColorStop(0, 'rgba(255,255,255,' + a0 + ')');
-    g.addColorStop(0.14, 'rgba(220,240,255,' + (0.85 * a0).toFixed(3) + ')');
-    g.addColorStop(0.4, 'rgba(120,190,255,' + (0.4 * a0).toFixed(3) + ')');
-    g.addColorStop(1, 'rgba(140,90,255,0)');
-    ctx.fillStyle = g;
+  const starGlow = ctx.createRadialGradient(x, y, 0, x, y, starRadius * 4);
+  if (starGlow && starGlow.addColorStop) {
+    starGlow.addColorStop(0, 'rgba(255,255,255,' + visibleAlpha + ')');
+    starGlow.addColorStop(0.14, 'rgba(220,240,255,' + (0.85 * visibleAlpha).toFixed(3) + ')');
+    starGlow.addColorStop(0.4, 'rgba(120,190,255,' + (0.4 * visibleAlpha).toFixed(3) + ')');
+    starGlow.addColorStop(1, 'rgba(140,90,255,0)');
+    ctx.fillStyle = starGlow;
     ctx.beginPath();
-    ctx.arc(x, y, r0 * 4, 0, Math.PI * 2);
+    ctx.arc(x, y, starRadius * 4, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.lineCap = 'round';
-  const sp = r0 * (3.2 + 2 * e);
+  const baseSpikeLength = starRadius * (3.2 + 2 * envelope);
   for (let i = 0; i < 4; i++) {
-    const an = (i * Math.PI) / 2 + 0.3 + na * 0.2,
-      L = sp * (i % 2 ? 0.65 : 1),
-      lg = ctx.createLinearGradient(
-        x - Math.cos(an) * L,
-        y - Math.sin(an) * L,
-        x + Math.cos(an) * L,
-        y + Math.sin(an) * L,
+    const spikeAngle = (i * Math.PI) / 2 + 0.3 + starAngle * 0.2,
+      spikeLength = baseSpikeLength * (i % 2 ? 0.65 : 1),
+      spikeGradient = ctx.createLinearGradient(
+        x - Math.cos(spikeAngle) * spikeLength,
+        y - Math.sin(spikeAngle) * spikeLength,
+        x + Math.cos(spikeAngle) * spikeLength,
+        y + Math.sin(spikeAngle) * spikeLength,
       );
-    if (lg && lg.addColorStop) {
-      lg.addColorStop(0, 'rgba(160,200,255,0)');
-      lg.addColorStop(0.5, 'rgba(240,250,255,' + (0.9 * a0).toFixed(3) + ')');
-      lg.addColorStop(1, 'rgba(160,200,255,0)');
-      ctx.strokeStyle = lg;
+    if (spikeGradient && spikeGradient.addColorStop) {
+      spikeGradient.addColorStop(0, 'rgba(160,200,255,0)');
+      spikeGradient.addColorStop(0.5, 'rgba(240,250,255,' + (0.9 * visibleAlpha).toFixed(3) + ')');
+      spikeGradient.addColorStop(1, 'rgba(160,200,255,0)');
+      ctx.strokeStyle = spikeGradient;
     }
     ctx.globalAlpha = 1;
-    ctx.lineWidth = Math.max(1, r0 * 0.22);
+    ctx.lineWidth = Math.max(1, starRadius * 0.22);
     ctx.beginPath();
-    ctx.moveTo(x - Math.cos(an) * L, y - Math.sin(an) * L);
-    ctx.lineTo(x + Math.cos(an) * L, y + Math.sin(an) * L);
+    ctx.moveTo(x - Math.cos(spikeAngle) * spikeLength, y - Math.sin(spikeAngle) * spikeLength);
+    ctx.lineTo(x + Math.cos(spikeAngle) * spikeLength, y + Math.sin(spikeAngle) * spikeLength);
     ctx.stroke();
   }
   ctx.restore();
   // los tres arcos de carga: uno se enciende en cada golpe
-  if (next && e <= 0) {
+  if (isNextRing && envelope <= 0) {
     ctx.save();
     ctx.lineCap = 'round';
-    const rc = 17 * S;
+    const chargeRadius = 17 * S;
     for (let j = 0; j < 3; j++) {
-      const on = j < charge,
-        a1 = -Math.PI / 2 + j * 2.094 + 0.22,
-        a2 = a1 + 2.094 - 0.44;
-      ctx.globalAlpha = (on ? 1 : 0.3) * a0;
-      ctx.strokeStyle = on ? (charge === 3 ? '#ffffff' : '#bfe0ff') : '#bfe0ff';
-      ctx.lineWidth = (on && charge === 3 ? 3.6 : 2.8) * S;
+      const isLit = j < charge,
+        startAngle = -Math.PI / 2 + j * 2.094 + 0.22,
+        endAngle = startAngle + 2.094 - 0.44;
+      ctx.globalAlpha = (isLit ? 1 : 0.3) * visibleAlpha;
+      ctx.strokeStyle = isLit ? (charge === 3 ? '#ffffff' : '#bfe0ff') : '#bfe0ff';
+      ctx.lineWidth = (isLit && charge === 3 ? 3.6 : 2.8) * S;
       ctx.beginPath();
-      ctx.arc(x, y, rc + (charge === 3 ? Math.sin(time.t * 30) * 1.2 * S : 0), a1, a2);
+      ctx.arc(
+        x,
+        y,
+        chargeRadius + (charge === 3 ? Math.sin(time.t * 30) * 1.2 * S : 0),
+        startAngle,
+        endAngle,
+      );
       ctx.stroke();
     }
     ctx.restore();
   }
   // estelas de los asteroides que la onda empuja
-  if (next && e > 0.05) {
+  if (isNextRing && envelope > 0.05) {
     ctx.save();
-    ctx.globalAlpha = 0.35 * e * a0;
+    ctx.globalAlpha = 0.35 * envelope * visibleAlpha;
     ctx.strokeStyle = '#bfe0ff';
     ctx.lineWidth = 1.2 * S;
-    for (const o of ring.obs) {
-      if (o.star) {
+    for (const obstacle of ring.obs) {
+      if (obstacle.star) {
         continue;
       }
-      const oa = obsAng(ring, o),
-        p2 = novaPush(ring, oa, beatTime());
+      const obstacleAngle = obsAng(ring, obstacle),
+        pushDistance = novaPush(ring, obstacleAngle, beatTime());
       ctx.beginPath();
-      ctx.moveTo(CX + Math.cos(oa) * (Rw + 4) * S, CY + Math.sin(oa) * (Rw + 4) * S);
+      ctx.moveTo(
+        CX + Math.cos(obstacleAngle) * (ringRadius + 4) * S,
+        CY + Math.sin(obstacleAngle) * (ringRadius + 4) * S,
+      );
       ctx.lineTo(
-        CX + Math.cos(oa) * (Rw + p2 * 0.85) * S,
-        CY + Math.sin(oa) * (Rw + p2 * 0.85) * S,
+        CX + Math.cos(obstacleAngle) * (ringRadius + pushDistance * 0.85) * S,
+        CY + Math.sin(obstacleAngle) * (ringRadius + pushDistance * 0.85) * S,
       );
       ctx.stroke();
     }
     ctx.restore();
   }
 }
-let novaBeat = -1; // último golpe en que sonó la nova; -1 si no hay nova en el anillo siguiente
+// último golpe en que sonó la nova; -1 si no hay nova en el anillo siguiente
+let lastNovaBeat = -1;
 /**
  * Sonido de la nova del anillo siguiente: en cada golpe una nota de cristal que sube (carga) y,
  * al empezar el compás, el estallido. Se llama cada cuadro.
  */
 function novaSound() {
-  const nr = run.rings.get(run.level + 1);
-  if (!nr || nr.type !== 'nova' || state !== 'play') {
-    novaBeat = -1;
+  const nextRing = run.rings.get(run.level + 1);
+  if (!nextRing || nextRing.type !== 'nova' || state !== 'play') {
+    lastNovaBeat = -1;
     return;
   }
-  const b = Math.floor(beatTime() / TB);
-  if (b === novaBeat) {
+  const beatIndex = Math.floor(beatTime() / TB);
+  if (beatIndex === lastNovaBeat) {
     return;
   }
-  const first = novaBeat < 0;
-  novaBeat = b;
-  if (first) {
+  const isFirstBeat = lastNovaBeat < 0;
+  lastNovaBeat = beatIndex;
+  if (isFirstBeat) {
     return;
   }
-  const inBar = ((b % 4) + 4) % 4;
-  if (inBar === 0) {
+  const beatInBar = ((beatIndex % 4) + 4) % 4;
+  if (beatInBar === 0) {
     setShake(Math.max(effects.shake, reduceMotion ? 0 : 4));
     buzz([20, 15, 40]);
     setFlash(Math.max(effects.flash, 0.12));
     if (AC && !settings.muted) {
       try {
-        const n = AC.currentTime;
+        const now = AC.currentTime;
         noise(0.6, 9000, 1800, 0.22, 'highpass');
-        [12, 19, 24, 28].forEach((sm, i) =>
-          uiTone(ROOT * 2 * Math.pow(2, sm / 12), n + i * 0.02, 1.1, 0.04),
+        [12, 19, 24, 28].forEach((semitones, i) =>
+          uiTone(ROOT * 2 * Math.pow(2, semitones / 12), now + i * 0.02, 1.1, 0.04),
         );
-        const o = AC.createOscillator(),
-          g = AC.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(120, n);
-        o.frequency.exponentialRampToValueAtTime(45, n + 0.4);
-        g.gain.setValueAtTime(0.4, n);
-        g.gain.exponentialRampToValueAtTime(0.0001, n + 0.5);
-        o.connect(g);
-        g.connect(uiOut());
-        o.start(n);
-        o.stop(n + 0.55);
+        const oscillator = AC.createOscillator(),
+          envelope = AC.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(120, now);
+        oscillator.frequency.exponentialRampToValueAtTime(45, now + 0.4);
+        envelope.gain.setValueAtTime(0.4, now);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+        oscillator.connect(envelope);
+        envelope.connect(uiOut());
+        oscillator.start(now);
+        oscillator.stop(now + 0.55);
       } catch (e) {}
     }
   } else if (AC && !settings.muted) {
     try {
       uiTone(
-        ROOT * 2 * Math.pow(2, [0, 7, 12][inBar - 1] / 12),
+        ROOT * 2 * Math.pow(2, [0, 7, 12][beatInBar - 1] / 12),
         AC.currentTime,
         0.35,
-        0.035 + inBar * 0.01,
+        0.035 + beatInBar * 0.01,
       );
     } catch (e) {}
   }
 }
 /** Dibuja las cáscaras de nova (gas verde con nudos de oxígeno) y sus estrellas. */
 function drawNovaShells() {
-  const bt = beatTime(),
-    N = 140;
+  const musicTime = beatTime(),
+    pointCount = 140;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
-  for (const sh of novaShells(bt, camera.camLevel)) {
-    const life = NOVA_LIFE * (sh.s.big ? 1.6 : 1),
-      fade = Math.min(1, sh.age / 0.25) * Math.pow(1 - sh.age / life, 0.8),
-      cx = CX + sh.cx * S,
-      cy = CY + sh.cy * S,
-      r = sh.r * S;
+  for (const shell of getNovaShells(musicTime, camera.camLevel)) {
+    const lifetime = NOVA_LIFE * (shell.s.big ? 1.6 : 1),
+      fade = Math.min(1, shell.age / 0.25) * Math.pow(1 - shell.age / lifetime, 0.8),
+      centerX = CX + shell.cx * S,
+      centerY = CY + shell.cy * S,
+      r = shell.r * S;
     if (r < 2 || fade <= 0) {
       continue;
     }
-    const isGap = a => {
-      const a2 = a - sh.s.rot - sh.i * 0.9;
-      for (let g = 0; g < sh.s.gaps; g++) {
-        const c = (g * Math.PI * 2) / sh.s.gaps + Math.PI / 2 + 0.35,
-          dd = Math.atan2(Math.sin(a2 - c), Math.cos(a2 - c));
-        if (Math.abs(dd) < sh.s.gw / 2) {
+    const isGap = angle => {
+      const localAngle = angle - shell.s.rot - shell.i * 0.9;
+      for (let gapIndex = 0; gapIndex < shell.s.gaps; gapIndex++) {
+        const gapCenter = (gapIndex * Math.PI * 2) / shell.s.gaps + Math.PI / 2 + 0.35,
+          angleFromGap = Math.atan2(
+            Math.sin(localAngle - gapCenter),
+            Math.cos(localAngle - gapCenter),
+          );
+        if (Math.abs(angleFromGap) < shell.s.gw / 2) {
           return true;
         }
       }
       return false;
     };
-    const amp = Math.min(r * 0.035, 3.2 * S * (sh.s.big ? 1.5 : 1)),
-      wob = th =>
-        r + amp * (0.65 * Math.sin(th * 5 + sh.i * 2) + 0.35 * Math.sin(th * 9 - sh.age * 1.5));
-    const pass = (lw, col, a) => {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw;
-      ctx.globalAlpha = a * fade;
-      let on = false;
+    const amplitude = Math.min(r * 0.035, 3.2 * S * (shell.s.big ? 1.5 : 1)),
+      wobbleRadius = angle =>
+        r +
+        amplitude *
+          (0.65 * Math.sin(angle * 5 + shell.i * 2) + 0.35 * Math.sin(angle * 9 - shell.age * 1.5));
+    const strokeShell = (lineWidth, color, alpha) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.globalAlpha = alpha * fade;
+      let isDrawing = false;
       ctx.beginPath();
-      for (let i = 0; i <= N; i++) {
-        const th = (i / N) * Math.PI * 2,
-          g = isGap(th),
-          x = cx + Math.cos(th) * wob(th),
-          y = cy + Math.sin(th) * wob(th);
-        if (g) {
-          on = false;
+      for (let i = 0; i <= pointCount; i++) {
+        const angle = (i / pointCount) * Math.PI * 2,
+          inGap = isGap(angle),
+          x = centerX + Math.cos(angle) * wobbleRadius(angle),
+          y = centerY + Math.sin(angle) * wobbleRadius(angle);
+        if (inGap) {
+          isDrawing = false;
           continue;
         }
-        if (!on) {
+        if (!isDrawing) {
           ctx.moveTo(x, y);
-          on = true;
+          isDrawing = true;
         } else {
           ctx.lineTo(x, y);
         }
       }
       ctx.stroke();
     };
-    pass((sh.s.big ? 46 : 30) * S, '#178a4c', 0.14); // resplandor amplio del gas
-    pass((sh.s.big ? 20 : 13) * S, '#2fbf73', 0.22); // el cuerpo de la cáscara
-    pass((sh.s.big ? 7 : 4.5) * S, '#4fe38f', 0.6); // la parte más densa
-    pass(1.8 * S, '#eafff2', 0.95); // el frente brillante
+    strokeShell((shell.s.big ? 46 : 30) * S, '#178a4c', 0.14); // resplandor amplio del gas
+    strokeShell((shell.s.big ? 20 : 13) * S, '#2fbf73', 0.22); // el cuerpo de la cáscara
+    strokeShell((shell.s.big ? 7 : 4.5) * S, '#4fe38f', 0.6); // la parte más densa
+    strokeShell(1.8 * S, '#eafff2', 0.95); // el frente brillante
     for (let i = 0; i < 22; i++) {
-      const th = (i / 22) * Math.PI * 2 + sh.i,
-        x = cx + Math.cos(th) * wob(th),
-        y = cy + Math.sin(th) * wob(th);
-      if (isGap(th)) {
+      const angle = (i / 22) * Math.PI * 2 + shell.i,
+        x = centerX + Math.cos(angle) * wobbleRadius(angle),
+        y = centerY + Math.sin(angle) * wobbleRadius(angle);
+      if (isGap(angle)) {
         continue;
       } // nudos de oxígeno
       if (i % 2) {
         continue;
       }
-      const tw = 0.5 + 0.5 * Math.sin(time.t * 3 + i * 1.7),
-        kg = ctx.createRadialGradient(x, y, 0, x, y, 7 * S);
-      if (kg && kg.addColorStop) {
-        kg.addColorStop(0, 'rgba(240,255,245,.95)');
-        kg.addColorStop(0.35, 'rgba(120,240,170,.5)');
-        kg.addColorStop(1, 'rgba(40,200,110,0)');
-        ctx.fillStyle = kg;
+      const twinkle = 0.5 + 0.5 * Math.sin(time.t * 3 + i * 1.7),
+        knotGlow = ctx.createRadialGradient(x, y, 0, x, y, 7 * S);
+      if (knotGlow && knotGlow.addColorStop) {
+        knotGlow.addColorStop(0, 'rgba(240,255,245,.95)');
+        knotGlow.addColorStop(0.35, 'rgba(120,240,170,.5)');
+        knotGlow.addColorStop(1, 'rgba(40,200,110,0)');
+        ctx.fillStyle = knotGlow;
       }
-      ctx.globalAlpha = fade * (0.45 + 0.45 * tw);
+      ctx.globalAlpha = fade * (0.45 + 0.45 * twinkle);
       ctx.beginPath();
       ctx.arc(x, y, 7 * S, 0, Math.PI * 2);
       ctx.fill();
     }
   }
   // la estrella: blanca con halo verde, se hincha antes de cada estallido
-  for (const s of novaSrc) {
-    const Rk = R0 + (s.k - camera.camLevel) * GAP,
-      x = CX + Math.cos(s.ang) * Rk * S,
-      y = CY + Math.sin(s.ang) * Rk * S;
-    const ph = (((bt - s.b0) % s.P) + s.P) % s.P,
-      pre = bt < s.b0 ? Math.max(0, 1 - (s.b0 - bt) / 1.2) : Math.max(0, (ph - (s.P - 1.2)) / 1.2),
-      post = bt >= s.b0 ? Math.max(0, 1 - ph / 0.35) : 0;
-    const rr2 = (s.big ? 9 : 5.5) * S * (1 + pre * 0.6 + post * 1.4),
-      gg = ctx.createRadialGradient(x, y, 0, x, y, rr2 * 5);
-    if (gg && gg.addColorStop) {
-      gg.addColorStop(0, 'rgba(240,255,245,1)');
-      gg.addColorStop(0.18, 'rgba(160,255,200,.75)');
-      gg.addColorStop(1, 'rgba(40,200,110,0)');
-      ctx.globalAlpha = 0.8 + 0.2 * pre;
-      ctx.fillStyle = gg;
+  for (const source of novaSrc) {
+    const sourceRadius = R0 + (source.k - camera.camLevel) * GAP,
+      x = CX + Math.cos(source.ang) * sourceRadius * S,
+      y = CY + Math.sin(source.ang) * sourceRadius * S;
+    const phase = (((musicTime - source.b0) % source.P) + source.P) % source.P,
+      swell =
+        musicTime < source.b0
+          ? Math.max(0, 1 - (source.b0 - musicTime) / 1.2)
+          : Math.max(0, (phase - (source.P - 1.2)) / 1.2),
+      afterglow = musicTime >= source.b0 ? Math.max(0, 1 - phase / 0.35) : 0;
+    const starRadius = (source.big ? 9 : 5.5) * S * (1 + swell * 0.6 + afterglow * 1.4),
+      starGlow = ctx.createRadialGradient(x, y, 0, x, y, starRadius * 5);
+    if (starGlow && starGlow.addColorStop) {
+      starGlow.addColorStop(0, 'rgba(240,255,245,1)');
+      starGlow.addColorStop(0.18, 'rgba(160,255,200,.75)');
+      starGlow.addColorStop(1, 'rgba(40,200,110,0)');
+      ctx.globalAlpha = 0.8 + 0.2 * swell;
+      ctx.fillStyle = starGlow;
       ctx.beginPath();
-      ctx.arc(x, y, rr2 * 5, 0, Math.PI * 2);
+      ctx.arc(x, y, starRadius * 5, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 0.55;
     ctx.strokeStyle = '#eafff1';
     ctx.lineWidth = 0.9 * S;
     for (let i = 0; i < 4; i++) {
-      const an = (i * Math.PI) / 2 + 0.4,
-        L = rr2 * (1.8 + post * 1.6);
+      const spikeAngle = (i * Math.PI) / 2 + 0.4,
+        spikeLength = starRadius * (1.8 + afterglow * 1.6);
       ctx.beginPath();
-      ctx.moveTo(x - Math.cos(an) * L, y - Math.sin(an) * L);
-      ctx.lineTo(x + Math.cos(an) * L, y + Math.sin(an) * L);
+      ctx.moveTo(x - Math.cos(spikeAngle) * spikeLength, y - Math.sin(spikeAngle) * spikeLength);
+      ctx.lineTo(x + Math.cos(spikeAngle) * spikeLength, y + Math.sin(spikeAngle) * spikeLength);
       ctx.stroke();
     }
   }
@@ -1303,15 +1357,15 @@ function drawNovaShells() {
 }
 /** Dibuja todos los peligros activos: ondas, novas, estrellas veloces, chorros y cometas. */
 function drawHazards() {
-  for (const w of waves) {
-    drawWave(w);
+  for (const wave of waves) {
+    drawWave(wave);
   }
   if (novaSrc.length) {
     drawNovaShells();
   }
   // órbitas y estrellas veloces
-  for (const s of sstars) {
-    if (run.level < s.from) {
+  for (const star of sstars) {
+    if (run.level < star.from) {
       continue;
     }
     ctx.globalAlpha = 0.12;
@@ -1321,77 +1375,80 @@ function drawHazards() {
     ctx.beginPath();
     for (let i = 0; i <= 64; i++) {
       const E = (i / 64) * Math.PI * 2,
-        r = s.a * (1 - s.e * Math.cos(E)),
+        r = star.a * (1 - star.e * Math.cos(E)),
         nu =
           2 *
-          Math.atan2(Math.sqrt(1 + s.e) * Math.sin(E / 2), Math.sqrt(1 - s.e) * Math.cos(E / 2)),
-        an = nu + s.w;
-      const x = CX + Math.cos(an) * r * S,
-        y = CY + Math.sin(an) * r * S;
+          Math.atan2(
+            Math.sqrt(1 + star.e) * Math.sin(E / 2),
+            Math.sqrt(1 - star.e) * Math.cos(E / 2),
+          ),
+        angle = nu + star.w;
+      const x = CX + Math.cos(angle) * r * S,
+        y = CY + Math.sin(angle) * r * S;
       i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
     }
     ctx.stroke();
     ctx.setLineDash([]);
-    s.trail.forEach(([x, y], i) => {
-      ctx.globalAlpha = (i / s.trail.length) * 0.4;
+    star.trail.forEach(([x, y], i) => {
+      ctx.globalAlpha = (i / star.trail.length) * 0.4;
       ctx.fillStyle = '#9fc6ff';
       ctx.beginPath();
-      ctx.arc(CX + x * S, CY + y * S, 2.5 * S * (i / s.trail.length), 0, Math.PI * 2);
+      ctx.arc(CX + x * S, CY + y * S, 2.5 * S * (i / star.trail.length), 0, Math.PI * 2);
       ctx.fill();
     });
-    const [x, y] = keplerPos(s, time.t),
-      sx = CX + x * S,
-      sy = CY + y * S;
-    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 10 * S);
-    if (g && g.addColorStop) {
-      g.addColorStop(0, 'rgba(230,240,255,1)');
-      g.addColorStop(0.35, 'rgba(160,200,255,.6)');
-      g.addColorStop(1, 'rgba(120,170,255,0)');
+    const [x, y] = getKeplerPosition(star, time.t),
+      starX = CX + x * S,
+      starY = CY + y * S;
+    const starGlow = ctx.createRadialGradient(starX, starY, 0, starX, starY, 10 * S);
+    if (starGlow && starGlow.addColorStop) {
+      starGlow.addColorStop(0, 'rgba(230,240,255,1)');
+      starGlow.addColorStop(0.35, 'rgba(160,200,255,.6)');
+      starGlow.addColorStop(1, 'rgba(120,170,255,0)');
       ctx.globalAlpha = 1;
-      ctx.fillStyle = g;
+      ctx.fillStyle = starGlow;
       ctx.beginPath();
-      ctx.arc(sx, sy, 10 * S, 0, Math.PI * 2);
+      ctx.arc(starX, starY, 10 * S, 0, Math.PI * 2);
       ctx.fill();
     }
   }
   // rayos de energía
-  for (const b of beams) {
-    const R = rr(b.k) * S;
-    if (R < 4) {
+  for (const beam of beams) {
+    const beamRadius = rr(beam.k) * S;
+    if (beamRadius < 4) {
       continue;
     }
-    if (b.t < b.warn) {
-      const fl = 0.5 + 0.5 * Math.sin(b.t * 22);
-      ctx.globalAlpha = 0.18 + 0.3 * fl * (b.t / b.warn);
+    if (beam.t < beam.warn) {
+      const blink = 0.5 + 0.5 * Math.sin(beam.t * 22);
+      ctx.globalAlpha = 0.18 + 0.3 * blink * (beam.t / beam.warn);
       ctx.strokeStyle = '#9fd4ff';
       ctx.lineWidth = GAP * 0.55 * S;
       ctx.setLineDash([6, 6]);
       ctx.beginPath();
-      ctx.arc(CX, CY, R, 0, Math.PI * 2);
+      ctx.arc(CX, CY, beamRadius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     } else {
-      const q = 1 - (b.t - b.warn) / (b.fire + 0.3);
-      ctx.globalAlpha = Math.max(0, q);
+      const fade = 1 - (beam.t - beam.warn) / (beam.fire + 0.3);
+      ctx.globalAlpha = Math.max(0, fade);
       ctx.strokeStyle = '#eef7ff';
       ctx.lineWidth = GAP * 0.8 * S;
       ctx.beginPath();
-      ctx.arc(CX, CY, R, 0, Math.PI * 2);
+      ctx.arc(CX, CY, beamRadius, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
   // cometas rasantes: el camino se ilumina y luego avanza por tu anillo
-  for (const c of comets) {
-    const R = rr(c.k) * S;
-    if (R < 6) {
+  for (const comet of comets) {
+    const cometRadius = rr(comet.k) * S;
+    if (cometRadius < 6) {
       continue;
     }
-    const fade = Math.min(1, c.left / 0.6);
-    if (c.k === run.level && !run.jumping) {
-      const a0 = c.ang,
-        a1 = run.pAng,
-        fl = c.t < c.delay ? 0.5 + 0.5 * Math.sin(c.t * 30) : 0.55;
-      ctx.globalAlpha = 0.35 * fl * fade;
+    const fade = Math.min(1, comet.left / 0.6);
+    if (comet.k === run.level && !run.jumping) {
+      const cometAngle = comet.ang,
+        planetAngle = run.pAng,
+        blink = comet.t < comet.delay ? 0.5 + 0.5 * Math.sin(comet.t * 30) : 0.55;
+      ctx.globalAlpha = 0.35 * blink * fade;
       ctx.strokeStyle = '#bfe6ff';
       ctx.lineWidth = 6 * S;
       ctx.setLineDash([4 * S, 6 * S]);
@@ -1399,76 +1456,87 @@ function drawHazards() {
       ctx.arc(
         CX,
         CY,
-        R,
+        cometRadius,
         Math.min(
-          a0,
-          a0 + c.sg * (((((a1 - a0) * c.sg) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)),
+          cometAngle,
+          cometAngle +
+            comet.sg *
+              (((((planetAngle - cometAngle) * comet.sg) % (Math.PI * 2)) + Math.PI * 2) %
+                (Math.PI * 2)),
         ),
         Math.max(
-          a0,
-          a0 + c.sg * (((((a1 - a0) * c.sg) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)),
+          cometAngle,
+          cometAngle +
+            comet.sg *
+              (((((planetAngle - cometAngle) * comet.sg) % (Math.PI * 2)) + Math.PI * 2) %
+                (Math.PI * 2)),
         ),
       );
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    const app = Math.min(1, c.t / c.delay) * fade,
-      hx = CX + Math.cos(c.ang) * R,
-      hy = CY + Math.sin(c.ang) * R,
-      ox = Math.cos(c.ang),
-      oy = Math.sin(c.ang),
-      tx = -oy * c.sg,
-      ty = ox * c.sg;
+    const appear = Math.min(1, comet.t / comet.delay) * fade,
+      headX = CX + Math.cos(comet.ang) * cometRadius,
+      headY = CY + Math.sin(comet.ang) * cometRadius,
+      outX = Math.cos(comet.ang),
+      outY = Math.sin(comet.ang),
+      sideX = -outY * comet.sg,
+      sideY = outX * comet.sg;
     // cola de gas: recta, azul, alejándose del agujero negro
-    const L1 = 70 * S,
-      g1 = ctx.createLinearGradient(hx, hy, hx + ox * L1, hy + oy * L1);
-    if (g1 && g1.addColorStop) {
-      g1.addColorStop(0, 'rgba(150,200,255,.75)');
-      g1.addColorStop(1, 'rgba(120,180,255,0)');
-      ctx.fillStyle = g1;
+    const gasTailLength = 70 * S,
+      gasTail = ctx.createLinearGradient(
+        headX,
+        headY,
+        headX + outX * gasTailLength,
+        headY + outY * gasTailLength,
+      );
+    if (gasTail && gasTail.addColorStop) {
+      gasTail.addColorStop(0, 'rgba(150,200,255,.75)');
+      gasTail.addColorStop(1, 'rgba(120,180,255,0)');
+      ctx.fillStyle = gasTail;
     }
-    ctx.globalAlpha = app;
+    ctx.globalAlpha = appear;
     ctx.beginPath();
-    ctx.moveTo(hx + tx * 4 * S, hy + ty * 4 * S);
-    ctx.lineTo(hx + ox * L1, hy + oy * L1);
-    ctx.lineTo(hx - tx * 4 * S, hy - ty * 4 * S);
+    ctx.moveTo(headX + sideX * 4 * S, headY + sideY * 4 * S);
+    ctx.lineTo(headX + outX * gasTailLength, headY + outY * gasTailLength);
+    ctx.lineTo(headX - sideX * 4 * S, headY - sideY * 4 * S);
     ctx.closePath();
     ctx.fill();
     // cola de polvo: amarillenta y curvada hacia atrás de su movimiento
-    const L2 = 55 * S,
-      ex = hx + ox * L2 - tx * L2 * 0.55,
-      ey = hy + oy * L2 - ty * L2 * 0.55,
-      g2 = ctx.createLinearGradient(hx, hy, ex, ey);
-    if (g2 && g2.addColorStop) {
-      g2.addColorStop(0, 'rgba(255,240,200,.7)');
-      g2.addColorStop(1, 'rgba(255,220,170,0)');
-      ctx.fillStyle = g2;
+    const dustTailLength = 55 * S,
+      dustEndX = headX + outX * dustTailLength - sideX * dustTailLength * 0.55,
+      dustEndY = headY + outY * dustTailLength - sideY * dustTailLength * 0.55,
+      dustTail = ctx.createLinearGradient(headX, headY, dustEndX, dustEndY);
+    if (dustTail && dustTail.addColorStop) {
+      dustTail.addColorStop(0, 'rgba(255,240,200,.7)');
+      dustTail.addColorStop(1, 'rgba(255,220,170,0)');
+      ctx.fillStyle = dustTail;
     }
     ctx.beginPath();
-    ctx.moveTo(hx + ox * 5 * S, hy + oy * 5 * S);
+    ctx.moveTo(headX + outX * 5 * S, headY + outY * 5 * S);
     ctx.quadraticCurveTo(
-      hx + ox * L2 * 0.5 - tx * L2 * 0.1,
-      hy + oy * L2 * 0.5 - ty * L2 * 0.1,
-      ex,
-      ey,
+      headX + outX * dustTailLength * 0.5 - sideX * dustTailLength * 0.1,
+      headY + outY * dustTailLength * 0.5 - sideY * dustTailLength * 0.1,
+      dustEndX,
+      dustEndY,
     );
-    ctx.lineTo(hx - tx * 6 * S, hy - ty * 6 * S);
+    ctx.lineTo(headX - sideX * 6 * S, headY - sideY * 6 * S);
     ctx.closePath();
     ctx.fill();
     // cabeza: coma brillante y núcleo
-    const cg = ctx.createRadialGradient(hx, hy, 0, hx, hy, 18 * S);
-    if (cg && cg.addColorStop) {
-      cg.addColorStop(0, 'rgba(240,250,255,1)');
-      cg.addColorStop(0.35, 'rgba(170,215,255,.65)');
-      cg.addColorStop(1, 'rgba(130,190,255,0)');
-      ctx.fillStyle = cg;
+    const comaGlow = ctx.createRadialGradient(headX, headY, 0, headX, headY, 18 * S);
+    if (comaGlow && comaGlow.addColorStop) {
+      comaGlow.addColorStop(0, 'rgba(240,250,255,1)');
+      comaGlow.addColorStop(0.35, 'rgba(170,215,255,.65)');
+      comaGlow.addColorStop(1, 'rgba(130,190,255,0)');
+      ctx.fillStyle = comaGlow;
       ctx.beginPath();
-      ctx.arc(hx, hy, 18 * S, 0, Math.PI * 2);
+      ctx.arc(headX, headY, 18 * S, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(hx, hy, 5.5 * S * (0.5 + 0.5 * app), 0, Math.PI * 2);
+    ctx.arc(headX, headY, 5.5 * S * (0.5 + 0.5 * appear), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
