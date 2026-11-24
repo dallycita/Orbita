@@ -17,12 +17,12 @@ let allPlanets = false;
 let shieldLeft = 0;
 let usedDouble = false;
 /**
- * @param {object} P Planeta de PLANETS_P.
+ * @param {object} planet Planeta de PLANETS_P.
  * @returns {boolean} true si está desbloqueado.
  */
-const planetOk = P => allPlanets || P.ok();
+const planetOk = planet => allPlanets || planet.ok();
 /** @returns {object} Datos del planeta elegido (la Tierra si no se encuentra). */
-const curP = () => PLANETS_P.find(P => P.id === curPlanet) || PLANETS_P[3];
+const curP = () => PLANETS_P.find(planet => planet.id === curPlanet) || PLANETS_P[3];
 /** @returns {object} Estadísticas del planeta elegido. */
 const pst = () => curP().st;
 /** @returns {number} Perfectos necesarios para cargar el poder (de la rotación real). */
@@ -48,7 +48,7 @@ const jumpDur = () => Math.max(0.09, JUMP_DUR * (1 - (pst().vel / 100) * 0.75));
  */
 const catchMargin = () => 0.18 - (pst().res / 100) * 0.6;
 /** @returns {string[]} Identificadores de los planetas desbloqueados. */
-const unlockedIds = () => PLANETS_P.filter(planetOk).map(P => P.id);
+const unlockedIds = () => PLANETS_P.filter(planetOk).map(planet => planet.id);
 /** Guarda que hay planetas recién rescatados, para avisar en el menú. */
 function markNewPlanets() {
   try {
@@ -73,7 +73,7 @@ export function initPlanets() {
     plutoOk = localStorage.getItem('orbita_p1_pluton') === '1';
     allPlanets = localStorage.getItem('orbita_p1_todos') === '1';
   } catch (e) {}
-  if (!PLANETS_P.some(P => P.id === curPlanet)) {
+  if (!PLANETS_P.some(planet => planet.id === curPlanet)) {
     curPlanet = 'tierra';
   }
 }
@@ -350,14 +350,16 @@ const PLANETS_P = [
 ];
 
 /**
- * Los planetas que se desbloquearon desde `before` (por ejemplo, al terminar una partida).
+ * Los planetas que se desbloquearon desde `unlockedBefore` (por ejemplo, al terminar una partida).
  *
- * @param {string[]} before Ids de los planetas desbloqueados antes.
+ * @param {string[]} unlockedBefore Ids de los planetas desbloqueados antes.
  * @returns {object[]} Los planetas nuevos, en el orden de PLANETS_P.
  */
-function rescuedPlanets(before) {
-  const now = unlockedIds();
-  return PLANETS_P.filter(P => now.includes(P.id) && !before.includes(P.id));
+function rescuedPlanets(unlockedBefore) {
+  const unlockedNow = unlockedIds();
+  return PLANETS_P.filter(
+    planet => unlockedNow.includes(planet.id) && !unlockedBefore.includes(planet.id),
+  );
 }
 
 export {
