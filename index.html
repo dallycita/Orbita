@@ -7753,10 +7753,10 @@ const CHEV_R =
   }
 
   // src/js/game/progress.js
-  function lvStarsGot(i) {
+  function lvStarsGot(levelIndex) {
     try {
-      const all = JSON.parse(localStorage.getItem("orbita_lvstars") || "{}");
-      return Array.isArray(all[i]) ? all[i] : [];
+      const starsByLevel = JSON.parse(localStorage.getItem("orbita_lvstars") || "{}");
+      return Array.isArray(starsByLevel[levelIndex]) ? starsByLevel[levelIndex] : [];
     } catch (e) {
       return [];
     }
