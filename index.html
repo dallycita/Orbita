@@ -11394,21 +11394,21 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime;
+      const now = AC.currentTime;
       [0, 7, 12, 16, 19, 24].forEach(
-        (sm, i) => uiTone(ROOT * 2 * Math.pow(2, sm / 12), n + i * 0.045, 0.9, 0.05)
+        (semitone, i) => uiTone(ROOT * 2 * Math.pow(2, semitone / 12), now + i * 0.045, 0.9, 0.05)
       );
-      const o = AC.createOscillator(), g = AC.createGain();
-      o.type = "sine";
-      o.frequency.setValueAtTime(ROOT, n);
-      o.frequency.exponentialRampToValueAtTime(ROOT * 4, n + 0.3);
-      g.gain.setValueAtTime(1e-4, n);
-      g.gain.exponentialRampToValueAtTime(0.08, n + 0.05);
-      g.gain.exponentialRampToValueAtTime(1e-4, n + 0.4);
-      o.connect(g);
-      g.connect(uiOut());
-      o.start(n);
-      o.stop(n + 0.45);
+      const sweepOsc = AC.createOscillator(), sweepGain = AC.createGain();
+      sweepOsc.type = "sine";
+      sweepOsc.frequency.setValueAtTime(ROOT, now);
+      sweepOsc.frequency.exponentialRampToValueAtTime(ROOT * 4, now + 0.3);
+      sweepGain.gain.setValueAtTime(1e-4, now);
+      sweepGain.gain.exponentialRampToValueAtTime(0.08, now + 0.05);
+      sweepGain.gain.exponentialRampToValueAtTime(1e-4, now + 0.4);
+      sweepOsc.connect(sweepGain);
+      sweepGain.connect(uiOut());
+      sweepOsc.start(now);
+      sweepOsc.stop(now + 0.45);
     } catch (e) {
     }
   }
@@ -11417,67 +11417,67 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime + 0.05;
-      const src = AC.createBufferSource();
-      src.buffer = NOISE;
-      const f = AC.createBiquadFilter();
-      f.type = "bandpass";
-      f.Q.value = 1;
-      f.frequency.setValueAtTime(300, n);
-      f.frequency.exponentialRampToValueAtTime(7e3, n + 1.6);
-      const g = AC.createGain();
-      g.gain.setValueAtTime(1e-4, n);
-      g.gain.exponentialRampToValueAtTime(0.3, n + 1.5);
-      g.gain.exponentialRampToValueAtTime(1e-4, n + 1.9);
-      src.connect(f);
-      f.connect(g);
-      g.connect(master);
-      src.start(n);
-      src.stop(n + 2);
-      const chord = (t0, semis, dur, gain) => {
-        for (const sm of semis) {
-          for (const det of [-6, 6]) {
-            const o2 = AC.createOscillator(), gg2 = AC.createGain(), lp = AC.createBiquadFilter();
-            o2.type = "sawtooth";
-            o2.frequency.value = ROOT / 2 * Math.pow(2, sm / 12);
-            o2.detune.value = det;
-            lp.type = "lowpass";
-            lp.frequency.value = 1800;
-            gg2.gain.setValueAtTime(1e-4, t0);
-            gg2.gain.exponentialRampToValueAtTime(gain, t0 + 0.08);
-            gg2.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-            o2.connect(lp);
-            lp.connect(gg2);
-            gg2.connect(master);
-            o2.start(t0);
-            o2.stop(t0 + dur + 0.1);
+      const now = AC.currentTime + 0.05;
+      const noiseSource = AC.createBufferSource();
+      noiseSource.buffer = NOISE;
+      const noiseFilter = AC.createBiquadFilter();
+      noiseFilter.type = "bandpass";
+      noiseFilter.Q.value = 1;
+      noiseFilter.frequency.setValueAtTime(300, now);
+      noiseFilter.frequency.exponentialRampToValueAtTime(7e3, now + 1.6);
+      const noiseGain = AC.createGain();
+      noiseGain.gain.setValueAtTime(1e-4, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.3, now + 1.5);
+      noiseGain.gain.exponentialRampToValueAtTime(1e-4, now + 1.9);
+      noiseSource.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(master);
+      noiseSource.start(now);
+      noiseSource.stop(now + 2);
+      const playChord = (startTime, semitones, duration, peakGain) => {
+        for (const semitone of semitones) {
+          for (const detune of [-6, 6]) {
+            const osc = AC.createOscillator(), voiceGain = AC.createGain(), lowpass = AC.createBiquadFilter();
+            osc.type = "sawtooth";
+            osc.frequency.value = ROOT / 2 * Math.pow(2, semitone / 12);
+            osc.detune.value = detune;
+            lowpass.type = "lowpass";
+            lowpass.frequency.value = 1800;
+            voiceGain.gain.setValueAtTime(1e-4, startTime);
+            voiceGain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.08);
+            voiceGain.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+            osc.connect(lowpass);
+            lowpass.connect(voiceGain);
+            voiceGain.connect(master);
+            osc.start(startTime);
+            osc.stop(startTime + duration + 0.1);
           }
         }
       };
-      chord(n + 1.6, [3, 7, 10, 15], 4.5, 0.03);
-      const bell = (t0, sm, gain) => {
-        const o2 = AC.createOscillator(), gg2 = AC.createGain();
-        o2.type = "sine";
-        o2.frequency.value = ROOT * 2 * Math.pow(2, sm / 12);
-        gg2.gain.setValueAtTime(1e-4, t0);
-        gg2.gain.exponentialRampToValueAtTime(gain, t0 + 5e-3);
-        gg2.gain.exponentialRampToValueAtTime(1e-4, t0 + 2.2);
-        o2.connect(gg2);
-        gg2.connect(master);
-        o2.start(t0);
-        o2.stop(t0 + 2.3);
+      playChord(now + 1.6, [3, 7, 10, 15], 4.5, 0.03);
+      const playBell = (startTime, semitone, peakGain) => {
+        const osc = AC.createOscillator(), bellGain = AC.createGain();
+        osc.type = "sine";
+        osc.frequency.value = ROOT * 2 * Math.pow(2, semitone / 12);
+        bellGain.gain.setValueAtTime(1e-4, startTime);
+        bellGain.gain.exponentialRampToValueAtTime(peakGain, startTime + 5e-3);
+        bellGain.gain.exponentialRampToValueAtTime(1e-4, startTime + 2.2);
+        osc.connect(bellGain);
+        bellGain.connect(master);
+        osc.start(startTime);
+        osc.stop(startTime + 2.3);
       };
-      [3, 7, 10, 15].forEach((sm, i) => bell(n + 1.6 + i * 0.16, sm, 0.08));
-      const o = AC.createOscillator(), gg = AC.createGain();
-      o.type = "sine";
-      o.frequency.setValueAtTime(80, n + 1.6);
-      o.frequency.exponentialRampToValueAtTime(40, n + 3);
-      gg.gain.setValueAtTime(0.7, n + 1.6);
-      gg.gain.exponentialRampToValueAtTime(1e-4, n + 3.2);
-      o.connect(gg);
-      gg.connect(master);
-      o.start(n + 1.6);
-      o.stop(n + 3.3);
+      [3, 7, 10, 15].forEach((semitone, i) => playBell(now + 1.6 + i * 0.16, semitone, 0.08));
+      const boomOsc = AC.createOscillator(), boomGain = AC.createGain();
+      boomOsc.type = "sine";
+      boomOsc.frequency.setValueAtTime(80, now + 1.6);
+      boomOsc.frequency.exponentialRampToValueAtTime(40, now + 3);
+      boomGain.gain.setValueAtTime(0.7, now + 1.6);
+      boomGain.gain.exponentialRampToValueAtTime(1e-4, now + 3.2);
+      boomOsc.connect(boomGain);
+      boomGain.connect(master);
+      boomOsc.start(now + 1.6);
+      boomOsc.stop(now + 3.3);
     } catch (e) {
     }
   }
