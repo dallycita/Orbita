@@ -7,12 +7,12 @@ import { LEVELS } from '../data/levels.js';
 
 // Panel previo a jugar: nivel elegido, invitación a tocar y los avisos de ayuda.
 const MENU_HTML = () => {
-  const L = LEVELS[run.lvl] || LEVELS[0];
+  const level = LEVELS[run.lvl] || LEVELS[0];
   return (
     '<div class="mlv">Nivel ' +
-    (LEVELS.indexOf(L) + 1) +
+    (LEVELS.indexOf(level) + 1) +
     ' · ' +
-    L.name +
+    level.name +
     '</div><div class="cta mgo">Toca para escapar</div>' +
     chipsHTML()
   );
