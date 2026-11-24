@@ -29,16 +29,16 @@ import { astPrebake } from './render/sprites.js';
  * @param {number} now Momento del cuadro, en milisegundos.
  */
 function frame(now) {
-  const m0 = MEDIR ? performance.now() : 0;
+  const measureStart = MEDIR ? performance.now() : 0;
   const dt = Math.min((now - last) / 1000, 0.05);
   setLast(now);
   requestAnimationFrame(frame);
   {
-    const pl = state === 'play' || state === 'dead';
-    if (pl !== frame.pl) {
-      frame.pl = pl;
+    const isPlaying = state === 'play' || state === 'dead';
+    if (isPlaying !== frame.pl) {
+      frame.pl = isPlaying;
       if (document.body && document.body.classList) {
-        document.body.classList.toggle('playing', pl);
+        document.body.classList.toggle('playing', isPlaying);
       }
     }
   }
@@ -112,7 +112,7 @@ function frame(now) {
     console.error(e);
   }
   if (MEDIR) {
-    medFrame(now, m0);
+    medFrame(now, measureStart);
   }
 }
 
