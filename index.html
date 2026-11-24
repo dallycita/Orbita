@@ -7768,15 +7768,15 @@ const CHEV_R =
   }
 
   // src/js/audio/ui-sounds.js
-  function uiGlass(dir) {
+  function uiGlass(direction) {
     if (!AC || settings.muted) {
       return;
     }
     try {
-      const n = AC.currentTime, a = [12, 19], b = [19, 12], seq = dir < 0 ? b : a;
-      uiTone(ROOT * Math.pow(2, seq[0] / 12), n, 1.1, 0.06);
-      uiTone(ROOT * Math.pow(2, seq[1] / 12), n + 0.07, 1.3, 0.055);
-      uiTone(ROOT * 2 * Math.pow(2, seq[1] / 12), n + 0.07, 0.7, 0.015);
+      const now = AC.currentTime, risingSteps = [12, 19], fallingSteps = [19, 12], steps = direction < 0 ? fallingSteps : risingSteps;
+      uiTone(ROOT * Math.pow(2, steps[0] / 12), now, 1.1, 0.06);
+      uiTone(ROOT * Math.pow(2, steps[1] / 12), now + 0.07, 1.3, 0.055);
+      uiTone(ROOT * 2 * Math.pow(2, steps[1] / 12), now + 0.07, 0.7, 0.015);
     } catch (e) {
     }
   }
@@ -7785,73 +7785,73 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime;
-      if (on2 && !amb) {
+      const now = AC.currentTime;
+      if (on2 && !ambience) {
         const g = AC.createGain();
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(settings.muted ? 1e-4 : 0.9, n + 2.5);
+        g.gain.setValueAtTime(1e-4, now);
+        g.gain.exponentialRampToValueAtTime(settings.muted ? 1e-4 : 0.9, now + 2.5);
         g.connect(master);
         const nodes = [];
-        const lp = AC.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.frequency.value = 260;
-        lp.Q.value = 2;
-        lp.connect(g);
-        const lfo = AC.createOscillator(), lfoG = AC.createGain();
+        const lowpass = AC.createBiquadFilter();
+        lowpass.type = "lowpass";
+        lowpass.frequency.value = 260;
+        lowpass.Q.value = 2;
+        lowpass.connect(g);
+        const lfo = AC.createOscillator(), lfoGain = AC.createGain();
         lfo.frequency.value = 0.07;
-        lfoG.gain.value = 160;
-        lfo.connect(lfoG);
-        lfoG.connect(lp.frequency);
-        lfo.start(n);
+        lfoGain.gain.value = 160;
+        lfo.connect(lfoGain);
+        lfoGain.connect(lowpass.frequency);
+        lfo.start(now);
         nodes.push(lfo);
-        for (const [f, ty, gn] of [
+        for (const [freq, waveType, level] of [
           [ROOT / 8, "sine", 0.32],
           [ROOT / 8 * 1.498, "sine", 0.18],
           [ROOT / 8 * 1.006, "sawtooth", 0.08]
         ]) {
-          const o = AC.createOscillator(), og = AC.createGain();
-          o.type = ty;
-          o.frequency.value = f;
-          og.gain.value = gn;
-          o.connect(og);
-          og.connect(lp);
-          o.start(n);
-          nodes.push(o);
+          const oscillator = AC.createOscillator(), oscillatorGain = AC.createGain();
+          oscillator.type = waveType;
+          oscillator.frequency.value = freq;
+          oscillatorGain.gain.value = level;
+          oscillator.connect(oscillatorGain);
+          oscillatorGain.connect(lowpass);
+          oscillator.start(now);
+          nodes.push(oscillator);
         }
         const glass = AC.createGain();
         glass.gain.value = 0.018;
         glass.connect(g);
         glass.connect(echoBus());
-        for (const [semi, rate] of [
+        for (const [semitone, rate] of [
           [12, 0.11],
           [19, 0.07],
           [27, 0.05],
           [24, 0.13]
         ]) {
-          const o = AC.createOscillator(), og = AC.createGain(), tr = AC.createOscillator(), trg = AC.createGain();
-          o.type = "sine";
-          o.frequency.value = ROOT / 2 * Math.pow(2, semi / 12);
-          og.gain.value = 0.5;
-          tr.frequency.value = rate;
-          trg.gain.value = 0.5;
-          tr.connect(trg);
-          trg.connect(og.gain);
-          o.connect(og);
-          og.connect(glass);
-          o.start(n);
-          tr.start(n);
-          nodes.push(o, tr);
+          const oscillator = AC.createOscillator(), oscillatorGain = AC.createGain(), tremolo = AC.createOscillator(), tremoloGain = AC.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.value = ROOT / 2 * Math.pow(2, semitone / 12);
+          oscillatorGain.gain.value = 0.5;
+          tremolo.frequency.value = rate;
+          tremoloGain.gain.value = 0.5;
+          tremolo.connect(tremoloGain);
+          tremoloGain.connect(oscillatorGain.gain);
+          oscillator.connect(oscillatorGain);
+          oscillatorGain.connect(glass);
+          oscillator.start(now);
+          tremolo.start(now);
+          nodes.push(oscillator, tremolo);
         }
-        amb = { g, nodes };
-      } else if (!on2 && amb) {
-        const a = amb;
-        amb = null;
-        a.g.gain.cancelScheduledValues(n);
-        a.g.gain.setValueAtTime(Math.max(a.g.gain.value, 1e-4), n);
-        a.g.gain.exponentialRampToValueAtTime(1e-4, n + 0.8);
-        a.nodes.forEach((o) => {
+        ambience = { g, nodes };
+      } else if (!on2 && ambience) {
+        const fading = ambience;
+        ambience = null;
+        fading.g.gain.cancelScheduledValues(now);
+        fading.g.gain.setValueAtTime(Math.max(fading.g.gain.value, 1e-4), now);
+        fading.g.gain.exponentialRampToValueAtTime(1e-4, now + 0.8);
+        fading.nodes.forEach((node) => {
           try {
-            o.stop(n + 0.9);
+            node.stop(now + 0.9);
           } catch (e) {
           }
         });
@@ -7859,54 +7859,54 @@ const CHEV_R =
     } catch (e) {
     }
   }
-  var amb = null;
+  var ambience = null;
   var uiBus = null;
-  var uiLastT = 0;
+  var lastHoverTime = 0;
   function uiOut() {
     if (uiBus) {
       return uiBus;
     }
-    const inG = AC.createGain(), dl = AC.createDelay(1), fb = AC.createGain(), wet = AC.createGain();
-    dl.delayTime.value = 0.27;
-    fb.gain.value = 0.35;
+    const busInput = AC.createGain(), delay = AC.createDelay(1), feedback = AC.createGain(), wet = AC.createGain();
+    delay.delayTime.value = 0.27;
+    feedback.gain.value = 0.35;
     wet.gain.value = 0.45;
-    inG.connect(master);
-    inG.connect(dl);
-    dl.connect(fb);
-    fb.connect(dl);
-    dl.connect(wet);
+    busInput.connect(master);
+    busInput.connect(delay);
+    delay.connect(feedback);
+    feedback.connect(delay);
+    delay.connect(wet);
     wet.connect(master);
-    uiBus = inG;
+    uiBus = busInput;
     return uiBus;
   }
-  function uiTone(f, t0, dur, gain, type) {
-    const o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
-    o.type = type || "sine";
-    o.frequency.value = f;
-    lp.type = "lowpass";
-    lp.frequency.value = 3200;
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 6e-3);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-    o.connect(lp);
-    lp.connect(g);
-    g.connect(uiOut());
-    o.start(t0);
-    o.stop(t0 + dur + 0.05);
+  function uiTone(freq, startTime, duration, gain, type) {
+    const oscillator = AC.createOscillator(), envelope = AC.createGain(), lowpass = AC.createBiquadFilter();
+    oscillator.type = type || "sine";
+    oscillator.frequency.value = freq;
+    lowpass.type = "lowpass";
+    lowpass.frequency.value = 3200;
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 6e-3);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+    oscillator.connect(lowpass);
+    lowpass.connect(envelope);
+    envelope.connect(uiOut());
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.05);
   }
   function uiHover() {
     if (!AC || settings.muted || AC.state !== "running") {
       return;
     }
     try {
-      const n = AC.currentTime;
-      if (n - uiLastT < 0.06) {
+      const now = AC.currentTime;
+      if (now - lastHoverTime < 0.06) {
         return;
       }
-      uiLastT = n;
-      const notes = [0, 3, 7, 10, 12, 15], semi = notes[Math.floor(Math.random() * notes.length)] + 12;
-      uiTone(ROOT * Math.pow(2, semi / 12), n, 0.9, 0.045);
-      uiTone(ROOT * 2 * Math.pow(2, semi / 12), n + 0.01, 0.5, 0.012);
+      lastHoverTime = now;
+      const notes = [0, 3, 7, 10, 12, 15], semitone = notes[Math.floor(Math.random() * notes.length)] + 12;
+      uiTone(ROOT * Math.pow(2, semitone / 12), now, 0.9, 0.045);
+      uiTone(ROOT * 2 * Math.pow(2, semitone / 12), now + 0.01, 0.5, 0.012);
     } catch (e) {
     }
   }
@@ -7915,36 +7915,36 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime;
+      const now = AC.currentTime;
       if (kind === "play") {
-        const o = AC.createOscillator(), g = AC.createGain();
-        o.type = "sine";
-        o.frequency.setValueAtTime(260, n);
-        o.frequency.exponentialRampToValueAtTime(38, n + 0.9);
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(0.4, n + 0.02);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + 1);
-        o.connect(g);
-        g.connect(master);
-        o.start(n);
-        o.stop(n + 1.05);
-        noiseHit(n, 0.8, "lowpass", 4e3, 0.22, master, 90);
-        uiTone(ROOT, n, 1.8, 0.08);
-        uiTone(ROOT * Math.pow(2, 7 / 12), n + 0.06, 1.6, 0.05);
-        uiTone(ROOT * 2, n + 0.12, 1.4, 0.035);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(260, now);
+        oscillator.frequency.exponentialRampToValueAtTime(38, now + 0.9);
+        envelope.gain.setValueAtTime(1e-4, now);
+        envelope.gain.exponentialRampToValueAtTime(0.4, now + 0.02);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + 1);
+        oscillator.connect(envelope);
+        envelope.connect(master);
+        oscillator.start(now);
+        oscillator.stop(now + 1.05);
+        noiseHit(now, 0.8, "lowpass", 4e3, 0.22, master, 90);
+        uiTone(ROOT, now, 1.8, 0.08);
+        uiTone(ROOT * Math.pow(2, 7 / 12), now + 0.06, 1.6, 0.05);
+        uiTone(ROOT * 2, now + 0.12, 1.4, 0.035);
       } else {
-        uiTone(ROOT / 2, n, 1.1, 0.1);
-        uiTone(ROOT / 2 * Math.pow(2, 7 / 12), n + 0.03, 0.9, 0.05);
-        const o = AC.createOscillator(), g = AC.createGain();
-        o.type = "sine";
-        o.frequency.setValueAtTime(90, n);
-        o.frequency.exponentialRampToValueAtTime(48, n + 0.25);
-        g.gain.setValueAtTime(0.25, n);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + 0.3);
-        o.connect(g);
-        g.connect(master);
-        o.start(n);
-        o.stop(n + 0.32);
+        uiTone(ROOT / 2, now, 1.1, 0.1);
+        uiTone(ROOT / 2 * Math.pow(2, 7 / 12), now + 0.03, 0.9, 0.05);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(90, now);
+        oscillator.frequency.exponentialRampToValueAtTime(48, now + 0.25);
+        envelope.gain.setValueAtTime(0.25, now);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + 0.3);
+        oscillator.connect(envelope);
+        envelope.connect(master);
+        oscillator.start(now);
+        oscillator.stop(now + 0.32);
       }
     } catch (e) {
     }
@@ -7964,41 +7964,41 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime;
+      const now = AC.currentTime;
       showStop(0.05);
       showBus = AC.createGain();
-      showBus.gain.setValueAtTime(settings.muted ? 0 : 1, n);
+      showBus.gain.setValueAtTime(settings.muted ? 0 : 1, now);
       showBus.connect(master);
       const g = AC.createGain();
-      g.gain.setValueAtTime(1e-4, n);
-      g.gain.exponentialRampToValueAtTime(0.38, n + 1.2);
+      g.gain.setValueAtTime(1e-4, now);
+      g.gain.exponentialRampToValueAtTime(0.38, now + 1.2);
       g.connect(showBus);
-      const vg = AC.createGain();
-      vg.gain.setValueAtTime(1e-4, n);
-      vg.gain.exponentialRampToValueAtTime(0.42, n + 1.8);
-      vg.connect(showBus);
-      const nodes = perseusVoice(vg, n);
-      const pr = AC.createOscillator(), prg = AC.createGain(), pl = AC.createOscillator(), plg = AC.createGain();
-      pr.type = "sine";
-      pr.frequency.value = 43;
-      prg.gain.value = 0.35;
-      pl.frequency.value = 0.55;
-      plg.gain.value = 0.3;
-      pl.connect(plg);
-      plg.connect(prg.gain);
-      pr.connect(prg);
-      prg.connect(g);
-      pr.start(n);
-      pl.start(n);
-      nodes.push(pr, pl);
-      const o = AC.createOscillator(), og = AC.createGain();
-      o.type = "sine";
-      o.frequency.value = 31;
-      og.gain.value = 0.4;
-      o.connect(og);
-      og.connect(g);
-      o.start(n);
-      nodes.push(o);
+      const voiceGain = AC.createGain();
+      voiceGain.gain.setValueAtTime(1e-4, now);
+      voiceGain.gain.exponentialRampToValueAtTime(0.42, now + 1.8);
+      voiceGain.connect(showBus);
+      const nodes = perseusVoice(voiceGain, now);
+      const pressureOsc = AC.createOscillator(), pressureGain = AC.createGain(), pulseLfo = AC.createOscillator(), pulseGain = AC.createGain();
+      pressureOsc.type = "sine";
+      pressureOsc.frequency.value = 43;
+      pressureGain.gain.value = 0.35;
+      pulseLfo.frequency.value = 0.55;
+      pulseGain.gain.value = 0.3;
+      pulseLfo.connect(pulseGain);
+      pulseGain.connect(pressureGain.gain);
+      pressureOsc.connect(pressureGain);
+      pressureGain.connect(g);
+      pressureOsc.start(now);
+      pulseLfo.start(now);
+      nodes.push(pressureOsc, pulseLfo);
+      const subOsc = AC.createOscillator(), subGain = AC.createGain();
+      subOsc.type = "sine";
+      subOsc.frequency.value = 31;
+      subGain.gain.value = 0.4;
+      subOsc.connect(subGain);
+      subGain.connect(g);
+      subOsc.start(now);
+      nodes.push(subOsc);
       bed = { g, nodes };
     } catch (e) {
     }
@@ -8008,20 +8008,20 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime, f = fade || 0.6;
+      const now = AC.currentTime, fadeTime = fade || 0.6;
       if (showBus) {
-        const sb = showBus;
+        const bus = showBus;
         showBus = null;
-        sb.gain.cancelScheduledValues(n);
-        sb.gain.setValueAtTime(Math.max(sb.gain.value, 1e-4), n);
-        sb.gain.exponentialRampToValueAtTime(1e-4, n + f);
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(Math.max(bus.gain.value, 1e-4), now);
+        bus.gain.exponentialRampToValueAtTime(1e-4, now + fadeTime);
       }
       if (bed) {
-        const b = bed;
+        const oldBed = bed;
         bed = null;
-        b.nodes.forEach((x) => {
+        oldBed.nodes.forEach((node) => {
           try {
-            x.stop(n + f + 0.1);
+            node.stop(now + fadeTime + 0.1);
           } catch (e) {
           }
         });
@@ -8029,81 +8029,81 @@ const CHEV_R =
     } catch (e) {
     }
   }
-  function rockIn(dur, pan) {
+  function rockIn(duration, pan) {
     if (!AC || settings.muted) {
       return;
     }
     try {
-      const n = AC.currentTime, out = showOut();
-      let dest = out;
+      const now = AC.currentTime, out = showOut();
+      let destination = out;
       if (AC.createStereoPanner) {
-        const pn = AC.createStereoPanner();
-        pn.pan.setValueAtTime(pan, n);
-        pn.pan.linearRampToValueAtTime(0, n + dur);
-        pn.connect(out);
-        dest = pn;
+        const panner = AC.createStereoPanner();
+        panner.pan.setValueAtTime(pan, now);
+        panner.pan.linearRampToValueAtTime(0, now + duration);
+        panner.connect(out);
+        destination = panner;
       }
-      for (const [f0, f1, gn, ty] of [
+      for (const [startFreq, endFreq, level, waveType] of [
         [55, 330, 0.2, "sine"],
         [82, 495, 0.07, "sine"],
         [110, 660, 0.03, "triangle"]
       ]) {
-        const o = AC.createOscillator(), g = AC.createGain(), v = AC.createOscillator(), vg = AC.createGain();
-        o.type = ty;
-        o.frequency.setValueAtTime(f0, n);
-        o.frequency.exponentialRampToValueAtTime(f1, n + dur);
-        v.frequency.value = 5;
-        vg.gain.value = f0 * 0.02;
-        v.connect(vg);
-        vg.connect(o.frequency);
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(gn, n + dur * 0.97);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + dur + 0.02);
-        o.connect(g);
-        g.connect(dest);
-        o.start(n);
-        v.start(n);
-        o.stop(n + dur + 0.1);
-        v.stop(n + dur + 0.1);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain(), vibrato = AC.createOscillator(), vibratoGain = AC.createGain();
+        oscillator.type = waveType;
+        oscillator.frequency.setValueAtTime(startFreq, now);
+        oscillator.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        vibrato.frequency.value = 5;
+        vibratoGain.gain.value = startFreq * 0.02;
+        vibrato.connect(vibratoGain);
+        vibratoGain.connect(oscillator.frequency);
+        envelope.gain.setValueAtTime(1e-4, now);
+        envelope.gain.exponentialRampToValueAtTime(level, now + duration * 0.97);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + duration + 0.02);
+        oscillator.connect(envelope);
+        envelope.connect(destination);
+        oscillator.start(now);
+        vibrato.start(now);
+        oscillator.stop(now + duration + 0.1);
+        vibrato.stop(now + duration + 0.1);
       }
     } catch (e) {
     }
   }
-  function bigSuck(dur) {
+  function bigSuck(duration) {
     if (!AC || settings.muted) {
       return;
     }
     try {
-      const n = AC.currentTime, out = showOut();
-      for (const [f0, f1, gn, ty, lpf] of [
+      const now = AC.currentTime, out = showOut();
+      for (const [startFreq, endFreq, level, waveType, cutoff] of [
         [30, 90, 0.5, "sine", 0],
         [45, 135, 0.18, "sawtooth", 300],
         [60, 240, 0.06, "sawtooth", 900]
       ]) {
-        const o = AC.createOscillator(), g = AC.createGain();
-        o.type = ty;
-        o.frequency.setValueAtTime(f0, n);
-        o.frequency.exponentialRampToValueAtTime(f1, n + dur);
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(gn, n + dur * 0.98);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + dur + 0.02);
-        if (lpf) {
-          const lp = AC.createBiquadFilter();
-          lp.type = "lowpass";
-          lp.frequency.value = lpf;
-          o.connect(lp);
-          lp.connect(g);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain();
+        oscillator.type = waveType;
+        oscillator.frequency.setValueAtTime(startFreq, now);
+        oscillator.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        envelope.gain.setValueAtTime(1e-4, now);
+        envelope.gain.exponentialRampToValueAtTime(level, now + duration * 0.98);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + duration + 0.02);
+        if (cutoff) {
+          const lowpass = AC.createBiquadFilter();
+          lowpass.type = "lowpass";
+          lowpass.frequency.value = cutoff;
+          oscillator.connect(lowpass);
+          lowpass.connect(envelope);
         } else {
-          o.connect(g);
+          oscillator.connect(envelope);
         }
-        g.connect(out);
-        o.start(n);
-        o.stop(n + dur + 0.1);
+        envelope.connect(out);
+        oscillator.start(now);
+        oscillator.stop(now + duration + 0.1);
       }
     } catch (e) {
     }
   }
-  function perseusVoice(dest, n) {
+  function perseusVoice(destination, startTime) {
     const nodes = [];
     const formA = AC.createBiquadFilter(), formB = AC.createBiquadFilter(), mix = AC.createGain();
     formA.type = "bandpass";
@@ -8115,39 +8115,39 @@ const CHEV_R =
     mix.gain.value = 0.9;
     formA.connect(mix);
     formB.connect(mix);
-    mix.connect(dest);
-    for (const [f, rate, depth] of [
+    mix.connect(destination);
+    for (const [formant, rate, depth] of [
       [formA, 0.09, 160],
       [formB, 0.06, 300]
     ]) {
-      const l = AC.createOscillator(), lg = AC.createGain();
-      l.frequency.value = rate;
-      lg.gain.value = depth;
-      l.connect(lg);
-      lg.connect(f.frequency);
-      l.start(n);
-      nodes.push(l);
+      const lfo = AC.createOscillator(), lfoGain = AC.createGain();
+      lfo.frequency.value = rate;
+      lfoGain.gain.value = depth;
+      lfo.connect(lfoGain);
+      lfoGain.connect(formant.frequency);
+      lfo.start(startTime);
+      nodes.push(lfo);
     }
-    for (const [base, rate, dep, gn] of [
+    for (const [baseFreq, rate, depth, level] of [
       [ROOT / 8, 0.05, 0.09, 0.5],
       [ROOT / 8 * 1.19, 0.037, 0.11, 0.32],
       [ROOT / 16 * 1.5, 0.023, 0.07, 0.45],
       [ROOT / 8 * 0.998, 0.061, 0.1, 0.28]
     ]) {
-      const o = AC.createOscillator(), og = AC.createGain(), l = AC.createOscillator(), lg = AC.createGain();
-      o.type = "sawtooth";
-      o.frequency.value = base;
-      og.gain.value = gn;
-      l.frequency.value = rate;
-      lg.gain.value = base * dep;
-      l.connect(lg);
-      lg.connect(o.frequency);
-      o.connect(og);
-      og.connect(formA);
-      og.connect(formB);
-      o.start(n);
-      l.start(n);
-      nodes.push(o, l);
+      const oscillator = AC.createOscillator(), oscillatorGain = AC.createGain(), lfo = AC.createOscillator(), lfoGain = AC.createGain();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.value = baseFreq;
+      oscillatorGain.gain.value = level;
+      lfo.frequency.value = rate;
+      lfoGain.gain.value = baseFreq * depth;
+      lfo.connect(lfoGain);
+      lfoGain.connect(oscillator.frequency);
+      oscillator.connect(oscillatorGain);
+      oscillatorGain.connect(formA);
+      oscillatorGain.connect(formB);
+      oscillator.start(startTime);
+      lfo.start(startTime);
+      nodes.push(oscillator, lfo);
     }
     return nodes;
   }
@@ -8156,26 +8156,26 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime, out = showOut(), dur = 0.75;
-      for (const [mult, gn, ty] of [
+      const now = AC.currentTime, out = showOut(), duration = 0.75;
+      for (const [harmonic, level, waveType] of [
         [1, 0.55, "sine"],
         [2, 0.14, "sine"],
         [1, 0.08, "triangle"]
       ]) {
-        const o = AC.createOscillator(), g = AC.createGain();
-        o.type = ty;
-        o.frequency.setValueAtTime(32 * mult, n);
-        o.frequency.exponentialRampToValueAtTime(110 * mult, n + dur * 0.75);
-        o.frequency.exponentialRampToValueAtTime(320 * mult, n + dur);
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(gn * 0.3, n + dur * 0.6);
-        g.gain.exponentialRampToValueAtTime(gn, n + dur * 0.98);
-        g.gain.exponentialRampToValueAtTime(gn * 0.2, n + dur + 0.06);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + dur + 0.35);
-        o.connect(g);
-        g.connect(out);
-        o.start(n);
-        o.stop(n + dur + 0.4);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain();
+        oscillator.type = waveType;
+        oscillator.frequency.setValueAtTime(32 * harmonic, now);
+        oscillator.frequency.exponentialRampToValueAtTime(110 * harmonic, now + duration * 0.75);
+        oscillator.frequency.exponentialRampToValueAtTime(320 * harmonic, now + duration);
+        envelope.gain.setValueAtTime(1e-4, now);
+        envelope.gain.exponentialRampToValueAtTime(level * 0.3, now + duration * 0.6);
+        envelope.gain.exponentialRampToValueAtTime(level, now + duration * 0.98);
+        envelope.gain.exponentialRampToValueAtTime(level * 0.2, now + duration + 0.06);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + duration + 0.35);
+        oscillator.connect(envelope);
+        envelope.connect(out);
+        oscillator.start(now);
+        oscillator.stop(now + duration + 0.4);
       }
     } catch (e) {
     }
@@ -8186,32 +8186,32 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime;
+      const now = AC.currentTime;
       if (on2) {
-        const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
+        const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), lowpass = AC.createBiquadFilter();
         o.type = "sine";
         o.frequency.value = 55;
         o2.type = "sawtooth";
         o2.frequency.value = 55.6;
-        lp.type = "lowpass";
-        lp.frequency.value = 220;
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(0.22, n + 2.5);
+        lowpass.type = "lowpass";
+        lowpass.frequency.value = 220;
+        g.gain.setValueAtTime(1e-4, now);
+        g.gain.exponentialRampToValueAtTime(0.22, now + 2.5);
         o.connect(g);
-        o2.connect(lp);
-        lp.connect(g);
+        o2.connect(lowpass);
+        lowpass.connect(g);
         g.connect(master);
-        o.start(n);
-        o2.start(n);
+        o.start(now);
+        o2.start(now);
         droneNodes = { o, o2, g };
       } else if (droneNodes) {
-        const d = droneNodes;
+        const oldDrone = droneNodes;
         droneNodes = null;
-        d.g.gain.cancelScheduledValues(n);
-        d.g.gain.setValueAtTime(Math.max(d.g.gain.value, 1e-4), n);
-        d.g.gain.exponentialRampToValueAtTime(1e-4, n + 0.6);
-        d.o.stop(n + 0.7);
-        d.o2.stop(n + 0.7);
+        oldDrone.g.gain.cancelScheduledValues(now);
+        oldDrone.g.gain.setValueAtTime(Math.max(oldDrone.g.gain.value, 1e-4), now);
+        oldDrone.g.gain.exponentialRampToValueAtTime(1e-4, now + 0.6);
+        oldDrone.o.stop(now + 0.7);
+        oldDrone.o2.stop(now + 0.7);
       }
     } catch (e) {
     }
