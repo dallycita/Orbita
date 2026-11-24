@@ -39,8 +39,8 @@ import { MENU_HTML } from './menu.js';
 
 /** Índice del nivel elegido en el selector. */
 let lvIndex = 0;
-let LV_ICONS;
-const LV_DATO = [
+let LEVEL_ICONS;
+const LEVEL_FACTS = [
   'El Sol contiene el 99,8 % de toda la masa del sistema solar.',
   'La Gran Nube de Magallanes tiene unos 30 000 millones de estrellas.',
   'Tiene alrededor de un billón de estrellas: más del doble que la Vía Láctea.',
@@ -52,14 +52,14 @@ const LV_DATO = [
 ];
 // dificultad como gravedad: un mini agujero negro con 4 anillos; los encendidos dicen qué tan
 // fuerte jala
-const GRAV_TIER = { Fácil: 1, Medio: 2, Difícil: 3, 'Muy difícil': 4 };
+const GRAVITY_TIERS = { Fácil: 1, Medio: 2, Difícil: 3, 'Muy difícil': 4 };
 /**
  * Icono SVG de dificultad.
  *
- * @param {number} n Anillos encendidos, de 1 a 4.
+ * @param {number} litRings Anillos encendidos, de 1 a 4.
  * @returns {string} El SVG en texto.
  */
-const GRAV_SVG = n =>
+const buildGravityIcon = litRings =>
   '<svg viewBox="0 0 30 30" aria-hidden="true">' +
   [6, 8.6, 11.2, 13.8]
     .map(
@@ -67,95 +67,95 @@ const GRAV_SVG = n =>
         '<circle cx="15" cy="15" r="' +
         r +
         '" fill="none" stroke="currentColor" stroke-width="' +
-        (i < n ? 1.5 : 1.1) +
+        (i < litRings ? 1.5 : 1.1) +
         '" stroke-opacity="' +
-        (i < n ? 0.95 : 0.18) +
+        (i < litRings ? 0.95 : 0.18) +
         '"/>',
     )
     .join('') +
   '<circle cx="15" cy="15" r="3.4" fill="#000" stroke="#ffa155" stroke-width="1.3"/></svg>';
 /** Arma el HTML del selector de niveles y su navegación. */
 function renderLevels() {
-  sigShown = -1;
+  shownSignalIndex = -1;
   if (!elLv) {
     return;
   }
-  const pages = LEVELS.map((L, i) => {
-    const v = Math.min(bestOf(i), GOAL),
-      pct = Math.round((v / GOAL) * 100),
-      done = v >= GOAL,
-      got = lvStarsGot(i).length,
-      all6 = got >= 6;
-    const can = L.ready && (i === 0 || levelsUnlocked());
+  const pages = LEVELS.map((level, levelIndex) => {
+    const reached = Math.min(bestOf(levelIndex), GOAL),
+      percent = Math.round((reached / GOAL) * 100),
+      isDone = reached >= GOAL,
+      collectedCount = lvStarsGot(levelIndex).length,
+      hasAllStars = collectedCount >= 6;
+    const isPlayable = level.ready && (levelIndex === 0 || areLevelsUnlocked());
     // estrellas: pastilla junto a la dificultad (solo cuenta las de los anillos reales del nivel)
-    const gotR = lvStarsGot(i),
-      cr = COIN_RINGS[i] ? [...COIN_RINGS[i]] : [],
-      nGot = cr.filter(k => gotR.includes(k)).length;
+    const collectedRings = lvStarsGot(levelIndex),
+      coinRings = COIN_RINGS[levelIndex] ? [...COIN_RINGS[levelIndex]] : [],
+      collectedInLevel = coinRings.filter(ringLevel => collectedRings.includes(ringLevel)).length;
     return (
       '<section class="page' +
-      (done ? ' done' : '') +
-      (all6 ? ' perfect' : '') +
+      (isDone ? ' done' : '') +
+      (hasAllStars ? ' perfect' : '') +
       '" style="--lc:' +
-      L.col +
+      level.col +
       ';--p:' +
-      pct +
+      percent +
       '%" aria-label="Nivel ' +
-      (i + 1) +
+      (levelIndex + 1) +
       ': ' +
-      L.name +
+      level.name +
       '">' +
       '<div class="num">NIVEL ' +
-      (i + 1) +
+      (levelIndex + 1) +
       ' DE ' +
       LEVELS.length +
       '</div>' +
       '<div class="art"><svg viewBox="0 0 200 200" aria-hidden="true">' +
-      LV_ICONS[L.icon] +
+      LEVEL_ICONS[level.icon] +
       '</svg></div>' +
       '<div class="name">' +
-      L.name +
+      level.name +
       '</div>' +
       '<div class="tags"><span class="grav" aria-label="Dificultad: ' +
-      L.diff +
+      level.diff +
       '">' +
-      GRAV_SVG(GRAV_TIER[L.diff] || 1) +
+      buildGravityIcon(GRAVITY_TIERS[level.diff] || 1) +
       '<span>' +
-      L.diff +
+      level.diff +
       '</span></span>' +
-      (cr.length
+      (coinRings.length
         ? '<i class="tsep"></i><div class="stb' +
-          (nGot ? ' on' : '') +
+          (collectedInLevel ? ' on' : '') +
           '" aria-label="Estrellas: ' +
-          nGot +
+          collectedInLevel +
           ' de ' +
-          cr.length +
+          coinRings.length +
           '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>' +
-          nGot +
+          collectedInLevel +
           ' / ' +
-          cr.length +
+          coinRings.length +
           '</div>'
         : '') +
       '</div>' +
       '<div class="dist">' +
-      L.dist +
+      level.dist +
       '</div>' +
       // el progreso como un viaje: del agujero negro (izquierda) a la salida (derecha), con tu
       // planeta en el punto al que llegaste
       '<div class="trip" aria-label="' +
-      (done ? 'Completado' : pct + ' % recorrido') +
+      (isDone ? 'Completado' : percent + ' % recorrido') +
       '"><span class="bh"></span><span class="line"><i></i><b class="me"></b></span><span class="exit"></span></div>' +
-      (done ? '<div class="tripinfo"><span><em>Escapaste</em></span></div>' : '') +
+      (isDone ? '<div class="tripinfo"><span><em>Escapaste</em></span></div>' : '') +
       '<div class="sig" data-txt="' +
-      sigTxt(i).replace(/"/g, '&quot;') +
+      getSignalText(levelIndex).replace(/"/g, '&quot;') +
       '"><div class="sighead"><i class="bars"><b></b><b></b><b></b></i><span>Señal recibida</span></div><p class="sigtxt"><span class="on"></span><b class="caret"></b><span class="off">' +
-      sigTxt(i) +
+      getSignalText(levelIndex) +
       '</span></p></div>' +
       '<button type="button" class="play" data-play="' +
-      i +
+      levelIndex +
       '"' +
-      (can ? '' : ' disabled') +
+      (isPlayable ? '' : ' disabled') +
       '><span class="ring"></span><span class="core"></span><span class="pin">' +
-      (can ? 'Escapar' : 'Próximamente') +
+      (isPlayable ? 'Escapar' : 'Próximamente') +
       '</span></button></section>'
     );
   }).join('');
@@ -182,114 +182,120 @@ function renderLevels() {
   if (!track || !track.addEventListener) {
     return;
   }
-  const al = elLv.querySelector('.arrow.l'),
-    ar = elLv.querySelector('.arrow.r'),
+  const arrowLeft = elLv.querySelector('.arrow.l'),
+    arrowRight = elLv.querySelector('.arrow.r'),
     dots = elLv.querySelectorAll('.dots i');
-  const sync = () => {
+  const syncToScroll = () => {
     lvIndex = Math.max(
       0,
       Math.min(LEVELS.length - 1, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))),
     );
-    dots.forEach((d, i) => d.classList.toggle('on', i === lvIndex));
-    if (al) {
-      al.disabled = lvIndex === 0;
+    dots.forEach((dot, i) => dot.classList.toggle('on', i === lvIndex));
+    if (arrowLeft) {
+      arrowLeft.disabled = lvIndex === 0;
     }
-    if (ar) {
-      ar.disabled = lvIndex === LEVELS.length - 1;
+    if (arrowRight) {
+      arrowRight.disabled = lvIndex === LEVELS.length - 1;
     }
-    if (lvIndex !== sigShown) {
-      sigType(lvIndex);
+    if (lvIndex !== shownSignalIndex) {
+      typeSignal(lvIndex);
     }
   };
-  const go = i => {
-    lvIndex = Math.max(0, Math.min(LEVELS.length - 1, i));
+  const goToLevel = levelIndex => {
+    lvIndex = Math.max(0, Math.min(LEVELS.length - 1, levelIndex));
     track.scrollTo({ left: lvIndex * track.clientWidth, behavior: 'smooth' });
   };
-  track.addEventListener('scroll', sync, { passive: true });
-  if (al) {
-    al.addEventListener('click', () => go(lvIndex - 1));
+  track.addEventListener('scroll', syncToScroll, { passive: true });
+  if (arrowLeft) {
+    arrowLeft.addEventListener('click', () => goToLevel(lvIndex - 1));
   }
-  if (ar) {
-    ar.addEventListener('click', () => go(lvIndex + 1));
+  if (arrowRight) {
+    arrowRight.addEventListener('click', () => goToLevel(lvIndex + 1));
   }
   elLv
     .querySelectorAll('.play')
-    .forEach(b => b.addEventListener('click', () => startLevel(Number(b.dataset.play))));
-  const bk = elLv.querySelector('.back');
-  if (bk) {
-    bk.addEventListener('click', () => openScreen('home'));
+    .forEach(button =>
+      button.addEventListener('click', () => startLevel(Number(button.dataset.play))),
+    );
+  const backButton = elLv.querySelector('.back');
+  if (backButton) {
+    backButton.addEventListener('click', () => openScreen('home'));
   }
   requestAnimationFrame(() => {
     track.style.scrollBehavior = 'auto';
     track.scrollLeft = lvIndex * track.clientWidth;
     track.style.scrollBehavior = '';
-    sync();
+    syncToScroll();
   });
 }
 
 // dato real como transmisión: se escribe letra por letra al llegar a cada galaxia
-let sigShown = -1;
-let sigTimer = null;
+let shownSignalIndex = -1;
+let signalTimer = null;
 // espacio irrompible entre cifras (30 000, 99,8 %) para que no se partan en dos líneas
-const sigTxt = i => LV_DATO[i].replace(/(\d) (?=[\d%])/g, '$1\u00a0');
+const getSignalText = levelIndex => LEVEL_FACTS[levelIndex].replace(/(\d) (?=[\d%])/g, '$1\u00a0');
 /**
  * Escribe letra por letra el dato real de un nivel en su tarjeta.
  *
- * @param {number} i Índice del nivel en LEVELS.
+ * @param {number} levelIndex Índice del nivel en LEVELS.
  */
-function sigType(i) {
+function typeSignal(levelIndex) {
   if (!elLv || !elLv.querySelectorAll) {
     return;
   }
-  const sigs = elLv.querySelectorAll('.sig');
-  if (!sigs.length) {
+  const signals = elLv.querySelectorAll('.sig');
+  if (!signals.length) {
     return;
   }
-  sigShown = i;
-  if (sigTimer) {
-    clearTimeout(sigTimer);
+  shownSignalIndex = levelIndex;
+  if (signalTimer) {
+    clearTimeout(signalTimer);
   }
-  sigs.forEach((g, k) => {
-    if (k !== i) {
-      g.classList.remove('rx', 'done');
-      const on = g.querySelector('.on'),
-        off = g.querySelector('.off');
-      on.textContent = '';
-      off.textContent = g.dataset.txt;
+  signals.forEach((otherSignal, index) => {
+    if (index !== levelIndex) {
+      otherSignal.classList.remove('rx', 'done');
+      const otherTypedSpan = otherSignal.querySelector('.on'),
+        otherPendingSpan = otherSignal.querySelector('.off');
+      otherTypedSpan.textContent = '';
+      otherPendingSpan.textContent = otherSignal.dataset.txt;
     }
   });
-  const g = sigs[i];
-  if (!g) {
+  const signal = signals[levelIndex];
+  if (!signal) {
     return;
   }
-  const txt = g.dataset.txt,
-    on = g.querySelector('.on'),
-    off = g.querySelector('.off');
-  g.classList.remove('done');
-  g.classList.remove('rx');
-  void g.offsetWidth;
-  g.classList.add('rx');
-  let n = 0;
-  on.textContent = '';
-  off.textContent = txt;
-  const step = () => {
-    if (sigShown !== i) {
+  const text = signal.dataset.txt,
+    typedSpan = signal.querySelector('.on'),
+    pendingSpan = signal.querySelector('.off');
+  signal.classList.remove('done');
+  signal.classList.remove('rx');
+  void signal.offsetWidth;
+  signal.classList.add('rx');
+  let typedCount = 0;
+  typedSpan.textContent = '';
+  pendingSpan.textContent = text;
+  const typeNextLetter = () => {
+    if (shownSignalIndex !== levelIndex) {
       return;
     }
-    n++;
-    on.textContent = txt.slice(0, n);
-    off.textContent = txt.slice(n);
-    if (n >= txt.length) {
-      g.classList.add('done');
+    typedCount++;
+    typedSpan.textContent = text.slice(0, typedCount);
+    pendingSpan.textContent = text.slice(typedCount);
+    if (typedCount >= text.length) {
+      signal.classList.add('done');
       return;
     }
-    const c = txt[n - 1];
-    sigTimer = setTimeout(step, c === ',' || c === '.' ? 160 : 22 + Math.random() * 26);
+    const lastChar = text[typedCount - 1];
+    signalTimer = setTimeout(
+      typeNextLetter,
+      lastChar === ',' || lastChar === '.' ? 160 : 22 + Math.random() * 26,
+    );
   };
-  sigTimer = setTimeout(step, 420);
+  signalTimer = setTimeout(typeNextLetter, 420);
 }
 
-const levelsUnlocked = () => true; /** Al terminar la pantalla de presentación, abre el inicio. */
+const areLevelsUnlocked = () =>
+  true; /** Al terminar la pantalla de presentación, abre el inicio. */
 function afterSplash() {
   openScreen('home', true);
 }
@@ -325,7 +331,7 @@ function resetProgress() {
       'orbita_p7_intentos',
       'orbita_p8_anillo',
       'orbita_p8_intentos',
-    ].forEach(k => localStorage.removeItem(k));
+    ].forEach(key => localStorage.removeItem(key));
   } catch (e) {}
   setStorySeen(false);
   setTutorialDone(true);
@@ -371,11 +377,11 @@ function openLevels() {
 /**
  * Empieza un nivel: cierra el selector, prepara la partida y muestra el menú de inicio del nivel.
  *
- * @param {number} i Índice del nivel en LEVELS.
+ * @param {number} levelIndex Índice del nivel en LEVELS.
  */
-function startLevel(i) {
+function startLevel(levelIndex) {
   setSesTries(1);
-  if (!LEVELS[i] || !LEVELS[i].ready) {
+  if (!LEVELS[levelIndex] || !LEVELS[levelIndex].ready) {
     return;
   }
   homeAmbience(false);
@@ -389,7 +395,7 @@ function startLevel(i) {
   if (elLv) {
     elLv.classList.add('off');
   }
-  setLvl(i);
+  setLvl(levelIndex);
   setTutorial(false);
   setPendingTut(false);
   setup();
@@ -408,7 +414,7 @@ export function initLevelSelect() {
     setStorySeen(localStorage.getItem('orbita_p1_historia') === '1');
   } catch (e) {}
   setElLv(document.getElementById('levels'));
-  LV_ICONS = {
+  LEVEL_ICONS = {
     centaurus:
       '<defs><radialGradient id="g-cen"><stop offset="0" stop-color="#fff2d6"/><stop offset=".5" stop-color="#e8c79a" stop-opacity=".5"/><stop offset="1" stop-color="#d9a76a" stop-opacity="0"/></radialGradient></defs>' +
       '<path d="M100 100 L60 20 L68 18 Z M100 100 L140 180 L132 182 Z" fill="#9fc6ff" opacity=".45"/><circle cx="100" cy="100" r="62" fill="url(#g-cen)"/>' +
