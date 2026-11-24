@@ -8218,7 +8218,7 @@ const CHEV_R =
   }
 
   // src/js/core/geometry.js
-  var rr = (k) => R0 + (k - camera.camLevel) * GAP;
+  var rr = (level) => R0 + (level - camera.camLevel) * GAP;
 
   // src/js/game/beat.js
   function beatPhase() {
