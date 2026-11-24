@@ -18,7 +18,7 @@ const outcome = {
 };
 // Tutorial: los primeros 10 anillos de la huida, una cosa a la vez.
 // TUT_TYPES da el tipo de cada anillo y TUT_TIPS el consejo que se muestra en él.
-const TUT_GOAL = 10;
+const TUTORIAL_GOAL = 10;
 const TUT_TYPES = [
   'vacio',
   'vacio',
@@ -55,9 +55,9 @@ const tutorialState = {
 /**
  * Meta de la partida actual.
  *
- * @returns {number} Nivel de anillo que hay que alcanzar (TUT_GOAL en el tutorial).
+ * @returns {number} Nivel de anillo que hay que alcanzar (TUTORIAL_GOAL en el tutorial).
  */
-const curGoal = () => (tutorialState.tutorial ? TUT_GOAL : GOAL);
+const curGoal = () => (tutorialState.tutorial ? TUTORIAL_GOAL : GOAL);
 // brillo de cada marca de carga del poder al llenarse, de 0 a 1
 const pipFlash = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const effects = {
