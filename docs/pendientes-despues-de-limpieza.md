@@ -51,3 +51,5 @@ Cada una se decide aparte, cuando termine la limpieza.
   tarjetas de "Rescatado/Rescatados" con su miniatura, pero solo se usaba para saber si hubo planetas nuevos; nunca
   entraba al panel. En la limpieza se reemplazó por `rescuedPlanets()`, que da lo mismo sin armar el HTML.
   Decidir si las tarjetas deben aparecer en el panel de victoria.
+- **Llamada repetida** (`game/beat.js`, `initBeatObjects`): llama dos veces a `updateWallet(false)`.
+- **Multiplicación por 1** (`game/hazards.js`, dibujo de la onda): un `* 1` que no hace nada.
