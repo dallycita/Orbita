@@ -47,6 +47,9 @@ function hasRealStyleDiff(a, b){   // true si hay una diferencia real
     const va = pa.get(p), vb = pb.get(p);
     if (va === vb) continue;
     if (VARIABLES_ESPERADAS.has(p) && (va === undefined || vb === undefined)) continue;
+    // la transformación identidad es lo mismo que ninguna (sale una u otra según si una animación ya terminó sola)
+    const IDENTITY = new Set(['none', 'matrix(1, 0, 0, 1, 0, 0)']);
+    if (p === 'transform' && IDENTITY.has(va) && IDENTITY.has(vb)) continue;
     if (p.startsWith('--') && va !== undefined && vb !== undefined && cssCanon(va) === cssCanon(vb)) continue;
     return true;
   }
