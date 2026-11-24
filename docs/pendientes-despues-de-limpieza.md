@@ -53,3 +53,7 @@ Cada una se decide aparte, cuando termine la limpieza.
   Decidir si las tarjetas deben aparecer en el panel de victoria.
 - **Llamada repetida** (`game/beat.js`, `initBeatObjects`): llama dos veces a `updateWallet(false)`.
 - **Multiplicación por 1** (`game/hazards.js`, dibujo de la onda): un `* 1` que no hace nada.
+- **Restos en misiones** (`screens/missions.js`): `panelFx` se asigna y nunca se lee; `misClaimSound` está definido
+  pero el juego no lo usa (su arpegio está repetido dentro de `playClaimBurst`, que además recibe `amount` sin usarlo).
+- **Anillo grueso que nunca se dibuja** (`screens/intro.js`, anillos del acercamiento): el bucle empieza en
+  `ring = 1` y el trazo grueso es para `ring === 0`, así que nunca se usa.
