@@ -127,17 +127,17 @@ function setStoryReturn(value) {
 }
 
 /** Pantallas registradas: nombre → función que la abre. */
-const screens = new Map();
+const screenOpeners = new Map();
 
 /**
  * Registra una pantalla para que otras la abran por su nombre, sin importarla (así las pantallas no dependen unas
  * de otras en círculo).
  *
  * @param {string} name Nombre de la pantalla ('home', 'levels', 'intro'…).
- * @param {Function} open Función que la abre.
+ * @param {Function} opener Función que la abre.
  */
-function registerScreen(name, open) {
-  screens.set(name, open);
+function registerScreen(name, opener) {
+  screenOpeners.set(name, opener);
 }
 
 /**
@@ -148,7 +148,7 @@ function registerScreen(name, open) {
  * @returns {*} Lo que devuelve su función de abrir.
  */
 function openScreen(name, ...args) {
-  return screens.get(name)(...args);
+  return screenOpeners.get(name)(...args);
 }
 
 let viewInside = false;

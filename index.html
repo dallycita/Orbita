@@ -10766,12 +10766,12 @@ const CHEV_R =
     storyReturn = value;
     return value;
   }
-  var screens = /* @__PURE__ */ new Map();
-  function registerScreen(name, open) {
-    screens.set(name, open);
+  var screenOpeners = /* @__PURE__ */ new Map();
+  function registerScreen(name, opener) {
+    screenOpeners.set(name, opener);
   }
   function openScreen(name, ...args) {
-    return screens.get(name)(...args);
+    return screenOpeners.get(name)(...args);
   }
   var viewInside = false;
   var hideEarth = false;
