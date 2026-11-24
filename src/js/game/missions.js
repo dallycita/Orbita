@@ -14,20 +14,20 @@ var MIS = null;
 /**
  * Fecha local como texto `AAAA-MM-DD`, que identifica el día de las misiones.
  *
- * @param {number} [off] Días a sumar (por ejemplo -1 para ayer).
+ * @param {number} [dayOffset] Días a sumar (por ejemplo -1 para ayer).
  * @returns {string} La fecha.
  */
-function misToday(off) {
-  const d = new Date();
-  if (off) {
-    d.setDate(d.getDate() + off);
+function misToday(dayOffset) {
+  const date = new Date();
+  if (dayOffset) {
+    date.setDate(date.getDate() + dayOffset);
   }
   return (
-    d.getFullYear() +
+    date.getFullYear() +
     '-' +
-    String(d.getMonth() + 1).padStart(2, '0') +
+    String(date.getMonth() + 1).padStart(2, '0') +
     '-' +
-    String(d.getDate()).padStart(2, '0')
+    String(date.getDate()).padStart(2, '0')
   );
 }
 
@@ -39,11 +39,11 @@ function misToday(off) {
  */
 function misLoad() {
   if (!MIS) {
-    let d = {};
+    let saved = {};
     try {
-      d = JSON.parse(localStorage.getItem('orbita_mis') || '{}') || {};
+      saved = JSON.parse(localStorage.getItem('orbita_mis') || '{}') || {};
     } catch (e) {
-      d = {};
+      saved = {};
     }
     MIS = Object.assign(
       {
@@ -62,7 +62,7 @@ function misLoad() {
         sol: false,
         factSeen: false,
       },
-      d,
+      saved,
     );
   }
   misRoll();
@@ -86,51 +86,54 @@ function misRoll() {
   }
   MIS.day = day;
   MIS.bonus = false;
-  let h = 7;
-  for (const ch of day) {
-    h = (h * 31 + ch.charCodeAt(0)) | 0;
+  let hash = 7;
+  for (const char of day) {
+    hash = (hash * 31 + char.charCodeAt(0)) | 0;
   }
-  MIS.daily = [0, 1, 2].map(g => {
-    const L = MIS_DAILY.filter(m => m.g === g);
-    return { id: L[Math.abs(h >> (g * 4)) % L.length].id, p: 0, c: false };
+  MIS.daily = [0, 1, 2].map(group => {
+    const candidates = MIS_DAILY.filter(mission => mission.g === group);
+    return { id: candidates[Math.abs(hash >> (group * 4)) % candidates.length].id, p: 0, c: false };
   });
   misSave();
 }
 
-const misDef = id => MIS_DAILY.find(m => m.id === id);
+const misDef = id => MIS_DAILY.find(mission => mission.id === id);
 
 /**
  * Avanza las misiones diarias que esperan este evento y avisa en pantalla si alguna se completa.
  * No cuenta durante el tutorial.
  *
- * @param {string} ev Evento: 'perf', 'streak3', 'reach', 'ring', 'star', 'win', 'onda', 'power'.
- * @param {number} [v] Valor alcanzado, para misiones de mejor marca (`max`); si falta, suma uno.
+ * @param {string} eventName Evento: 'perf', 'streak3', 'reach', 'ring', 'star', 'win', 'onda', 'power'.
+ * @param {number} [value] Valor alcanzado, para misiones de mejor marca (`max`); si falta, suma uno.
  */
-function misEvent(ev, v) {
+function misEvent(eventName, value) {
   if (tutorialState.tutorial) {
     return;
   }
   misLoad();
-  if (ev === 'perf') {
+  if (eventName === 'perf') {
     MIS.st.perf = (MIS.st.perf || 0) + 1;
   }
-  if (ev === 'onda') {
+  if (eventName === 'onda') {
     MIS.st.onda = (MIS.st.onda || 0) + 1;
   }
-  let newly = false;
-  for (const m of MIS.daily) {
-    const D = misDef(m.id);
-    if (!D || D.ev !== ev || m.c) {
+  let hasNewlyCompleted = false;
+  for (const mission of MIS.daily) {
+    const definition = misDef(mission.id);
+    if (!definition || definition.ev !== eventName || mission.c) {
       continue;
     }
-    const was = m.p >= D.n;
-    m.p = Math.min(D.n, D.max ? Math.max(m.p, v || 0) : m.p + 1);
-    if (!was && m.p >= D.n) {
-      newly = true;
+    const wasComplete = mission.p >= definition.n;
+    mission.p = Math.min(
+      definition.n,
+      definition.max ? Math.max(mission.p, value || 0) : mission.p + 1,
+    );
+    if (!wasComplete && mission.p >= definition.n) {
+      hasNewlyCompleted = true;
     }
   }
   misSave();
-  if (newly) {
+  if (hasNewlyCompleted) {
     emit('missionReady');
   }
 }
@@ -139,29 +142,29 @@ function misEvent(ev, v) {
  * Registra que se escapó de un nivel, para los logros (niveles con la Tierra, planetas usados,
  * Andrómeda en un intento, llegar al Sol) y la misión diaria de ganar.
  *
- * @param {number} lv Índice del nivel ganado.
+ * @param {number} levelIndex Índice del nivel ganado.
  * @param {string} [planet] Id del planeta usado; por defecto 'tierra'.
  * @param {number} tries Intentos usados en ese nivel.
  */
-function misWin(lv, planet, tries) {
+function misWin(levelIndex, planet, tries) {
   if (tutorialState.tutorial) {
     return;
   }
   misLoad();
-  const add = (arr, x) => {
-    if (!arr.includes(x)) {
-      arr.push(x);
+  const addOnce = (list, item) => {
+    if (!list.includes(item)) {
+      list.push(item);
     }
   };
-  add(MIS.lvWon, lv);
-  add(MIS.planetsWon, planet || 'tierra');
+  addOnce(MIS.lvWon, levelIndex);
+  addOnce(MIS.planetsWon, planet || 'tierra');
   if ((planet || 'tierra') === 'tierra') {
-    add(MIS.tierraLv, lv);
+    addOnce(MIS.tierraLv, levelIndex);
   }
-  if (lv === 2 && tries === 1) {
+  if (levelIndex === 2 && tries === 1) {
     MIS.andro1 = true;
   }
-  if (lv === 7) {
+  if (levelIndex === 7) {
     MIS.sol = true;
   }
   misEvent('win');
@@ -174,57 +177,65 @@ function misWin(lv, planet, tries) {
  */
 function misReady() {
   misLoad();
-  if (MIS.daily.some(m => !m.c && m.p >= (misDef(m.id) || { n: 1 }).n)) {
+  if (MIS.daily.some(mission => !mission.c && mission.p >= (misDef(mission.id) || { n: 1 }).n)) {
     return true;
   }
-  if (!MIS.bonus && MIS.daily.every(m => m.c)) {
+  if (!MIS.bonus && MIS.daily.every(mission => mission.c)) {
     return true;
   }
-  return MIS_ACH.some(a => {
-    const [c, n] = achProg(a);
-    return c >= n && !MIS.ach[a.id];
+  return MIS_ACH.some(achievement => {
+    const [current, goal] = achProg(achievement);
+    return current >= goal && !MIS.ach[achievement.id];
   });
 }
 
 /**
  * Progreso de un logro.
  *
- * @param {object} a Logro de `MIS_ACH`.
+ * @param {object} achievement Logro de `MIS_ACH`.
  * @returns {Array} [valor actual, meta, texto de progreso para mostrar].
  */
-function achProg(a) {
-  const M = MIS;
-  switch (a.id) {
+function achProg(achievement) {
+  const progress = MIS;
+  switch (achievement.id) {
     case 'tierra8':
-      return [M.tierraLv.length, 8, M.tierraLv.length + ' / 8 niveles'];
+      return [progress.tierraLv.length, 8, progress.tierraLv.length + ' / 8 niveles'];
     case 'cada':
       return [
-        M.planetsWon.length,
+        progress.planetsWon.length,
         PLANETS_P.length,
-        M.planetsWon.length + ' de ' + PLANETS_P.length + ' planetas',
+        progress.planetsWon.length + ' de ' + PLANETS_P.length + ' planetas',
       ];
     case 'andro1':
-      return [M.andro1 ? 1 : 0, 1, a.d];
+      return [progress.andro1 ? 1 : 0, 1, achievement.d];
     case 'seis': {
-      const [b, i] = misStarsBest();
+      const [bestCount, levelIndex] = findBestStarLevel();
       return [
-        b >= 6 ? 1 : 0,
+        bestCount >= 6 ? 1 : 0,
         1,
-        i >= 0 && LEVELS[i] ? LEVELS[i].name + ' · ' + b + ' de 6' : 'Todas las de un mismo nivel',
+        levelIndex >= 0 && LEVELS[levelIndex]
+          ? LEVELS[levelIndex].name + ' · ' + bestCount + ' de 6'
+          : 'Todas las de un mismo nivel',
       ];
     }
     case 'perf100':
       return [
-        Math.min(100, M.st.perf || 0),
+        Math.min(100, progress.st.perf || 0),
         100,
-        (M.st.perf || 0) >= 100 ? a.d : Math.min(100, M.st.perf || 0) + ' de 100',
+        (progress.st.perf || 0) >= 100
+          ? achievement.d
+          : Math.min(100, progress.st.perf || 0) + ' de 100',
       ];
     case 'ondas20':
-      return [Math.min(20, M.st.onda || 0), 20, Math.min(20, M.st.onda || 0) + ' de 20 · ' + a.d];
+      return [
+        Math.min(20, progress.st.onda || 0),
+        20,
+        Math.min(20, progress.st.onda || 0) + ' de 20 · ' + achievement.d,
+      ];
     case 'todos':
-      return [M.lvWon.length, 8, M.lvWon.length + ' de 8 galaxias'];
+      return [progress.lvWon.length, 8, progress.lvWon.length + ' de 8 galaxias'];
     case 'sol':
-      return [M.sol ? 1 : 0, 1, a.d];
+      return [progress.sol ? 1 : 0, 1, achievement.d];
   }
   return [0, 1, ''];
 }
@@ -234,26 +245,26 @@ function achProg(a) {
  *
  * @returns {number[]} [estrellas recogidas, índice del nivel] (índice -1 si no hay ninguna).
  */
-function misStarsBest() {
+function findBestStarLevel() {
   let best = 0,
-    bi = -1;
-  COIN_RINGS.forEach((set, i) => {
-    if (!set) {
+    bestLevel = -1;
+  COIN_RINGS.forEach((coinRings, levelIndex) => {
+    if (!coinRings) {
       return;
     }
-    const g = lvStarsGot(i);
-    let c = 0;
-    set.forEach(k => {
-      if (g.includes(k)) {
-        c++;
+    const gotStars = lvStarsGot(levelIndex);
+    let count = 0;
+    coinRings.forEach(ring => {
+      if (gotStars.includes(ring)) {
+        count++;
       }
     });
-    if (c > best) {
-      best = c;
-      bi = i;
+    if (count > best) {
+      best = count;
+      bestLevel = levelIndex;
     }
   });
-  return [best, bi];
+  return [best, bestLevel];
 }
 
 /**
