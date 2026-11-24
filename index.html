@@ -10793,51 +10793,51 @@ const CHEV_R =
   var bend = { str: 0, a: -Math.PI / 2, L: 0, on: false, grow: 1, fixed: false };
   var whRip = null;
   var bendRad = () => BEND_R * bend.str * (bend.grow || 1);
-  function bendUpdate(d) {
+  function bendUpdate(dt) {
     if (bend.fixed) {
       return;
     }
-    const z = BEND_AT[run.lvl], want = !tutorialState.tutorial && z && run.level >= z[0] && run.level <= z[1] && state === "play" ? 1 : 0;
-    if (want && !bend.on) {
+    const levelRange = BEND_AT[run.lvl], targetStrength = !tutorialState.tutorial && levelRange && run.level >= levelRange[0] && run.level <= levelRange[1] && state === "play" ? 1 : 0;
+    if (targetStrength && !bend.on) {
       bend.on = true;
       bend.L = run.level + 1.5;
       bend.a = -Math.PI / 2 + 0.9;
       hazardTip("whVisto", "Agujero de gusano", "Salta dentro: es un portal", WORM_COL);
     }
-    if (!want && bend.on && bend.str < 0.02) {
+    if (!targetStrength && bend.on && bend.str < 0.02) {
       bend.on = false;
     }
-    bend.str += (want - bend.str) * Math.min(1, d * (want ? 1.2 : 2.2));
-    const lock = want && run.level === WH_K - 1;
-    bend.L += ((want ? run.level + (lock ? 0.8 : 1.55) : run.level + 4) - bend.L) * Math.min(1, d * 2.5);
-    const aT = lock ? -Math.PI / 2 : -Math.PI / 2 + 0.8 * Math.sin(time.t * 0.42) + 0.2 * Math.sin(time.t * 1.1);
-    bend.a += Math.atan2(Math.sin(aT - bend.a), Math.cos(aT - bend.a)) * Math.min(1, d * (lock ? 4 : 2));
+    bend.str += (targetStrength - bend.str) * Math.min(1, dt * (targetStrength ? 1.2 : 2.2));
+    const isLocked = targetStrength && run.level === WH_K - 1;
+    bend.L += ((targetStrength ? run.level + (isLocked ? 0.8 : 1.55) : run.level + 4) - bend.L) * Math.min(1, dt * 2.5);
+    const targetAngle = isLocked ? -Math.PI / 2 : -Math.PI / 2 + 0.8 * Math.sin(time.t * 0.42) + 0.2 * Math.sin(time.t * 1.1);
+    bend.a += Math.atan2(Math.sin(targetAngle - bend.a), Math.cos(targetAngle - bend.a)) * Math.min(1, dt * (isLocked ? 4 : 2));
   }
   function bendW() {
-    const R = rr(bend.L);
-    return [Math.cos(bend.a) * R, Math.sin(bend.a) * R];
+    const radius = rr(bend.L);
+    return [Math.cos(bend.a) * radius, Math.sin(bend.a) * radius];
   }
   function lensP(x, y) {
     if (whRip && !viewInside) {
-      const dx2 = x - whRip.x, dy2 = y - whRip.y, d = Math.hypot(dx2, dy2) || 1e-3, u = d - 300 * whRip.t, A = 7 * (1 - whRip.t / 1.1) * Math.exp(-u * u / (2 * 38 * 38));
-      if (A > 0.05) {
-        const k = 1 + A * Math.sin(u / 11) / d;
-        x = whRip.x + dx2 * k;
-        y = whRip.y + dy2 * k;
+      const dx2 = x - whRip.x, dy2 = y - whRip.y, distance = Math.hypot(dx2, dy2) || 1e-3, waveOffset = distance - 300 * whRip.t, amplitude = 7 * (1 - whRip.t / 1.1) * Math.exp(-waveOffset * waveOffset / (2 * 38 * 38));
+      if (amplitude > 0.05) {
+        const stretch = 1 + amplitude * Math.sin(waveOffset / 11) / distance;
+        x = whRip.x + dx2 * stretch;
+        y = whRip.y + dy2 * stretch;
       }
     }
     if (bend.str < 0.01 || viewInside) {
       return [x, y];
     }
-    const [wx, wy] = bendW(), dx = x - wx, dy = y - wy, r = Math.hypot(dx, dy) || 1e-3, te = bendRad(), r2 = (r + Math.sqrt(r * r + 4 * te * te)) / 2;
-    return [wx + dx * r2 / r, wy + dy * r2 / r];
+    const [lensX, lensY] = bendW(), dx = x - lensX, dy = y - lensY, r = Math.hypot(dx, dy) || 1e-3, einsteinRadius = bendRad(), seenRadius = (r + Math.sqrt(r * r + 4 * einsteinRadius * einsteinRadius)) / 2;
+    return [lensX + dx * seenRadius / r, lensY + dy * seenRadius / r];
   }
   function lensJ(x, y) {
     if (bend.str < 0.01 || viewInside) {
       return [1, 1, 0];
     }
-    const [wx, wy] = bendW(), dx = x - wx, dy = y - wy, r = Math.hypot(dx, dy) || 1e-3, te = bendRad(), q = Math.sqrt(r * r + 4 * te * te);
-    return [(r + q) / (2 * r), 0.5 * (1 + r / q), Math.atan2(dy, dx)];
+    const [lensX, lensY] = bendW(), dx = x - lensX, dy = y - lensY, r = Math.hypot(dx, dy) || 1e-3, einsteinRadius = bendRad(), rootTerm = Math.sqrt(r * r + 4 * einsteinRadius * einsteinRadius);
+    return [(r + rootTerm) / (2 * r), 0.5 * (1 + r / rootTerm), Math.atan2(dy, dx)];
   }
   function setBend(value) {
     bend = value;
