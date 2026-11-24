@@ -18141,7 +18141,7 @@ const CHEV_R =
   function hasNewPlanet() {
     try {
       return localStorage.getItem("orbita_pl_nuevo") === "1";
-    } catch (e) {
+    } catch (error) {
       return false;
     }
   }
@@ -18153,16 +18153,18 @@ const CHEV_R =
     if (!elHome.querySelectorAll) {
       return;
     }
-    elHome.querySelectorAll("[data-h]").forEach((b) => b.addEventListener("click", () => homeAction(b.dataset.h, b)));
+    elHome.querySelectorAll("[data-h]").forEach(
+      (button) => button.addEventListener("click", () => homeAction(button.dataset.h, button))
+    );
   }
-  function homeAction(a, b) {
+  function homeAction(action, button) {
     initAudio();
     if (AC && AC.state === "suspended") {
       AC.resume();
     }
     applyMute();
     const sheet = elHome.querySelector ? elHome.querySelector(".sheet") : null;
-    if (a === "play") {
+    if (action === "play") {
       if (!storySeen) {
         hideHome();
         startIntro();
@@ -18170,69 +18172,69 @@ const CHEV_R =
         hideHome(true);
         openLevels();
       }
-    } else if (a === "story") {
+    } else if (action === "story") {
       hideHome();
       setStoryReturn("home");
       startIntro();
-    } else if (a === "tut") {
+    } else if (action === "tut") {
       hideHome();
       setTutAfterStory(true);
       startIntro();
-    } else if (a === "cfg") {
+    } else if (action === "cfg") {
       if (sheet) {
         sheet.classList.add("on");
       }
-    } else if (a === "planets") {
+    } else if (action === "planets") {
       openPlanets();
-    } else if (a === "missions") {
+    } else if (action === "missions") {
       openMissions();
-    } else if (a === "medir") {
+    } else if (action === "medir") {
       setMEDIR(!MEDIR);
       try {
         localStorage.setItem("orbita_medidor", MEDIR ? "1" : "0");
-      } catch (e) {
+      } catch (error) {
       }
       if (!MEDIR && medEl) {
         medEl.remove();
         setMedEl(null);
       }
       setMedPrev(0);
-      const v = b.querySelector("b");
-      if (v) {
-        v.textContent = MEDIR ? "Sí" : "No";
+      const valueLabel = button.querySelector("b");
+      if (valueLabel) {
+        valueLabel.textContent = MEDIR ? "Sí" : "No";
       }
-    } else if (a === "allp") {
+    } else if (action === "allp") {
       setAllPlanets(!allPlanets);
       try {
         localStorage.setItem("orbita_p1_todos", allPlanets ? "1" : "0");
-      } catch (e) {
+      } catch (error) {
       }
-      const v = b.querySelector("b");
-      if (v) {
-        v.textContent = allPlanets ? "Sí" : "No";
+      const valueLabel = button.querySelector("b");
+      if (valueLabel) {
+        valueLabel.textContent = allPlanets ? "Sí" : "No";
       }
-    } else if (a === "close") {
+    } else if (action === "close") {
       if (sheet) {
         sheet.classList.remove("on");
       }
-    } else if (a === "snd") {
+    } else if (action === "snd") {
       setMuted(!settings.muted);
       try {
         localStorage.setItem("orbita_p1_sonido", settings.muted ? "0" : "1");
-      } catch (e) {
+      } catch (error) {
       }
       applyMute();
-      const v = b.querySelector("b");
-      if (v) {
-        v.textContent = settings.muted ? "Apagado" : "Encendido";
+      const valueLabel = button.querySelector("b");
+      if (valueLabel) {
+        valueLabel.textContent = settings.muted ? "Apagado" : "Encendido";
       }
-    } else if (a === "reset") {
-      const v = b.querySelector("b");
-      if (!b.dataset.sure) {
-        b.dataset.sure = "1";
-        if (v) {
-          v.textContent = "¿Seguro? Toca otra vez";
-          v.style.color = "var(--sun)";
+    } else if (action === "reset") {
+      const valueLabel = button.querySelector("b");
+      if (!button.dataset.sure) {
+        button.dataset.sure = "1";
+        if (valueLabel) {
+          valueLabel.textContent = "¿Seguro? Toca otra vez";
+          valueLabel.style.color = "var(--sun)";
         }
         return;
       }
@@ -18240,11 +18242,11 @@ const CHEV_R =
       resetProgress();
     }
   }
-  function hideHome(keepAmb) {
+  function hideHome(keepAmbience) {
     if (elHome) {
       elHome.classList.add("off");
     }
-    if (!keepAmb) {
+    if (!keepAmbience) {
       homeAmbience(false);
     }
     showStop(0.3);
