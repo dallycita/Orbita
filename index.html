@@ -15359,7 +15359,7 @@ const CHEV_R =
   var easeIO = (x) => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
 
   // src/js/screens/intro.js
-  var PLANETS = [
+  var INTRO_PLANETS = [
     { n: "Mercurio", r: 38, s: 3.5, c: "#a9a6a0" },
     { n: "Venus", r: 60, s: 5.5, c: "#e3c27a" },
     { n: "Tierra", r: 84, s: 6.5, earth: true },
@@ -15369,7 +15369,7 @@ const CHEV_R =
     { n: "Urano", r: 186, s: 7, c: "#8fd3e0" },
     { n: "Neptuno", r: 208, s: 7, c: "#3f6fd6" }
   ];
-  var EAT_AT = {
+  var EAT_TIMES = {
     Mercurio: 6.6,
     Venus: 7.3,
     Marte: 8,
@@ -15379,62 +15379,69 @@ const CHEV_R =
     Neptuno: 10.8
   };
   var INTRO_END = 15.9;
-  var T_ZOOM = 13.9;
-  var ZOOM_DUR = 1.8;
-  var T_ENTER = 2.2;
-  var T_ARRIVE = 4.1;
-  var T_SUN_END = 5.8;
-  var T_DISK_END = 6.2;
-  var T_EARTH = 6.6;
-  var SUN_COLS = ["#fff3cf", "#ffd36b", "#ff9a3d", "#ff5a1f"];
-  var introT = 0;
-  var ip = [];
-  var iparts = [];
-  var SI = 1;
-  var cues = {};
-  function introSetup() {
-    introT = 0;
-    iparts = [];
-    cues = {};
-    ip = PLANETS.map(
-      (p, i) => Object.assign({}, p, {
+  var ZOOM_START = 13.9;
+  var ZOOM_DURATION = 1.8;
+  var ENTER_TIME = 2.2;
+  var ARRIVE_TIME = 4.1;
+  var SUN_END_TIME = 5.8;
+  var DISK_END_TIME = 6.2;
+  var EARTH_PULL_TIME = 6.6;
+  var SUN_COLORS = ["#fff3cf", "#ffd36b", "#ff9a3d", "#ff5a1f"];
+  var introTime = 0;
+  var introPlanets = [];
+  var introParticles = [];
+  var introScale = 1;
+  var playedCues = {};
+  function resetIntro() {
+    introTime = 0;
+    introParticles = [];
+    playedCues = {};
+    introPlanets = INTRO_PLANETS.map(
+      (planet, i) => Object.assign({}, planet, {
         a: i * 2.1 + 0.4,
-        eatAt: p.earth ? null : EAT_AT[p.n],
+        eatAt: planet.earth ? null : EAT_TIMES[planet.n],
         done: false,
         ph: 0,
-        rr: p.r,
+        rr: planet.r,
         sounded: false
       })
     );
   }
-  var once = (k) => cues[k] ? false : cues[k] = true;
-  function bhPos() {
-    if (introT < T_ARRIVE) {
-      const u2 = easeIO(clamp((introT - T_ENTER) / (T_ARRIVE - T_ENTER), 0, 1));
-      const a = (1 - u2) * (1 - u2), b = 2 * (1 - u2) * u2, c = u2 * u2;
-      return { x: a * 320 + b * 240 + c * 42, y: a * -360 + b * 40 + c * -14 };
+  var isFirstCue = (cue) => playedCues[cue] ? false : playedCues[cue] = true;
+  function getHolePosition() {
+    if (introTime < ARRIVE_TIME) {
+      const arriveProgress = easeIO(
+        clamp((introTime - ENTER_TIME) / (ARRIVE_TIME - ENTER_TIME), 0, 1)
+      );
+      const startWeight = (1 - arriveProgress) * (1 - arriveProgress), controlWeight = 2 * (1 - arriveProgress) * arriveProgress, endWeight = arriveProgress * arriveProgress;
+      return {
+        x: startWeight * 320 + controlWeight * 240 + endWeight * 42,
+        y: startWeight * -360 + controlWeight * 40 + endWeight * -14
+      };
     }
-    const u = easeIO(clamp((introT - T_ARRIVE) / (T_SUN_END - T_ARRIVE), 0, 1));
-    return { x: 42 * (1 - u), y: -14 * (1 - u) };
+    const settleProgress = easeIO(
+      clamp((introTime - ARRIVE_TIME) / (SUN_END_TIME - ARRIVE_TIME), 0, 1)
+    );
+    return { x: 42 * (1 - settleProgress), y: -14 * (1 - settleProgress) };
   }
-  var bhRadius = () => 8 + 12 * clamp((introT - T_ARRIVE) / (T_DISK_END - T_ARRIVE), 0, 1);
-  var diskK = () => clamp((introT - 4.8) / (T_DISK_END - 4.8), 0, 1);
-  var sunK = () => clamp((introT - T_ARRIVE) / (T_SUN_END - T_ARRIVE), 0, 1);
+  var getHoleRadius = () => 8 + 12 * clamp((introTime - ARRIVE_TIME) / (DISK_END_TIME - ARRIVE_TIME), 0, 1);
+  var getDiskProgress = () => clamp((introTime - 4.8) / (DISK_END_TIME - 4.8), 0, 1);
+  var getSunProgress = () => clamp((introTime - ARRIVE_TIME) / (SUN_END_TIME - ARRIVE_TIME), 0, 1);
   function startIntro() {
     homeAmbience(false);
     setState("intro");
-    introSetup();
+    resetIntro();
     elPanel.classList.add("hide");
     elHud.style.opacity = 0;
     introDrone(true);
   }
-  var introZoomK = () => easeIO(clamp((introT - T_ZOOM) / ZOOM_DUR, 0, 1));
-  var EARTH_W;
-  var holeGameR = () => Math.max(rr(hole.sunLevel), SUN) * S;
-  var zoomZ = () => holeGameR() / (20 * SI);
-  var earthEndR = () => rr(0) * S / (zoomZ() * SI);
-  var zoomF = () => 1 + (zoomZ() - 1) * introZoomK();
-  function endIntro(skipped) {
+  var getZoomProgress = () => easeIO(clamp((introTime - ZOOM_START) / ZOOM_DURATION, 0, 1));
+  var EARTH_ANGULAR_SPEED;
+  var getHoleGameRadius = () => Math.max(rr(hole.sunLevel), SUN) * S;
+  var getZoomTarget = () => getHoleGameRadius() / (20 * introScale);
+  var getEarthEndRadius = () => rr(0) * S / (getZoomTarget() * introScale);
+  var getZoomFactor = () => 1 + (getZoomTarget() - 1) * getZoomProgress();
+  function endIntro(wasSkipped) {
     setStorySeen(true);
     try {
       localStorage.setItem("orbita_p1_historia", "1");
@@ -15442,11 +15449,11 @@ const CHEV_R =
     }
     introDrone(false);
     setAppear(0);
-    setIntroFade(skipped ? 0.6 : 0);
+    setIntroFade(wasSkipped ? 0.6 : 0);
     if (storyReturn && !tutAfterStory) {
-      const r = storyReturn;
+      const returnTo = storyReturn;
       setStoryReturn(null);
-      if (r === "levels") {
+      if (returnTo === "levels") {
         openScreen("levels");
       } else {
         openScreen("home");
@@ -15466,41 +15473,41 @@ const CHEV_R =
       return;
     }
     try {
-      const t0 = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
-      o.type = "sine";
-      o.frequency.setValueAtTime(320, t0);
-      o.frequency.exponentialRampToValueAtTime(45, t0 + 1.2);
-      g.gain.setValueAtTime(1e-4, t0);
-      g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.3);
-      g.gain.exponentialRampToValueAtTime(1e-4, t0 + 1.3);
-      o.connect(g);
-      g.connect(master);
-      o.start(t0);
-      o.stop(t0 + 1.35);
-      noiseHit(t0, 1.1, "lowpass", 2200, 0.3, master, 80);
+      const now = AC.currentTime, osc = AC.createOscillator(), oscGain = AC.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(45, now + 1.2);
+      oscGain.gain.setValueAtTime(1e-4, now);
+      oscGain.gain.exponentialRampToValueAtTime(0.3, now + 0.3);
+      oscGain.gain.exponentialRampToValueAtTime(1e-4, now + 1.3);
+      osc.connect(oscGain);
+      oscGain.connect(master);
+      osc.start(now);
+      osc.stop(now + 1.35);
+      noiseHit(now, 1.1, "lowpass", 2200, 0.3, master, 80);
     } catch (e) {
     }
   }
   function updateIntro(dt) {
     if (state === "intro") {
-      introT += dt;
+      introTime += dt;
     }
     setT(time.t + dt);
     setFlash(Math.max(0, effects.flash - dt * 2.2));
     setHoleFlare(Math.max(0, effects.holeFlare - dt * 1.4));
     setPulse(Math.max(0, effects.pulse - dt * 3.5));
     setShake(Math.max(0, effects.shake - dt * 25));
-    SI = Math.max(0.4, Math.min(W / 2 / 224, (CY - 80) / 224));
-    if (introT >= T_ENTER && once("enter")) {
+    introScale = Math.max(0.4, Math.min(W / 2 / 224, (CY - 80) / 224));
+    if (introTime >= ENTER_TIME && isFirstCue("enter")) {
       noise(1.9, 80, 700, 0.3, "lowpass");
       buzz([10, 60, 10, 60]);
     }
-    if (introT >= T_ARRIVE && once("arrive")) {
+    if (introTime >= ARRIVE_TIME && isFirstCue("arrive")) {
       suck();
       setShake(reduceMotion ? 0 : 6);
       buzz([30, 30, 30, 30, 60]);
     }
-    if (introT >= T_SUN_END && once("disk")) {
+    if (introTime >= SUN_END_TIME && isFirstCue("disk")) {
       setHoleFlare(1);
       setPulse(1);
       setFlash(0.5);
@@ -15508,80 +15515,80 @@ const CHEV_R =
       noise(0.7, 5e3, 120, 0.45, "lowpass");
       buzz(50);
     }
-    const b = bhPos(), sk = sunK(), holeR = bhRadius();
-    if (state === "intro" && sk > 0 && sk < 1) {
-      const sR = 20 * Math.pow(1 - sk, 0.7), sx = b.x * sk * 0.5, sy = b.y * sk * 0.5;
+    const holePos = getHolePosition(), sunProgress = getSunProgress(), holeRadius = getHoleRadius();
+    if (state === "intro" && sunProgress > 0 && sunProgress < 1) {
+      const sunRadius = 20 * Math.pow(1 - sunProgress, 0.7), sunX = holePos.x * sunProgress * 0.5, sunY = holePos.y * sunProgress * 0.5;
       for (let i = 0; i < 6; i++) {
-        const a = Math.random() * Math.PI * 2, px = sx + Math.cos(a) * sR, py = sy + Math.sin(a) * sR;
-        const dx = px - b.x, dy = py - b.y, l = Math.hypot(dx, dy) || 1, v = 90 + Math.random() * 80;
-        iparts.push({
+        const angle = Math.random() * Math.PI * 2, px = sunX + Math.cos(angle) * sunRadius, py = sunY + Math.sin(angle) * sunRadius;
+        const dx = px - holePos.x, dy = py - holePos.y, dist = Math.hypot(dx, dy) || 1, speed = 90 + Math.random() * 80;
+        introParticles.push({
           x: px,
           y: py,
-          vx: -dy / l * v,
-          vy: dx / l * v,
+          vx: -dy / dist * speed,
+          vy: dx / dist * speed,
           life: 1.2 + Math.random(),
-          col: SUN_COLS[i % 4],
+          col: SUN_COLORS[i % 4],
           s: 1.5 + Math.random() * 2.5
         });
       }
     }
-    for (const p of ip) {
-      if (p.done) {
+    for (const planet of introPlanets) {
+      if (planet.done) {
         continue;
       }
-      const w = 0.9 * Math.pow(60 / p.r, 1.5);
-      if (p.eatAt != null && introT >= p.eatAt) {
-        if (!p.sounded) {
-          p.sounded = true;
+      const angularSpeed = 0.9 * Math.pow(60 / planet.r, 1.5);
+      if (planet.eatAt != null && introTime >= planet.eatAt) {
+        if (!planet.sounded) {
+          planet.sounded = true;
           eatSound();
           buzz(20);
         }
-        p.ph = Math.min(1, (introT - p.eatAt) / 1.3);
-        p.rr = p.r + (holeR * 0.85 - p.r) * Math.pow(p.ph, 2.2);
-        p.a += (w + 1.2 + 9 * p.ph * p.ph) * dt;
-        if (Math.random() < 0.25 + p.ph) {
-          const ex = Math.cos(p.a) * p.rr, ey = Math.sin(p.a) * p.rr, v = 40 + Math.random() * 60;
-          iparts.push({
+        planet.ph = Math.min(1, (introTime - planet.eatAt) / 1.3);
+        planet.rr = planet.r + (holeRadius * 0.85 - planet.r) * Math.pow(planet.ph, 2.2);
+        planet.a += (angularSpeed + 1.2 + 9 * planet.ph * planet.ph) * dt;
+        if (Math.random() < 0.25 + planet.ph) {
+          const ex = Math.cos(planet.a) * planet.rr, ey = Math.sin(planet.a) * planet.rr, speed = 40 + Math.random() * 60;
+          introParticles.push({
             x: ex,
             y: ey,
-            vx: -Math.sin(p.a) * v,
-            vy: Math.cos(p.a) * v,
+            vx: -Math.sin(planet.a) * speed,
+            vy: Math.cos(planet.a) * speed,
             life: 0.8 + Math.random() * 0.5,
-            col: p.c,
+            col: planet.c,
             s: 1.5 + Math.random() * 2
           });
         }
-        if (p.ph >= 1) {
-          p.done = true;
+        if (planet.ph >= 1) {
+          planet.done = true;
           setHoleFlare(Math.max(effects.holeFlare, 0.7));
           setPulse(1);
           thump();
         }
       } else {
-        p.a = p.earth ? -Math.PI / 2 + EARTH_W * Math.min(0, introT - T_ZOOM) : p.a + w * dt;
-        if (p.earth && introT > T_EARTH) {
-          const k = easeIO(Math.min((introT - T_EARTH) / 6, 1));
-          p.rr = p.r - (p.r - earthEndR()) * k;
+        planet.a = planet.earth ? -Math.PI / 2 + EARTH_ANGULAR_SPEED * Math.min(0, introTime - ZOOM_START) : planet.a + angularSpeed * dt;
+        if (planet.earth && introTime > EARTH_PULL_TIME) {
+          const approach = easeIO(Math.min((introTime - EARTH_PULL_TIME) / 6, 1));
+          planet.rr = planet.r - (planet.r - getEarthEndRadius()) * approach;
         }
       }
     }
-    const pull = introT >= T_ARRIVE ? 260 : 0;
-    for (const q of iparts) {
-      const dx = q.x - b.x, dy = q.y - b.y, l = Math.hypot(dx, dy) || 1;
-      q.vx -= dx / l * pull * dt;
-      q.vy -= dy / l * pull * dt;
-      q.vx *= Math.pow(0.6, dt);
-      q.vy *= Math.pow(0.6, dt);
-      q.x += q.vx * dt;
-      q.y += q.vy * dt;
-      q.life -= dt * (l < holeR ? 4 : 0.6);
+    const pullStrength = introTime >= ARRIVE_TIME ? 260 : 0;
+    for (const particle of introParticles) {
+      const dx = particle.x - holePos.x, dy = particle.y - holePos.y, dist = Math.hypot(dx, dy) || 1;
+      particle.vx -= dx / dist * pullStrength * dt;
+      particle.vy -= dy / dist * pullStrength * dt;
+      particle.vx *= Math.pow(0.6, dt);
+      particle.vy *= Math.pow(0.6, dt);
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.life -= dt * (dist < holeRadius ? 4 : 0.6);
     }
-    iparts = iparts.filter((q) => q.life > 0);
-    if (state === "intro" && introT > INTRO_END) {
+    introParticles = introParticles.filter((particle) => particle.life > 0);
+    if (state === "intro" && introTime > INTRO_END) {
       endIntro(false);
     }
   }
-  var INTRO_ID = {
+  var PLANET_IDS = {
     Mercurio: "mercurio",
     Venus: "venus",
     Marte: "marte",
@@ -15590,253 +15597,269 @@ const CHEV_R =
     Urano: "urano",
     Neptuno: "neptuno"
   };
-  function drawPlanet(p, x, y, rad, ph) {
+  function drawIntroPlanet(planet, x, y, radius, fall) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.atan2(CY - y, CX - x) - Math.PI / 2);
-    if (ph > 0) {
-      ctx.translate(0, rad * 1.4 * ph * ph);
-      ctx.scale(1 - 0.6 * ph, 1 + 2.8 * ph * ph);
-      ctx.globalAlpha = 1 - clamp((ph - 0.82) / 0.18, 0, 1);
+    if (fall > 0) {
+      ctx.translate(0, radius * 1.4 * fall * fall);
+      ctx.scale(1 - 0.6 * fall, 1 + 2.8 * fall * fall);
+      ctx.globalAlpha = 1 - clamp((fall - 0.82) / 0.18, 0, 1);
     }
-    const glId = INTRO_ID[p.n];
-    if (p.earth) {
-      drawEarth(0, 0, rad);
-    } else if (glId && PLGL.ok()) {
-      drawBigPlanet(glId, 0, 0, rad, time.t * 0.3, false, "below");
+    const planetId = PLANET_IDS[planet.n];
+    if (planet.earth) {
+      drawEarth(0, 0, radius);
+    } else if (planetId && PLGL.ok()) {
+      drawBigPlanet(planetId, 0, 0, radius, time.t * 0.3, false, "below");
     } else {
-      if (p.ring) {
-        ctx.strokeStyle = p.c;
-        ctx.lineWidth = Math.max(1, rad * 0.25);
+      if (planet.ring) {
+        ctx.strokeStyle = planet.c;
+        ctx.lineWidth = Math.max(1, radius * 0.25);
         ctx.beginPath();
-        ctx.ellipse(0, 0, rad * 2, rad * 0.55, 0.35, Math.PI, Math.PI * 2);
+        ctx.ellipse(0, 0, radius * 2, radius * 0.55, 0.35, Math.PI, Math.PI * 2);
         ctx.stroke();
       }
-      ctx.fillStyle = p.c;
+      ctx.fillStyle = planet.c;
       ctx.beginPath();
-      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.fill();
-      if (p.bands) {
+      if (planet.bands) {
         ctx.save();
         ctx.clip();
         ctx.fillStyle = "rgba(120,70,30,.45)";
-        ctx.fillRect(-rad, -rad * 0.35, rad * 2, rad * 0.18);
-        ctx.fillRect(-rad, rad * 0.15, rad * 2, rad * 0.22);
+        ctx.fillRect(-radius, -radius * 0.35, radius * 2, radius * 0.18);
+        ctx.fillRect(-radius, radius * 0.15, radius * 2, radius * 0.22);
         ctx.restore();
       }
-      const sh = ctx.createLinearGradient(0, rad, 0, -rad);
-      sh.addColorStop(0, "rgba(10,14,30,0)");
-      sh.addColorStop(0.5, "rgba(10,14,30,.15)");
-      sh.addColorStop(1, "rgba(10,14,30,.75)");
-      ctx.fillStyle = sh;
+      const shade = ctx.createLinearGradient(0, radius, 0, -radius);
+      shade.addColorStop(0, "rgba(10,14,30,0)");
+      shade.addColorStop(0.5, "rgba(10,14,30,.15)");
+      shade.addColorStop(1, "rgba(10,14,30,.75)");
+      ctx.fillStyle = shade;
       ctx.beginPath();
-      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.fill();
-      if (p.ring) {
-        ctx.strokeStyle = p.c;
-        ctx.lineWidth = Math.max(1, rad * 0.25);
+      if (planet.ring) {
+        ctx.strokeStyle = planet.c;
+        ctx.lineWidth = Math.max(1, radius * 0.25);
         ctx.beginPath();
-        ctx.ellipse(0, 0, rad * 2, rad * 0.55, 0.35, 0, Math.PI);
+        ctx.ellipse(0, 0, radius * 2, radius * 0.55, 0.35, 0, Math.PI);
         ctx.stroke();
       }
     }
-    if (ph > 0) {
-      ctx.globalAlpha = (1 - clamp((ph - 0.82) / 0.18, 0, 1)) * 0.85 * ph * ph;
+    if (fall > 0) {
+      ctx.globalAlpha = (1 - clamp((fall - 0.82) / 0.18, 0, 1)) * 0.85 * fall * fall;
       ctx.fillStyle = "#000";
       ctx.beginPath();
-      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
     ctx.globalAlpha = 1;
   }
-  function caption(txt, t0, t1, size, y) {
-    if (introT < t0 || introT > t1) {
+  function drawCaption(text, startTime, endTime, size, y) {
+    if (introTime < startTime || introTime > endTime) {
       return;
     }
-    const a = Math.min(1, (introT - t0) / 0.4, (t1 - introT) / 0.4), lines = txt.split("\n");
-    ctx.globalAlpha = a;
+    const alpha = Math.min(1, (introTime - startTime) / 0.4, (endTime - introTime) / 0.4), lines = text.split("\n");
+    ctx.globalAlpha = alpha;
     ctx.fillStyle = BONE;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    let fs = size;
-    ctx.font = "500 " + fs + "px Unbounded, system-ui, sans-serif";
-    for (const l of lines) {
-      const m = ctx.measureText ? ctx.measureText(l) : null, w = m && m.width || 0;
-      if (w > W - 40) {
-        fs = Math.min(fs, size * (W - 40) / w);
+    let fontSize = size;
+    ctx.font = "500 " + fontSize + "px Unbounded, system-ui, sans-serif";
+    for (const line of lines) {
+      const metrics = ctx.measureText ? ctx.measureText(line) : null, width = metrics && metrics.width || 0;
+      if (width > W - 40) {
+        fontSize = Math.min(fontSize, size * (W - 40) / width);
       }
     }
-    ctx.font = "500 " + fs + "px Unbounded, system-ui, sans-serif";
-    lines.forEach((l, i) => ctx.fillText(l, CX, y + (i - (lines.length - 1) / 2) * fs * 1.4));
+    ctx.font = "500 " + fontSize + "px Unbounded, system-ui, sans-serif";
+    lines.forEach(
+      (line, i) => ctx.fillText(line, CX, y + (i - (lines.length - 1) / 2) * fontSize * 1.4)
+    );
     ctx.globalAlpha = 1;
   }
   function renderIntro() {
-    const z = ZONES[0], b = bhPos(), sk = sunK(), dk = diskK();
+    const zone = ZONES[0], holePos = getHolePosition(), sunProgress = getSunProgress(), diskProgress = getDiskProgress();
     ctx.save();
-    ctx.fillStyle = z.bg;
+    ctx.fillStyle = zone.bg;
     ctx.fillRect(0, 0, W, H);
     if (effects.shake > 0) {
       ctx.translate((Math.random() - 0.5) * effects.shake, (Math.random() - 0.5) * effects.shake);
     }
-    const sr = Math.max(W, H) * 0.62;
-    for (const s of stars) {
-      const zw = introZoomK(), warp = Math.sin(Math.PI * zw);
-      const a = s.a + time.t * 0.015, rad = s.r * sr * (1 + zw * 0.6), x = CX + Math.cos(a) * rad, y = CY + Math.sin(a) * rad;
+    const starFieldRadius = Math.max(W, H) * 0.62;
+    for (const star of stars) {
+      const zoom = getZoomProgress(), warp = Math.sin(Math.PI * zoom);
+      const angle = star.a + time.t * 0.015, radius = star.r * starFieldRadius * (1 + zoom * 0.6), x = CX + Math.cos(angle) * radius, y = CY + Math.sin(angle) * radius;
       if (warp > 0.05) {
-        const r2 = rad * (1 - 0.12 * warp);
+        const trailRadius = radius * (1 - 0.12 * warp);
         ctx.globalAlpha = 0.35 * warp;
         ctx.strokeStyle = BONE;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(CX + Math.cos(a) * r2, CY + Math.sin(a) * r2);
+        ctx.moveTo(CX + Math.cos(angle) * trailRadius, CY + Math.sin(angle) * trailRadius);
         ctx.lineTo(x, y);
         ctx.stroke();
       }
-      ctx.globalAlpha = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + s.tw));
+      ctx.globalAlpha = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + star.tw));
       ctx.fillStyle = BONE;
-      ctx.fillRect(x, y, s.s * 0.8, s.s * 0.8);
+      ctx.fillRect(x, y, star.s * 0.8, star.s * 0.8);
     }
     ctx.strokeStyle = BONE;
     ctx.lineWidth = 1;
-    for (const p of ip) {
-      if (p.done) {
+    for (const planet of introPlanets) {
+      if (planet.done) {
         continue;
       }
-      if (p.earth) {
-        ctx.globalAlpha = 0.18 + (0.82 - 0.18) * introZoomK();
-        ctx.lineWidth = 1 + introZoomK();
+      if (planet.earth) {
+        ctx.globalAlpha = 0.18 + (0.82 - 0.18) * getZoomProgress();
+        ctx.lineWidth = 1 + getZoomProgress();
         ctx.beginPath();
-        ctx.arc(CX, CY, p.rr * SI * zoomF(), 0, Math.PI * 2);
+        ctx.arc(CX, CY, planet.rr * introScale * getZoomFactor(), 0, Math.PI * 2);
         ctx.stroke();
         ctx.lineWidth = 1;
         continue;
       }
-      ctx.globalAlpha = 0.09 * (p.eatAt != null && introT >= p.eatAt ? 1 - p.ph : 1) * (1 - introZoomK());
+      ctx.globalAlpha = 0.09 * (planet.eatAt != null && introTime >= planet.eatAt ? 1 - planet.ph : 1) * (1 - getZoomProgress());
       ctx.beginPath();
-      ctx.arc(CX, CY, p.r * SI, 0, Math.PI * 2);
+      ctx.arc(CX, CY, planet.r * introScale, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    if (sk < 1) {
-      const sR = 20 * Math.pow(1 - sk, 0.7) * SI, sx = CX + b.x * sk * 0.5 * SI, sy = CY + b.y * sk * 0.5 * SI;
+    if (sunProgress < 1) {
+      const sunRadius = 20 * Math.pow(1 - sunProgress, 0.7) * introScale, sunX = CX + holePos.x * sunProgress * 0.5 * introScale, sunY = CY + holePos.y * sunProgress * 0.5 * introScale;
       ctx.save();
-      ctx.translate(sx, sy);
-      if (sk > 0) {
-        ctx.rotate(Math.atan2(CY + b.y * SI - sy, CX + b.x * SI - sx));
-        ctx.scale(1 + 1.4 * sk, 1 - 0.45 * sk);
+      ctx.translate(sunX, sunY);
+      if (sunProgress > 0) {
+        ctx.rotate(
+          Math.atan2(CY + holePos.y * introScale - sunY, CX + holePos.x * introScale - sunX)
+        );
+        ctx.scale(1 + 1.4 * sunProgress, 1 - 0.45 * sunProgress);
       }
-      const g = ctx.createRadialGradient(0, 0, sR * 0.3, 0, 0, sR * 3);
-      g.addColorStop(0, "rgba(255,200,90,.5)");
-      g.addColorStop(1, "rgba(255,160,60,0)");
-      ctx.fillStyle = g;
+      const glow = ctx.createRadialGradient(0, 0, sunRadius * 0.3, 0, 0, sunRadius * 3);
+      glow.addColorStop(0, "rgba(255,200,90,.5)");
+      glow.addColorStop(1, "rgba(255,160,60,0)");
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(0, 0, sR * 3, 0, Math.PI * 2);
+      ctx.arc(0, 0, sunRadius * 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#ffd36b";
       ctx.beginPath();
-      ctx.arc(0, 0, sR, 0, Math.PI * 2);
+      ctx.arc(0, 0, sunRadius, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#fff3cf";
       ctx.beginPath();
-      ctx.arc(0, 0, sR * 0.55, 0, Math.PI * 2);
+      ctx.arc(0, 0, sunRadius * 0.55, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
-    if (introT >= T_ENTER) {
-      const zf = zoomF(), hx = CX + b.x * SI * zf, hy = CY + b.y * SI * zf, hR = bhRadius() * SI * zf * (1 + effects.pulse * 0.06);
-      if (dk > 0) {
-        ctx.globalAlpha = dk;
-        const g = ctx.createRadialGradient(hx, hy, hR * 0.9, hx, hy, hR * 2.6);
-        g.addColorStop(0, rgba(z.s2, 0.42));
-        g.addColorStop(0.35, rgba(z.s2, 0.1));
-        g.addColorStop(1, rgba(z.s2, 0));
-        ctx.fillStyle = g;
+    if (introTime >= ENTER_TIME) {
+      const zoomFactor = getZoomFactor(), holeX = CX + holePos.x * introScale * zoomFactor, holeY = CY + holePos.y * introScale * zoomFactor, holeRadius = getHoleRadius() * introScale * zoomFactor * (1 + effects.pulse * 0.06);
+      if (diskProgress > 0) {
+        ctx.globalAlpha = diskProgress;
+        const glow = ctx.createRadialGradient(
+          holeX,
+          holeY,
+          holeRadius * 0.9,
+          holeX,
+          holeY,
+          holeRadius * 2.6
+        );
+        glow.addColorStop(0, rgba(zone.s2, 0.42));
+        glow.addColorStop(0.35, rgba(zone.s2, 0.1));
+        glow.addColorStop(1, rgba(zone.s2, 0));
+        ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(hx, hy, hR * 2.6, 0, Math.PI * 2);
+        ctx.arc(holeX, holeY, holeRadius * 2.6, 0, Math.PI * 2);
         ctx.fill();
-        bhDiskK(hx, hy, hR, 0.96, 1.06, 1.6, 0, Math.PI * 2, dk);
+        bhDiskK(holeX, holeY, holeRadius, 0.96, 1.06, 1.6, 0, Math.PI * 2, diskProgress);
       }
-      ctx.globalAlpha = 0.18 * (1 - dk);
+      ctx.globalAlpha = 0.18 * (1 - diskProgress);
       ctx.strokeStyle = BONE;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(hx, hy, hR * 1.8, 0, Math.PI * 2);
+      ctx.arc(holeX, holeY, holeRadius * 1.8, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.fillStyle = "#000";
       ctx.beginPath();
-      ctx.arc(hx, hy, hR, 0, Math.PI * 2);
+      ctx.arc(holeX, holeY, holeRadius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = dk > 0.5 ? z.s1 : BONE;
-      ctx.globalAlpha = 0.55 + 0.45 * dk;
+      ctx.strokeStyle = diskProgress > 0.5 ? zone.s1 : BONE;
+      ctx.globalAlpha = 0.55 + 0.45 * diskProgress;
       ctx.lineWidth = 1.4 + effects.holeFlare * 6;
-      ctx.shadowColor = z.s2;
-      ctx.shadowBlur = dk * (16 + effects.holeFlare * 40);
+      ctx.shadowColor = zone.s2;
+      ctx.shadowBlur = diskProgress * (16 + effects.holeFlare * 40);
       ctx.beginPath();
-      ctx.arc(hx, hy, hR * 1.01, 0, Math.PI * 2);
+      ctx.arc(holeX, holeY, holeRadius * 1.01, 0, Math.PI * 2);
       ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
     }
-    const zk2 = introZoomK();
-    if (zk2 > 0) {
-      const ra = [0.9, 0.47, 0.08, 0.04, 0.02];
-      for (let k = 1; k < 5; k++) {
-        ctx.globalAlpha = zk2 * ra[k];
+    const zoomProgress = getZoomProgress();
+    if (zoomProgress > 0) {
+      const ringAlphas = [0.9, 0.47, 0.08, 0.04, 0.02];
+      for (let ring = 1; ring < 5; ring++) {
+        ctx.globalAlpha = zoomProgress * ringAlphas[ring];
         ctx.strokeStyle = BONE;
-        ctx.lineWidth = k === 0 ? 2 : 1;
+        ctx.lineWidth = ring === 0 ? 2 : 1;
         ctx.beginPath();
-        ctx.arc(CX, CY, rr(k) * S, 0, Math.PI * 2);
+        ctx.arc(CX, CY, rr(ring) * S, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
-    for (const p of ip) {
-      if (p.done) {
+    for (const planet of introPlanets) {
+      if (planet.done) {
         continue;
       }
-      let pa = p.a, pr = p.rr * SI, ps = Math.max(2, p.s * SI);
-      if (p.earth) {
-        pr *= zoomF();
-        ps = ps + (PR * S * 1.15 - ps) * zk2;
+      let angle = planet.a, orbitRadius = planet.rr * introScale, planetSize = Math.max(2, planet.s * introScale);
+      if (planet.earth) {
+        orbitRadius *= getZoomFactor();
+        planetSize = planetSize + (PR * S * 1.15 - planetSize) * zoomProgress;
       }
-      const x = CX + Math.cos(pa) * pr, y = CY + Math.sin(pa) * pr;
-      let jx = 0, jy = 0;
-      if (p.earth && introT > T_EARTH && !reduceMotion) {
-        const k = Math.min((introT - T_EARTH) / 6, 1) * (1 - zk2);
-        jx = (Math.random() - 0.5) * 2.5 * k;
-        jy = (Math.random() - 0.5) * 2.5 * k;
+      const x = CX + Math.cos(angle) * orbitRadius, y = CY + Math.sin(angle) * orbitRadius;
+      let jitterX = 0, jitterY = 0;
+      if (planet.earth && introTime > EARTH_PULL_TIME && !reduceMotion) {
+        const jitter = Math.min((introTime - EARTH_PULL_TIME) / 6, 1) * (1 - zoomProgress);
+        jitterX = (Math.random() - 0.5) * 2.5 * jitter;
+        jitterY = (Math.random() - 0.5) * 2.5 * jitter;
       }
-      drawPlanet(p, x + jx, y + jy, ps, p.ph);
-      if (p.ph > 0 && p.ph < 0.85) {
-        ctx.globalAlpha = 1 - p.ph / 0.85;
+      drawIntroPlanet(planet, x + jitterX, y + jitterY, planetSize, planet.ph);
+      if (planet.ph > 0 && planet.ph < 0.85) {
+        ctx.globalAlpha = 1 - planet.ph / 0.85;
         ctx.fillStyle = BONE;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.font = "500 12px Unbounded, system-ui, sans-serif";
         ctx.fillText(
-          p.n,
-          CX + Math.cos(p.a) * p.r * SI,
-          CY + Math.sin(p.a) * p.r * SI - p.s * SI - 14
+          planet.n,
+          CX + Math.cos(planet.a) * planet.r * introScale,
+          CY + Math.sin(planet.a) * planet.r * introScale - planet.s * introScale - 14
         );
         ctx.globalAlpha = 1;
       }
     }
-    for (const q of iparts) {
-      ctx.globalAlpha = clamp(q.life, 0, 1) * (1 - zk2);
-      ctx.fillStyle = q.col;
-      ctx.fillRect(CX + q.x * SI - q.s / 2, CY + q.y * SI - q.s / 2, q.s, q.s);
+    for (const particle of introParticles) {
+      ctx.globalAlpha = clamp(particle.life, 0, 1) * (1 - zoomProgress);
+      ctx.fillStyle = particle.col;
+      ctx.fillRect(
+        CX + particle.x * introScale - particle.s / 2,
+        CY + particle.y * introScale - particle.s / 2,
+        particle.s,
+        particle.s
+      );
     }
     ctx.globalAlpha = 1;
-    const ty = Math.max(70, CY - 236 * SI);
-    caption("Nuestro sistema solar.", 0.4, 2.2, 16, ty);
-    caption("Un agujero negro errante\nentró al sistema solar.", 2.3, 4.3, 15, ty);
-    caption("Se tragó al Sol.", 4.4, 6.1, 16, ty);
-    caption("Luego vino por los planetas.", 6.3, 8, 15, ty);
-    caption("Solo queda la Tierra.", 12.2, 13.7, 16, ty);
-    caption("Escapa.", 13.7, 15, 30, ty);
-    if (state === "intro" && zk2 === 0) {
+    const captionY = Math.max(70, CY - 236 * introScale);
+    drawCaption("Nuestro sistema solar.", 0.4, 2.2, 16, captionY);
+    drawCaption("Un agujero negro errante\nentró al sistema solar.", 2.3, 4.3, 15, captionY);
+    drawCaption("Se tragó al Sol.", 4.4, 6.1, 16, captionY);
+    drawCaption("Luego vino por los planetas.", 6.3, 8, 15, captionY);
+    drawCaption("Solo queda la Tierra.", 12.2, 13.7, 16, captionY);
+    drawCaption("Escapa.", 13.7, 15, 30, captionY);
+    if (state === "intro" && zoomProgress === 0) {
       ctx.globalAlpha = 0.45;
       ctx.fillStyle = BONE;
       ctx.font = "300 12px Unbounded, system-ui, sans-serif";
@@ -15854,12 +15877,12 @@ const CHEV_R =
   }
   function initIntro() {
     registerScreen("intro", startIntro);
-    introSetup();
+    resetIntro();
     try {
       setDoblesHechos(parseInt(localStorage.getItem("orbita_p1_dobles") || "0", 10) || 0);
     } catch (e) {
     }
-    EARTH_W = 0.9 * Math.pow(60 / 84, 1.5);
+    EARTH_ANGULAR_SPEED = 0.9 * Math.pow(60 / 84, 1.5);
   }
 
   // src/js/screens/splash.js
