@@ -20,28 +20,28 @@ let scanApplyAt = 0;
  * Cómo se siente una característica en el juego: una palabra y su efecto (los números reales
  * van debajo).
  *
- * @param {string} k Característica: 'size' (tamaño), 'vel' (velocidad) o 'res' (resistencia).
- * @param {number} v Diferencia con la Tierra, en porcentaje.
+ * @param {string} stat Característica: 'size' (tamaño), 'vel' (velocidad) o 'res' (resistencia).
+ * @param {number} percent Diferencia con la Tierra, en porcentaje.
  * @returns {string[]} [palabra, efecto].
  */
-function statWords(k, v) {
-  if (k === 'size') {
-    return v <= -10
+function statWords(stat, percent) {
+  if (stat === 'size') {
+    return percent <= -10
       ? ['Pequeño', 'pasa fácil por los huecos']
-      : v >= 10
+      : percent >= 10
         ? ['Grande', 'más difícil de esquivar']
         : ['Normal', 'como la Tierra'];
   }
-  if (k === 'vel') {
-    return v <= -10
+  if (stat === 'vel') {
+    return percent <= -10
       ? ['Lento', 'salta flotando']
-      : v >= 5
+      : percent >= 5
         ? ['Rápido', 'salta al instante']
         : ['Normal', 'como la Tierra'];
   }
-  return v <= -30
+  return percent <= -30
     ? ['Frágil', 'el agujero negro lo alcanza antes']
-    : v <= -8
+    : percent <= -8
       ? ['Algo frágil', 'aguanta un poco menos']
       : ['Firme', 'aguanta cerca del agujero negro'];
 }
@@ -50,34 +50,38 @@ const STAT_ROWS = [
   [
     'size',
     'Tamaño',
-    v =>
-      v <= -10
+    percent =>
+      percent <= -10
         ? 'Pequeño: pasa fácil por los huecos'
-        : v >= 10
+        : percent >= 10
           ? 'Grande: más difícil de esquivar'
           : 'Como la Tierra',
-    P => 'Diámetro real: ' + P.d,
-    v => v < 0,
+    planet => 'Diámetro real: ' + planet.d,
+    percent => percent < 0,
   ],
   [
     'vel',
     'Velocidad',
-    v =>
-      v <= -10 ? 'Lento: salta flotando' : v >= 5 ? 'Rápido: salta al instante' : 'Salto normal',
-    P => 'Velocidad en su órbita: ' + P.v,
-    v => v > 0,
+    percent =>
+      percent <= -10
+        ? 'Lento: salta flotando'
+        : percent >= 5
+          ? 'Rápido: salta al instante'
+          : 'Salto normal',
+    planet => 'Velocidad en su órbita: ' + planet.v,
+    percent => percent > 0,
   ],
   [
     'res',
     'Resistencia',
-    v =>
-      v <= -30
+    percent =>
+      percent <= -30
         ? 'Frágil: el agujero negro lo alcanza antes'
-        : v <= -8
+        : percent <= -8
           ? 'Algo frágil'
           : 'Firme cerca del agujero negro',
-    P => 'Densidad real: ' + P.rho,
-    v => v > 0,
+    planet => 'Densidad real: ' + planet.rho,
+    percent => percent > 0,
   ],
 ];
 /**
@@ -88,17 +92,17 @@ function applyScanBars() {
   if (!elPl || !elPl.querySelectorAll || !elPl.querySelector) {
     return;
   }
-  elPl.querySelectorAll('.sbar i').forEach(i => {
-    const v = Math.max(-50, Math.min(50, Number(i.dataset.v)));
-    i.style.width = Math.abs(v) + '%';
-    i.style.left = (v >= 0 ? 50 : 50 - Math.abs(v)) + '%';
+  elPl.querySelectorAll('.sbar i').forEach(bar => {
+    const percent = Math.max(-50, Math.min(50, Number(bar.dataset.v)));
+    bar.style.width = Math.abs(percent) + '%';
+    bar.style.left = (percent >= 0 ? 50 : 50 - Math.abs(percent)) + '%';
   });
-  elPl.querySelectorAll('.spips i').forEach(i => {
-    i.style.opacity = '1';
+  elPl.querySelectorAll('.spips i').forEach(pip => {
+    pip.style.opacity = '1';
   });
-  const pw = elPl.querySelector('.spower');
-  if (pw) {
-    setTimeout(() => pw.classList.add('on'), 650);
+  const powerCard = elPl.querySelector('.spower');
+  if (powerCard) {
+    setTimeout(() => powerCard.classList.add('on'), 650);
   }
 }
 /** Sonido del escáner: un barrido que sube y un arpegio corto. */
@@ -107,37 +111,37 @@ function uiScan() {
     return;
   }
   try {
-    const n = AC.currentTime,
+    const now = AC.currentTime,
       out = uiOut();
-    const o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(140, n);
-    o.frequency.exponentialRampToValueAtTime(1300, n + 0.7);
-    g.gain.setValueAtTime(0.0001, n);
-    g.gain.exponentialRampToValueAtTime(0.06, n + 0.35);
-    g.gain.exponentialRampToValueAtTime(0.0001, n + 0.75);
-    o.connect(g);
-    g.connect(out);
-    o.start(n);
-    o.stop(n + 0.8);
-    [0, 3, 7, 12].forEach((sm, i) =>
-      uiTone(ROOT * 2 * Math.pow(2, sm / 12), n + 0.75 + i * 0.15, 0.6, 0.035),
+    const osc = AC.createOscillator(),
+      gainNode = AC.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(1300, now + 0.7);
+    gainNode.gain.setValueAtTime(0.0001, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.06, now + 0.35);
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+    osc.connect(gainNode);
+    gainNode.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.8);
+    [0, 3, 7, 12].forEach((semitone, i) =>
+      uiTone(ROOT * 2 * Math.pow(2, semitone / 12), now + 0.75 + i * 0.15, 0.6, 0.035),
     );
   } catch (e) {}
 }
 /**
  * Empieza o termina el escaneo del planeta.
  *
- * @param {boolean} on Escanear o dejar de escanear.
+ * @param {boolean} isScanning Escanear o dejar de escanear.
  */
-function setScan(on) {
-  scanOn = on;
+function setScan(isScanning) {
+  scanOn = isScanning;
   scanLineT = 0;
   if (elPl) {
-    elPl.classList.toggle('scanning', on);
+    elPl.classList.toggle('scanning', isScanning);
   }
-  if (on) {
+  if (isScanning) {
     uiScan();
     scanApplyAt = performance.now() + 650;
   }
