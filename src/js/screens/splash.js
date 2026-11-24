@@ -27,7 +27,7 @@ import {
 const SPLASH_END = 10;
 let splashT = 0;
 let splashBus = null;
-let sflared = false;
+let hasFlared = false;
 
 /**
  * Programa todo el sonido de la presentación de una vez: un rumor que crece, las letras como
@@ -38,84 +38,92 @@ function splashSounds() {
     return;
   }
   try {
-    const n = AC.currentTime + 0.05;
+    const now = AC.currentTime + 0.05;
     splashBus = AC.createGain();
     splashBus.gain.value = 0.9;
     splashBus.connect(master);
-    const osc = (type, f0, f1, t0, dur, peak, att) => {
-      const o = AC.createOscillator(),
-        g = AC.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(f0, t0);
-      if (f1) {
-        o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    const playTone = (type, startFreq, endFreq, startTime, duration, peak, attack) => {
+      const oscillator = AC.createOscillator(),
+        gain = AC.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(startFreq, startTime);
+      if (endFreq) {
+        oscillator.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
       }
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(peak, t0 + att);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g);
-      g.connect(splashBus);
-      o.start(t0);
-      o.stop(t0 + dur + 0.05);
-      return o;
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(peak, startTime + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+      oscillator.connect(gain);
+      gain.connect(splashBus);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration + 0.05);
+      return oscillator;
     };
-    osc('sine', 38, 58, n, 6, 0.35, 2.5); // rumor grave
+    playTone('sine', 38, 58, now, 6, 0.35, 2.5); // rumor grave
     // Barrido de ruido que sube.
-    const src = AC.createBufferSource();
-    src.buffer = NOISE;
-    const f = AC.createBiquadFilter();
-    f.type = 'bandpass';
-    f.Q.value = 1.1;
-    f.frequency.setValueAtTime(200, n + 3);
-    f.frequency.exponentialRampToValueAtTime(6000, n + 5.5);
-    const g = AC.createGain();
-    g.gain.setValueAtTime(0.0001, n + 3);
-    g.gain.exponentialRampToValueAtTime(0.28, n + 5.45);
-    g.gain.exponentialRampToValueAtTime(0.0001, n + 5.6);
-    src.connect(f);
-    f.connect(g);
-    g.connect(splashBus);
-    src.start(n + 3);
-    src.stop(n + 5.7);
+    const noiseSource = AC.createBufferSource();
+    noiseSource.buffer = NOISE;
+    const filter = AC.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.1;
+    filter.frequency.setValueAtTime(200, now + 3);
+    filter.frequency.exponentialRampToValueAtTime(6000, now + 5.5);
+    const noiseGain = AC.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, now + 3);
+    noiseGain.gain.exponentialRampToValueAtTime(0.28, now + 5.45);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 5.6);
+    noiseSource.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(splashBus);
+    noiseSource.start(now + 3);
+    noiseSource.stop(now + 5.7);
     // Una nota por letra (escala pentatónica menor).
-    [0, 3, 5, 7, 10].forEach((s, i) =>
-      osc('triangle', ROOT * Math.pow(2, s / 12), 0, n + 4 + i * 0.22, 0.7, 0.12, 0.005),
+    [0, 3, 5, 7, 10].forEach((semitone, i) =>
+      playTone(
+        'triangle',
+        ROOT * Math.pow(2, semitone / 12),
+        0,
+        now + 4 + i * 0.22,
+        0.7,
+        0.12,
+        0.005,
+      ),
     );
     // la Tierra cae en el acento
-    osc('sine', ROOT * 2 * Math.pow(2, 7 / 12), 0, n + 5.3, 1.4, 0.1, 0.004);
-    osc('sine', 72, 38, n + 5.5, 1.6, 0.9, 0.005); // golpe
-    noiseHit(n + 5.5, 1.6, 'highpass', 3000, 0.35, splashBus);
+    playTone('sine', ROOT * 2 * Math.pow(2, 7 / 12), 0, now + 5.3, 1.4, 0.1, 0.004);
+    playTone('sine', 72, 38, now + 5.5, 1.6, 0.9, 0.005); // golpe
+    noiseHit(now + 5.5, 1.6, 'highpass', 3000, 0.35, splashBus);
     // Acorde final: cada nota con dos osciladores desafinados para que suene ancho.
-    for (const s of [0, 3, 7, 12]) {
-      for (const det of [-7, 7]) {
-        const o = AC.createOscillator(),
-          gg = AC.createGain(),
-          lp = AC.createBiquadFilter();
-        o.type = 'sawtooth';
-        o.frequency.value = (ROOT / 2) * Math.pow(2, s / 12);
-        o.detune.value = det;
-        lp.type = 'lowpass';
-        lp.frequency.value = 1300;
-        gg.gain.setValueAtTime(0.0001, n + 5.5);
-        gg.gain.exponentialRampToValueAtTime(0.035, n + 5.6);
-        gg.gain.exponentialRampToValueAtTime(0.0001, n + 9.5);
-        o.connect(lp);
-        lp.connect(gg);
-        gg.connect(splashBus);
-        o.start(n + 5.5);
-        o.stop(n + 9.6);
+    for (const semitone of [0, 3, 7, 12]) {
+      for (const detune of [-7, 7]) {
+        const oscillator = AC.createOscillator(),
+          voiceGain = AC.createGain(),
+          lowpass = AC.createBiquadFilter();
+        oscillator.type = 'sawtooth';
+        oscillator.frequency.value = (ROOT / 2) * Math.pow(2, semitone / 12);
+        oscillator.detune.value = detune;
+        lowpass.type = 'lowpass';
+        lowpass.frequency.value = 1300;
+        voiceGain.gain.setValueAtTime(0.0001, now + 5.5);
+        voiceGain.gain.exponentialRampToValueAtTime(0.035, now + 5.6);
+        voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 9.5);
+        oscillator.connect(lowpass);
+        lowpass.connect(voiceGain);
+        voiceGain.connect(splashBus);
+        oscillator.start(now + 5.5);
+        oscillator.stop(now + 9.6);
       }
     }
     // Campanas.
-    osc('sine', ROOT * 4, 0, n + 5.55, 2.8, 0.07, 0.005);
-    osc('sine', ROOT * 4 * Math.pow(2, 7 / 12), 0, n + 5.6, 2.6, 0.05, 0.005);
+    playTone('sine', ROOT * 4, 0, now + 5.55, 2.8, 0.07, 0.005);
+    playTone('sine', ROOT * 4 * Math.pow(2, 7 / 12), 0, now + 5.6, 2.6, 0.05, 0.005);
   } catch (e) {}
 }
 /** Empieza la presentación: oculta el panel y el HUD y lanza su sonido. */
 function startSplash() {
   setState('splash');
   splashT = 0;
-  sflared = false;
+  hasFlared = false;
   setSfl(0);
   elPanel.classList.add('hide');
   elHud.style.opacity = 0;
@@ -125,10 +133,10 @@ function startSplash() {
 function skipSplash() {
   if (splashBus && AC) {
     try {
-      const n = AC.currentTime;
-      splashBus.gain.cancelScheduledValues(n);
-      splashBus.gain.setValueAtTime(splashBus.gain.value, n);
-      splashBus.gain.exponentialRampToValueAtTime(0.0001, n + 0.25);
+      const now = AC.currentTime;
+      splashBus.gain.cancelScheduledValues(now);
+      splashBus.gain.setValueAtTime(splashBus.gain.value, now);
+      splashBus.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
     } catch (e) {}
   }
   afterSplash();
@@ -145,8 +153,8 @@ function updateSplash(dt) {
   }
   setFlash(Math.max(0, effects.flash - dt * 2));
   setSfl(Math.max(0, sfl - dt * 1.3));
-  if (state === 'splash' && !sflared && splashT >= 5.5) {
-    sflared = true;
+  if (state === 'splash' && !hasFlared && splashT >= 5.5) {
+    hasFlared = true;
     setFlash(0.35);
     setSfl(1);
     buzz([30, 40, 80]);
@@ -160,81 +168,86 @@ function updateSplash(dt) {
  * se encoge hasta la Ó, salen las letras y la Tierra, y al final todo se funde a negro.
  */
 function renderSplash() {
-  const T = splashT;
+  const elapsed = splashT;
   ctx.save();
   ctx.fillStyle = '#05060c';
   ctx.fillRect(0, 0, W, H);
-  const sr = Math.max(W, H) * 0.62;
-  for (const s of stars) {
-    const x = CX + Math.cos(s.a + time.t * 0.004) * s.r * sr,
-      y = CY + Math.sin(s.a + time.t * 0.004) * s.r * sr;
-    ctx.globalAlpha = 0.1 + 0.2 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + s.tw));
+  const skyRadius = Math.max(W, H) * 0.62;
+  for (const star of stars) {
+    const x = CX + Math.cos(star.a + time.t * 0.004) * star.r * skyRadius,
+      y = CY + Math.sin(star.a + time.t * 0.004) * star.r * skyRadius;
+    ctx.globalAlpha = 0.1 + 0.2 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + star.tw));
     ctx.fillStyle = BONE;
-    ctx.fillRect(x, y, s.s * 0.8, s.s * 0.8);
+    ctx.fillRect(x, y, star.s * 0.8, star.s * 0.8);
   }
   ctx.globalAlpha = 1;
-  const fs = Math.min(54, W * 0.11),
-    Rf = fs * LOGO.r,
+  const fontSize = Math.min(54, W * 0.11),
+    finalRadius = fontSize * LOGO.r,
     word = 'RBITA',
-    ls = fs * LOGO.track;
+    letterSpacing = fontSize * LOGO.track;
   ctx.font =
-    LOGO.weight + ' ' + fs + 'px ' + (splashFont ? 'Unbounded' : 'system-ui') + ', sans-serif';
-  const mw = s => {
-    const m = ctx.measureText(s);
-    return (m && m.width) || s.length * fs * 0.8;
+    LOGO.weight +
+    ' ' +
+    fontSize +
+    'px ' +
+    (splashFont ? 'Unbounded' : 'system-ui') +
+    ', sans-serif';
+  const measureWidth = text => {
+    const metrics = ctx.measureText(text);
+    return (metrics && metrics.width) || text.length * fontSize * 0.8;
   };
-  const tw = mw(word) + ls * (word.length - 1),
-    total = Rf * LOGO.disk + Rf * LOGO.txt + tw,
-    fx = (W - total) / 2 + Rf * LOGO.disk,
-    fy = H * 0.45;
-  const Rs = Math.min(W, H) * 0.17,
-    u = easeIO2(clamp((T - 3.3) / 2.2, 0, 1));
-  const R =
-    Rs * (0.94 + 0.06 * clamp(T / 3.3, 0, 1)) +
-    (Rf - Rs * (0.94 + 0.06 * clamp(T / 3.3, 0, 1))) * u;
-  const cx = W / 2 + (fx - W / 2) * u,
-    cy = fy,
-    a = 1,
-    dim = state === 'pretitle' ? 0.5 : 0.5 * (1 - clamp(T / 1.2, 0, 1));
-  const g = ctx.createRadialGradient(cx, cy, R, cx, cy, R * 4.5);
-  g.addColorStop(0, 'rgba(255,100,28,' + 0.2 * a + ')');
-  g.addColorStop(1, 'rgba(255,100,28,0)');
-  ctx.fillStyle = g;
+  const wordWidth = measureWidth(word) + letterSpacing * (word.length - 1),
+    totalWidth = finalRadius * LOGO.disk + finalRadius * LOGO.txt + wordWidth,
+    finalX = (W - totalWidth) / 2 + finalRadius * LOGO.disk,
+    finalY = H * 0.45;
+  const startRadius = Math.min(W, H) * 0.17,
+    progress = easeIO2(clamp((elapsed - 3.3) / 2.2, 0, 1));
+  const radius =
+    startRadius * (0.94 + 0.06 * clamp(elapsed / 3.3, 0, 1)) +
+    (finalRadius - startRadius * (0.94 + 0.06 * clamp(elapsed / 3.3, 0, 1))) * progress;
+  const cx = W / 2 + (finalX - W / 2) * progress,
+    cy = finalY,
+    alpha = 1,
+    dimAlpha = state === 'pretitle' ? 0.5 : 0.5 * (1 - clamp(elapsed / 1.2, 0, 1));
+  const glow = ctx.createRadialGradient(cx, cy, radius, cx, cy, radius * 4.5);
+  glow.addColorStop(0, 'rgba(255,100,28,' + 0.2 * alpha + ')');
+  glow.addColorStop(1, 'rgba(255,100,28,0)');
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
-  const df = BR1 + (LOGO.disk - BR1) * u; // el disco se acorta al convertirse en la O
-  bhDisk(cx, cy, R, Math.PI - 0.03, Math.PI * 2 + 0.03, a, df);
-  bhCore(cx, cy, R, a);
-  bhDisk(cx, cy, R, 0, Math.PI, a, df);
-  if (dim > 0) {
-    ctx.globalAlpha = dim;
+  const diskOuter = BR1 + (LOGO.disk - BR1) * progress; // el disco se acorta al convertirse en la O
+  bhDisk(cx, cy, radius, Math.PI - 0.03, Math.PI * 2 + 0.03, alpha, diskOuter);
+  bhCore(cx, cy, radius, alpha);
+  bhDisk(cx, cy, radius, 0, Math.PI, alpha, diskOuter);
+  if (dimAlpha > 0) {
+    ctx.globalAlpha = dimAlpha;
     ctx.fillStyle = '#05060c';
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
   }
   // letras una por una, por delante del disco (el disco pasa por detrás de la R)
-  const tx = cx + R * LOGO.txt,
-    base = cy + fs * 0.36;
+  const textX = cx + radius * LOGO.txt,
+    baseline = cy + fontSize * 0.36;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.lineJoin = 'round';
   for (let i = 0; i < word.length; i++) {
-    const la = clamp((T - (4 + i * 0.22)) / 0.32, 0, 1);
-    if (la <= 0) {
+    const letterAlpha = clamp((elapsed - (4 + i * 0.22)) / 0.32, 0, 1);
+    if (letterAlpha <= 0) {
       continue;
     }
-    const lx = tx + mw(word.slice(0, i)) + ls * i,
-      ly = base + (1 - easeIO2(la)) * 14;
-    ctx.globalAlpha = la;
+    const letterX = textX + measureWidth(word.slice(0, i)) + letterSpacing * i,
+      letterY = baseline + (1 - easeIO2(letterAlpha)) * 14;
+    ctx.globalAlpha = letterAlpha;
     ctx.fillStyle = BONE;
-    ctx.fillText(word[i], lx, ly);
+    ctx.fillText(word[i], letterX, letterY);
   }
   ctx.globalAlpha = 1;
   // la Tierra sale disparada del agujero negro y se convierte en el acento
-  if (T > 4.95) {
-    const p = clamp((T - 4.95) / 0.45, 0, 1);
-    drawAccent(cx, cy, R, 1 - Math.pow(1 - p, 3));
+  if (elapsed > 4.95) {
+    const accentProgress = clamp((elapsed - 4.95) / 0.45, 0, 1);
+    drawAccent(cx, cy, radius, 1 - Math.pow(1 - accentProgress, 3));
   }
-  if (state === 'splash' && T > 0.8 && T < 9) {
+  if (state === 'splash' && elapsed > 0.8 && elapsed < 9) {
     ctx.globalAlpha = 0.35;
     ctx.fillStyle = BONE;
     ctx.font = '300 12px Unbounded, system-ui, sans-serif';
@@ -242,8 +255,8 @@ function renderSplash() {
     ctx.fillText('Toca para saltar', CX, H - 34);
     ctx.globalAlpha = 1;
   }
-  if (T > 9.2) {
-    ctx.globalAlpha = clamp((T - 9.2) / 0.8, 0, 1);
+  if (elapsed > 9.2) {
+    ctx.globalAlpha = clamp((elapsed - 9.2) / 0.8, 0, 1);
     ctx.fillStyle = '#05060c';
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
