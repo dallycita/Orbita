@@ -14,14 +14,14 @@ import { elLv } from '../core/dom.js';
 
 // Una sola escena WebGL a pantalla completa: al deslizar, mezcla las dos galaxias vecinas y cada
 // una se mueve con su tarjeta.
-const LVGL = (() => {
+const levelsGL = (() => {
   let gl = null,
-    cv = null,
-    prog = null,
-    U = {},
-    failed = false,
-    buf = null;
-  const FS = `
+    canvas = null,
+    program = null,
+    uniforms = {},
+    hasFailed = false,
+    buffer = null;
+  const FRAGMENT_SHADER = `
   precision highp float;
   uniform vec2 uRes; uniform float uT, uKA, uKB, uMix; uniform vec2 uCA, uCB; uniform float uS;
   float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
@@ -166,100 +166,101 @@ const LVGL = (() => {
    * @returns {boolean} true si WebGL está disponible.
    */
   function init() {
-    if (gl || failed) {
+    if (gl || hasFailed) {
       return !!gl;
     }
     try {
-      cv = document.createElement('canvas');
+      canvas = document.createElement('canvas');
       gl =
-        cv.getContext && cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: false });
+        canvas.getContext &&
+        canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false });
       if (!gl || !gl.createShader) {
         gl = null;
-        failed = true;
+        hasFailed = true;
         return false;
       }
-      const sh = (ty, src) => {
-        const s = gl.createShader(ty);
-        gl.shaderSource(s, src);
-        gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-          console.warn(gl.getShaderInfoLog(s));
+      const compileShader = (type, source) => {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          console.warn(gl.getShaderInfoLog(shader));
           return null;
         }
-        return s;
+        return shader;
       };
-      const v = sh(
+      const vertexShader = compileShader(
           gl.VERTEX_SHADER,
           'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }',
         ),
-        f = sh(gl.FRAGMENT_SHADER, FS);
-      if (!v || !f) {
+        fragmentShader = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+      if (!vertexShader || !fragmentShader) {
         gl = null;
-        failed = true;
+        hasFailed = true;
         return false;
       }
-      prog = gl.createProgram();
-      gl.attachShader(prog, v);
-      gl.attachShader(prog, f);
-      gl.bindAttribLocation(prog, 0, 'p');
-      gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      program = gl.createProgram();
+      gl.attachShader(program, vertexShader);
+      gl.attachShader(program, fragmentShader);
+      gl.bindAttribLocation(program, 0, 'p');
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         gl = null;
-        failed = true;
+        hasFailed = true;
         return false;
       }
       ['uRes', 'uT', 'uKA', 'uKB', 'uMix', 'uCA', 'uCB', 'uS'].forEach(
-        k => (U[k] = gl.getUniformLocation(prog, k)),
+        name => (uniforms[name] = gl.getUniformLocation(program, name)),
       );
-      buf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       return true;
     } catch (e) {
       gl = null;
-      failed = true;
+      hasFailed = true;
       return false;
     }
   }
   /**
    * Dibuja la parte suave de dos galaxias vecinas mezcladas, a 520 píxeles como máximo.
    *
-   * @param {number} w Ancho de la pantalla, en píxeles de pantalla.
-   * @param {number} h Alto de la pantalla, en píxeles de pantalla.
-   * @param {number} ka Índice del destino de la izquierda.
-   * @param {number} kb Índice del destino de la derecha.
+   * @param {number} width Ancho de la pantalla, en píxeles de pantalla.
+   * @param {number} height Alto de la pantalla, en píxeles de pantalla.
+   * @param {number} leftIndex Índice del destino de la izquierda.
+   * @param {number} rightIndex Índice del destino de la derecha.
    * @param {number} mix Mezcla entre los dos, de 0 a 1.
-   * @param {number[]} ca Centro [x, y] del destino ka, en píxeles de pantalla.
-   * @param {number[]} cb Centro [x, y] del destino kb, en píxeles de pantalla.
+   * @param {number[]} leftCenter Centro [x, y] del destino leftIndex, en píxeles de pantalla.
+   * @param {number[]} rightCenter Centro [x, y] del destino rightIndex, en píxeles de pantalla.
    * @param {number} scale Tamaño de la galaxia, en píxeles de pantalla.
    * @returns {HTMLCanvasElement|null} La imagen, o null sin WebGL.
    */
-  function soft(w, h, ka, kb, mix, ca, cb, scale) {
+  function soft(width, height, leftIndex, rightIndex, mix, leftCenter, rightCenter, scale) {
     if (!init()) {
       return null;
     }
-    const q = Math.min(1, 520 / Math.max(w, h)),
-      cw = Math.max(2, Math.round(w * q)),
-      ch = Math.max(2, Math.round(h * q));
-    if (cv.width !== cw || cv.height !== ch) {
-      cv.width = cw;
-      cv.height = ch;
+    const resolutionScale = Math.min(1, 520 / Math.max(width, height)),
+      canvasWidth = Math.max(2, Math.round(width * resolutionScale)),
+      canvasHeight = Math.max(2, Math.round(height * resolutionScale));
+    if (canvas.width !== canvasWidth || canvas.height !== canvasHeight) {
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
     }
-    gl.viewport(0, 0, cw, ch);
-    gl.useProgram(prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.viewport(0, 0, canvasWidth, canvasHeight);
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(U.uRes, cw, ch);
-    gl.uniform1f(U.uT, time.t);
-    gl.uniform1f(U.uKA, ka);
-    gl.uniform1f(U.uKB, kb);
-    gl.uniform1f(U.uMix, mix);
-    gl.uniform2f(U.uCA, ca[0] * q, ca[1] * q);
-    gl.uniform2f(U.uCB, cb[0] * q, cb[1] * q);
-    gl.uniform1f(U.uS, scale * q);
+    gl.uniform2f(uniforms.uRes, canvasWidth, canvasHeight);
+    gl.uniform1f(uniforms.uT, time.t);
+    gl.uniform1f(uniforms.uKA, leftIndex);
+    gl.uniform1f(uniforms.uKB, rightIndex);
+    gl.uniform1f(uniforms.uMix, mix);
+    gl.uniform2f(uniforms.uCA, leftCenter[0] * resolutionScale, leftCenter[1] * resolutionScale);
+    gl.uniform2f(uniforms.uCB, rightCenter[0] * resolutionScale, rightCenter[1] * resolutionScale);
+    gl.uniform1f(uniforms.uS, scale * resolutionScale);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return cv;
+    return canvas;
   }
   return { soft, ok: () => init() };
 })();
@@ -268,63 +269,67 @@ const LVGL = (() => {
 let lvCanvas = null;
 let lvArts = [];
 // Parte nítida, a resolución completa: estrellas, planetas, el Sol y los agujeros negros.
-let lvStars = null;
-let lvSets = null; // grupos de estrellas propios de cada destino, ya calculados
+let levelStars = null;
+let levelStarSets = null; // grupos de estrellas propios de cada destino, ya calculados
 /**
  * Generador pseudoaleatorio de Park y Miller: siempre da la misma serie para la misma semilla.
  *
  * @param {number} seed Semilla entera positiva.
  * @returns {function(): number} Función que devuelve el siguiente número, de 0 a 1.
  */
-function lvRand(seed) {
-  let s = seed;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+function seededRandom(seed) {
+  let current = seed;
+  return () => (current = (current * 16807) % 2147483647) / 2147483647;
 }
 /** Calcula una sola vez las estrellas del fondo y de cada destino. */
-function lvPrep() {
-  if (lvStars) {
+function prepareLevelStars() {
+  if (levelStars) {
     return;
   }
-  const R = lvRand(9123);
-  lvStars = [];
+  const random = seededRandom(9123);
+  levelStars = [];
   for (let i = 0; i < 520; i++) {
-    lvStars.push({
-      x: R(),
-      y: R(),
-      s: R() < 0.92 ? 0.5 + R() * 0.8 : 1.2 + R() * 1.1,
-      tw: R() * 6.28,
-      sp: 0.5 + R() * 2,
-      d: R() < 0.7 ? 0.3 : 1,
-      c: R() < 0.5 ? '#ffffff' : R() < 0.5 ? '#cfe0ff' : '#ffe8cc',
+    levelStars.push({
+      x: random(),
+      y: random(),
+      s: random() < 0.92 ? 0.5 + random() * 0.8 : 1.2 + random() * 1.1,
+      tw: random() * 6.28,
+      sp: 0.5 + random() * 2,
+      d: random() < 0.7 ? 0.3 : 1,
+      c: random() < 0.5 ? '#ffffff' : random() < 0.5 ? '#cfe0ff' : '#ffe8cc',
     });
   }
-  const g = () => (R() + R() + R() - 1.5) / 1.5;
-  lvSets = {
+  const centeredRandom = () => (random() + random() + random() - 1.5) / 1.5;
+  levelStarSets = {
     1: Array.from({ length: 320 }, (_, i) =>
       i < 220
-        ? { x: -0.08 + g() * 0.55, y: 0.03 + g() * 0.22, b: R() }
+        ? { x: -0.08 + centeredRandom() * 0.55, y: 0.03 + centeredRandom() * 0.22, b: random() }
         : i < 290
-          ? { x: 0.85 + g() * 0.18, y: 0.62 + g() * 0.1, b: R() * 0.7 }
-          : { x: 0.28 + g() * 0.05, y: -0.16 + g() * 0.05, b: 1 },
+          ? {
+              x: 0.85 + centeredRandom() * 0.18,
+              y: 0.62 + centeredRandom() * 0.1,
+              b: random() * 0.7,
+            }
+          : { x: 0.28 + centeredRandom() * 0.05, y: -0.16 + centeredRandom() * 0.05, b: 1 },
     ),
     5: Array.from({ length: 150 }, () => {
-      const a = R() * 6.28,
-        r = Math.abs(g()) * 1.1 + 0.1;
-      return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.8, b: R() };
+      const angle = random() * 6.28,
+        radius = Math.abs(centeredRandom()) * 1.1 + 0.1;
+      return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius * 0.8, b: random() };
     }),
     6: Array.from({ length: 260 }, () => {
-      const a = R() * 6.28,
-        r = Math.abs(g()) * 0.9 + 0.02;
-      return { x: Math.cos(a) * r, y: Math.sin(a) * r, b: R() };
+      const angle = random() * 6.28,
+        radius = Math.abs(centeredRandom()) * 0.9 + 0.02;
+      return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, b: random() };
     }),
     2: Array.from({ length: 120 }, () => {
-      const a = R() * 6.28,
-        r = Math.sqrt(R()) * 0.75;
-      const x = Math.cos(a) * r,
-        y = Math.sin(a) * r * 0.3,
-        c = Math.cos(-0.62),
-        s = Math.sin(-0.62);
-      return { x: x * c - y * s, y: x * s + y * c, b: R() };
+      const angle = random() * 6.28,
+        radius = Math.sqrt(random()) * 0.75;
+      const x = Math.cos(angle) * radius,
+        y = Math.sin(angle) * radius * 0.3,
+        cosTilt = Math.cos(-0.62),
+        sinTilt = Math.sin(-0.62);
+      return { x: x * cosTilt - y * sinTilt, y: x * sinTilt + y * cosTilt, b: random() };
     }),
   };
 }
@@ -334,15 +339,15 @@ function lvPrep() {
  * @param {number} x Centro horizontal, en píxeles de pantalla.
  * @param {number} y Centro vertical, en píxeles de pantalla.
  * @param {number} r Radio, en píxeles de pantalla.
- * @param {string} col Color CSS del centro.
- * @param {number} a Opacidad, de 0 a 1.
+ * @param {string} color Color CSS del centro.
+ * @param {number} alpha Opacidad, de 0 a 1.
  */
-function lvGlow(x, y, r, col, a) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, col);
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = a;
-  ctx.fillStyle = g;
+function drawGlow(x, y, r, color, alpha) {
+  const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
+  gradient.addColorStop(0, color);
+  gradient.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
@@ -353,17 +358,22 @@ function lvGlow(x, y, r, col, a) {
  * @param {Array<object>} list Estrellas {x, y, b}: posición relativa a la escala y brillo de 0 a 1.
  * @param {number} cx Centro horizontal, en píxeles de pantalla.
  * @param {number} cy Centro vertical, en píxeles de pantalla.
- * @param {number} S Escala del destino, en píxeles de pantalla.
- * @param {string} col Color CSS.
+ * @param {number} scale Escala del destino, en píxeles de pantalla.
+ * @param {string} color Color CSS.
  * @param {number} size Tamaño base de cada estrella, en píxeles de pantalla.
  */
-function lvPoints(list, cx, cy, S, col, size) {
-  for (const p of list) {
-    const tw = 0.6 + 0.4 * Math.sin(time.t * 2 + p.b * 40);
-    ctx.globalAlpha = (0.35 + 0.65 * p.b) * tw * lvA;
-    ctx.fillStyle = col;
-    const s = size * (0.6 + p.b);
-    ctx.fillRect(cx + p.x * S - s / 2, cy + p.y * S - s / 2, s, s);
+function drawStarGroup(list, cx, cy, scale, color, size) {
+  for (const star of list) {
+    const twinkle = 0.6 + 0.4 * Math.sin(time.t * 2 + star.b * 40);
+    ctx.globalAlpha = (0.35 + 0.65 * star.b) * twinkle * levelAlpha;
+    ctx.fillStyle = color;
+    const starSize = size * (0.6 + star.b);
+    ctx.fillRect(
+      cx + star.x * scale - starSize / 2,
+      cy + star.y * scale - starSize / 2,
+      starSize,
+      starSize,
+    );
   }
 }
 /**
@@ -371,11 +381,11 @@ function lvPoints(list, cx, cy, S, col, size) {
  *
  * @param {number} x Posición horizontal, en píxeles de pantalla.
  * @param {number} y Posición vertical, en píxeles de pantalla.
- * @param {number} r Tamaño, en píxeles de pantalla.
- * @param {number} a Opacidad, de 0 a 1.
+ * @param {number} size Tamaño, en píxeles de pantalla.
+ * @param {number} alpha Opacidad, de 0 a 1.
  */
-function lvSpike(x, y, r, a) {
-  ctx.globalAlpha = a * lvA;
+function drawSpikeStar(x, y, size, alpha) {
+  ctx.globalAlpha = alpha * levelAlpha;
   ctx.lineWidth = 1;
   for (const [dx, dy] of [
     [1, 0],
@@ -383,42 +393,49 @@ function lvSpike(x, y, r, a) {
     [0, 1],
     [0, -1],
   ]) {
-    const g = ctx.createLinearGradient(x, y, x + dx * r * 1.6, y + dy * r * 1.6);
-    g.addColorStop(0, 'rgba(235,242,255,.95)');
-    g.addColorStop(1, 'rgba(235,242,255,0)');
-    ctx.strokeStyle = g;
+    const gradient = ctx.createLinearGradient(x, y, x + dx * size * 1.6, y + dy * size * 1.6);
+    gradient.addColorStop(0, 'rgba(235,242,255,.95)');
+    gradient.addColorStop(1, 'rgba(235,242,255,0)');
+    ctx.strokeStyle = gradient;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + dx * r * 1.6, y + dy * r * 1.6);
+    ctx.lineTo(x + dx * size * 1.6, y + dy * size * 1.6);
     ctx.stroke();
   }
-  lvGlow(x, y, r * 0.7, 'rgba(200,220,255,.55)', a * lvA);
-  lvGlow(x, y, r * 0.22, 'rgba(255,255,255,1)', a * lvA);
+  drawGlow(x, y, size * 0.7, 'rgba(200,220,255,.55)', alpha * levelAlpha);
+  drawGlow(x, y, size * 0.22, 'rgba(255,255,255,1)', alpha * levelAlpha);
 }
 /**
  * Posición en una órbita elíptica en el tiempo actual, resolviendo la ecuación de Kepler con
  * seis pasos de Newton.
  *
- * @param {number} a Semieje mayor, en la unidad que se quiera (relativa a la escala).
- * @param {number} e Excentricidad, de 0 a 1.
- * @param {number} w Argumento del periapsis, en radianes.
- * @param {number} P Periodo, en segundos.
- * @param {number} M0 Anomalía media inicial, en radianes.
+ * @param {number} semiMajorAxis Semieje mayor, en la unidad que se quiera (relativa a la escala).
+ * @param {number} eccentricity Excentricidad, de 0 a 1.
+ * @param {number} periapsisArg Argumento del periapsis, en radianes.
+ * @param {number} period Periodo, en segundos.
+ * @param {number} startAnomaly Anomalía media inicial, en radianes.
  * @returns {number[]} [x, y] respecto al foco, en la misma unidad que a.
  */
-function lvKepler(a, e, w, P, M0) {
-  const M = (2 * Math.PI * time.t) / P + M0;
-  let E = M;
+function keplerPosition(semiMajorAxis, eccentricity, periapsisArg, period, startAnomaly) {
+  const meanAnomaly = (2 * Math.PI * time.t) / period + startAnomaly;
+  let eccentricAnomaly = meanAnomaly;
   for (let i = 0; i < 6; i++) {
-    E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    eccentricAnomaly -=
+      (eccentricAnomaly - eccentricity * Math.sin(eccentricAnomaly) - meanAnomaly) /
+      (1 - eccentricity * Math.cos(eccentricAnomaly));
   }
-  const r = a * (1 - e * Math.cos(E)),
-    nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
-  return [Math.cos(nu + w) * r, Math.sin(nu + w) * r];
+  const r = semiMajorAxis * (1 - eccentricity * Math.cos(eccentricAnomaly)),
+    trueAnomaly =
+      2 *
+      Math.atan2(
+        Math.sqrt(1 + eccentricity) * Math.sin(eccentricAnomaly / 2),
+        Math.sqrt(1 - eccentricity) * Math.cos(eccentricAnomaly / 2),
+      );
+  return [Math.cos(trueAnomaly + periapsisArg) * r, Math.sin(trueAnomaly + periapsisArg) * r];
 }
-let lvA = 1; // opacidad del destino que se está dibujando, de 0 a 1
+let levelAlpha = 1; // opacidad del destino que se está dibujando, de 0 a 1
 // Planetas del Sistema solar en la tarjeta: nombre y radio relativo a la escala.
-const LV_PL = [
+const SOLAR_PLANETS = [
   ['mercurio', 0.022],
   ['venus', 0.036],
   ['tierra', 0.04],
@@ -429,135 +446,149 @@ const LV_PL = [
 /**
  * Dibuja la parte nítida de un destino.
  *
- * @param {number} k Índice del destino (0 Sistema solar … 7 Sagitario A*).
+ * @param {number} levelIndex Índice del destino (0 Sistema solar … 7 Sagitario A*).
  * @param {number} cx Centro horizontal, en píxeles de pantalla.
  * @param {number} cy Centro vertical, en píxeles de pantalla.
- * @param {number} S Escala, en píxeles de pantalla.
+ * @param {number} scale Escala, en píxeles de pantalla.
  * @param {number} alpha Opacidad, de 0 a 1.
  */
-function lvCrisp(k, cx, cy, S, alpha) {
-  lvA = alpha;
+function drawCrispLayer(levelIndex, cx, cy, scale, alpha) {
+  levelAlpha = alpha;
   if (alpha < 0.01) {
     return;
   }
   ctx.save();
-  if (k === 0) {
+  if (levelIndex === 0) {
     // órbitas
     ctx.globalAlpha = 0.16 * alpha;
     ctx.strokeStyle = '#b8c4e6';
     ctx.lineWidth = 1;
     for (let i = 0; i < 6; i++) {
-      const a = (0.3 + i * 0.17) * S;
+      const orbitRadius = (0.3 + i * 0.17) * scale;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, a, a * 0.36, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, orbitRadius, orbitRadius * 0.36, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const pls = LV_PL.map(([id, r], i) => {
-      const a = 0.3 + i * 0.17,
-        ang = time.t * (0.9 / Math.pow(a / 0.3, 1.5)) * 0.35 + i * 1.9;
+    const planets = SOLAR_PLANETS.map(([id, relativeRadius], i) => {
+      const orbitRadius = 0.3 + i * 0.17,
+        angle = time.t * (0.9 / Math.pow(orbitRadius / 0.3, 1.5)) * 0.35 + i * 1.9;
       return {
         id,
-        r: r * S,
-        x: cx + Math.cos(ang) * a * S,
-        y: cy + Math.sin(ang) * a * 0.36 * S,
-        front: Math.sin(ang) > 0,
+        r: relativeRadius * scale,
+        x: cx + Math.cos(angle) * orbitRadius * scale,
+        y: cy + Math.sin(angle) * orbitRadius * 0.36 * scale,
+        front: Math.sin(angle) > 0,
       };
     });
-    const drawPl = p => {
-      const dx = cx - p.x,
-        dy = cy - p.y,
-        L = Math.hypot(dx, dy) || 1;
+    const drawPlanet = planet => {
+      const dx = cx - planet.x,
+        dy = cy - planet.y,
+        distance = Math.hypot(dx, dy) || 1;
       ctx.globalAlpha = alpha;
-      drawBigPlanet(p.id, p.x, p.y, Math.max(2, p.r), time.t * 0.6, false, {
-        x: dx / L,
-        y: dy / L,
+      drawBigPlanet(planet.id, planet.x, planet.y, Math.max(2, planet.r), time.t * 0.6, false, {
+        x: dx / distance,
+        y: dy / distance,
       });
     };
-    pls.filter(p => !p.front).forEach(drawPl);
+    planets.filter(planet => !planet.front).forEach(drawPlanet);
     // el Sol: disco nítido con borde más oscuro y manchas que hierven
-    const Rs = 0.15 * S,
-      sg = ctx.createRadialGradient(cx - Rs * 0.15, cy - Rs * 0.15, Rs * 0.05, cx, cy, Rs);
-    sg.addColorStop(0, '#fffdf2');
-    sg.addColorStop(0.45, '#ffeab0');
-    sg.addColorStop(0.8, '#ffc061');
-    sg.addColorStop(1, '#f08a2c');
+    const sunRadius = 0.15 * scale,
+      sunGradient = ctx.createRadialGradient(
+        cx - sunRadius * 0.15,
+        cy - sunRadius * 0.15,
+        sunRadius * 0.05,
+        cx,
+        cy,
+        sunRadius,
+      );
+    sunGradient.addColorStop(0, '#fffdf2');
+    sunGradient.addColorStop(0.45, '#ffeab0');
+    sunGradient.addColorStop(0.8, '#ffc061');
+    sunGradient.addColorStop(1, '#f08a2c');
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = sg;
+    ctx.fillStyle = sunGradient;
     ctx.beginPath();
-    ctx.arc(cx, cy, Rs, 0, Math.PI * 2);
+    ctx.arc(cx, cy, sunRadius, 0, Math.PI * 2);
     ctx.fill();
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, Rs, 0, Math.PI * 2);
+    ctx.arc(cx, cy, sunRadius, 0, Math.PI * 2);
     ctx.clip();
     for (let i = 0; i < 26; i++) {
-      const a = i * 2.39996 + time.t * 0.05 * ((i % 3) - 1),
-        rr = Math.sqrt((i + 0.5) / 26) * Rs * 0.95,
-        x = cx + Math.cos(a) * rr,
-        y = cy + Math.sin(a) * rr,
-        p = 0.5 + 0.5 * Math.sin(time.t * 1.5 + i * 1.7);
-      lvGlow(
+      const angle = i * 2.39996 + time.t * 0.05 * ((i % 3) - 1),
+        spotRadius = Math.sqrt((i + 0.5) / 26) * sunRadius * 0.95,
+        x = cx + Math.cos(angle) * spotRadius,
+        y = cy + Math.sin(angle) * spotRadius,
+        pulse = 0.5 + 0.5 * Math.sin(time.t * 1.5 + i * 1.7);
+      drawGlow(
         x,
         y,
-        Rs * (0.08 + 0.06 * p),
+        sunRadius * (0.08 + 0.06 * pulse),
         i % 2 ? 'rgba(255,255,240,.4)' : 'rgba(240,150,50,.18)',
         alpha * 0.45,
       );
     }
     ctx.restore();
-    pls.filter(p => p.front).forEach(drawPl);
-  } else if (k === 1) {
-    lvPoints(lvSets[1], cx, cy, S, '#e8f0ff', 1.4);
+    planets.filter(planet => planet.front).forEach(drawPlanet);
+  } else if (levelIndex === 1) {
+    drawStarGroup(levelStarSets[1], cx, cy, scale, '#e8f0ff', 1.4);
     for (let i = 0; i < 9; i++) {
-      const a = i * 0.7 + time.t * 0.1,
-        r = (i % 3) * 0.012 * S;
-      lvSpike(
-        cx + 0.28 * S + Math.cos(a) * r,
-        cy - 0.16 * S + Math.sin(a) * r,
+      const angle = i * 0.7 + time.t * 0.1,
+        offset = (i % 3) * 0.012 * scale;
+      drawSpikeStar(
+        cx + 0.28 * scale + Math.cos(angle) * offset,
+        cy - 0.16 * scale + Math.sin(angle) * offset,
         5 + (i === 0 ? 5 : 0),
         0.9,
       );
     }
-  } else if (k === 2) {
-    lvPoints(lvSets[2], cx, cy, S, '#dfe6ff', 1.2);
-    lvGlow(cx + 0.13 * S, cy + 0.1 * S, 0.02 * S, 'rgba(255,240,215,.95)', alpha);
-    lvGlow(cx, cy, 0.025 * S, 'rgba(255,250,235,1)', alpha);
-  } else if (k === 3) {
-    lvGlow(cx, cy, 0.03 * S, 'rgba(255,245,225,.9)', alpha);
-    lvSpike(cx - 0.55 * S, cy - 0.4 * S, 9, 0.8);
-    lvSpike(cx + 0.62 * S, cy + 0.3 * S, 7, 0.7);
-  } else if (k === 4) {
-    lvGlow(cx - 0.1 * S, cy + 0.05 * S, 0.03 * S, 'rgba(255,248,230,1)', alpha);
-    lvGlow(cx + 0.58 * S, cy - 0.52 * S, 0.022 * S, 'rgba(255,236,200,1)', alpha);
-    lvSpike(cx - 0.6 * S, cy + 0.5 * S, 8, 0.7);
-  } else if (k === 5) {
-    lvPoints(lvSets[5], cx, cy, S, '#fff0d8', 1.3);
-  } else if (k === 6) {
-    lvPoints(lvSets[6], cx, cy, S, '#ffe9cc', 1.2);
+  } else if (levelIndex === 2) {
+    drawStarGroup(levelStarSets[2], cx, cy, scale, '#dfe6ff', 1.2);
+    drawGlow(cx + 0.13 * scale, cy + 0.1 * scale, 0.02 * scale, 'rgba(255,240,215,.95)', alpha);
+    drawGlow(cx, cy, 0.025 * scale, 'rgba(255,250,235,1)', alpha);
+  } else if (levelIndex === 3) {
+    drawGlow(cx, cy, 0.03 * scale, 'rgba(255,245,225,.9)', alpha);
+    drawSpikeStar(cx - 0.55 * scale, cy - 0.4 * scale, 9, 0.8);
+    drawSpikeStar(cx + 0.62 * scale, cy + 0.3 * scale, 7, 0.7);
+  } else if (levelIndex === 4) {
+    drawGlow(cx - 0.1 * scale, cy + 0.05 * scale, 0.03 * scale, 'rgba(255,248,230,1)', alpha);
+    drawGlow(cx + 0.58 * scale, cy - 0.52 * scale, 0.022 * scale, 'rgba(255,236,200,1)', alpha);
+    drawSpikeStar(cx - 0.6 * scale, cy + 0.5 * scale, 8, 0.7);
+  } else if (levelIndex === 5) {
+    drawStarGroup(levelStarSets[5], cx, cy, scale, '#fff0d8', 1.3);
+  } else if (levelIndex === 6) {
+    drawStarGroup(levelStarSets[6], cx, cy, scale, '#ffe9cc', 1.2);
     // el anillo de la primera foto de un agujero negro (más brillante abajo)
-    const r = 0.065 * S;
+    const ringRadius = 0.065 * scale;
     for (let i = 0; i < 48; i++) {
-      const a0 = (i / 48) * Math.PI * 2,
-        a1 = a0 + (Math.PI * 2) / 48 + 0.01,
-        br = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(a0)) + 0.1 * Math.sin(time.t * 1.3 + a0 * 2);
-      ctx.globalAlpha = alpha * Math.min(1, br);
+      const startAngle = (i / 48) * Math.PI * 2,
+        endAngle = startAngle + (Math.PI * 2) / 48 + 0.01,
+        brightness =
+          0.45 +
+          0.55 * (0.5 + 0.5 * Math.sin(startAngle)) +
+          0.1 * Math.sin(time.t * 1.3 + startAngle * 2);
+      ctx.globalAlpha = alpha * Math.min(1, brightness);
       ctx.strokeStyle =
-        'rgb(255,' + Math.round(110 + 90 * br) + ',' + Math.round(40 + 60 * br) + ')';
-      ctx.lineWidth = r * 0.32;
+        'rgb(255,' +
+        Math.round(110 + 90 * brightness) +
+        ',' +
+        Math.round(40 + 60 * brightness) +
+        ')';
+      ctx.lineWidth = ringRadius * 0.32;
       ctx.beginPath();
-      ctx.arc(cx, cy, r, a0, a1);
+      ctx.arc(cx, cy, ringRadius, startAngle, endAngle);
       ctx.stroke();
     }
-    lvGlow(cx, cy, r * 2.2, 'rgba(255,120,40,.35)', alpha);
+    drawGlow(cx, cy, ringRadius * 2.2, 'rgba(255,120,40,.35)', alpha);
     ctx.globalAlpha = alpha;
     ctx.fillStyle = '#000';
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
+    ctx.arc(cx, cy, ringRadius * 0.78, 0, Math.PI * 2);
     ctx.fill();
-  } else if (k === 7) {
+  } else if (levelIndex === 7) {
     // Sagitario A*: el mismo agujero negro de la introducción, con las estrellas S que lo orbitan
-    const R = 0.19 * S;
-    const orb = [
+    const holeRadius = 0.19 * scale;
+    const sStarOrbits = [
       [0.6, 0.88, 0.4, 16, 0],
       [0.72, 0.42, 2.1, 23, 2],
       [0.84, 0.55, 3.8, 30, 4],
@@ -566,41 +597,57 @@ function lvCrisp(k, cx, cy, S, alpha) {
     ctx.globalAlpha = 0.13 * alpha;
     ctx.strokeStyle = '#aebfff';
     ctx.lineWidth = 1;
-    for (const [a, e, w] of orb) {
+    for (const [semiMajorAxis, eccentricity, periapsisArg] of sStarOrbits) {
       ctx.beginPath();
       for (let i = 0; i <= 80; i++) {
-        const E = (i / 80) * Math.PI * 2,
-          rr = a * (1 - e * Math.cos(E)),
-          nu =
-            2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
-        const x = cx + Math.cos(nu + w) * rr * S,
-          y = cy + Math.sin(nu + w) * rr * S * 0.55;
+        const eccentricAnomaly = (i / 80) * Math.PI * 2,
+          orbitRadius = semiMajorAxis * (1 - eccentricity * Math.cos(eccentricAnomaly)),
+          trueAnomaly =
+            2 *
+            Math.atan2(
+              Math.sqrt(1 + eccentricity) * Math.sin(eccentricAnomaly / 2),
+              Math.sqrt(1 - eccentricity) * Math.cos(eccentricAnomaly / 2),
+            );
+        const x = cx + Math.cos(trueAnomaly + periapsisArg) * orbitRadius * scale,
+          y = cy + Math.sin(trueAnomaly + periapsisArg) * orbitRadius * scale * 0.55;
         i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
       }
       ctx.stroke();
     }
-    const sp = orb.map(([a, e, w, P, M0]) => {
-      const [x, y] = lvKepler(a, e, w, P, M0);
-      return [cx + x * S, cy + y * S * 0.55, y];
-    });
-    sp.filter(s => s[2] < 0).forEach(s => lvSpike(s[0], s[1], 8, 1));
+    const starPositions = sStarOrbits.map(
+      ([semiMajorAxis, eccentricity, periapsisArg, period, startAnomaly]) => {
+        const [x, y] = keplerPosition(
+          semiMajorAxis,
+          eccentricity,
+          periapsisArg,
+          period,
+          startAnomaly,
+        );
+        return [cx + x * scale, cy + y * scale * 0.55, y];
+      },
+    );
+    starPositions
+      .filter(star => star[2] < 0)
+      .forEach(star => drawSpikeStar(star[0], star[1], 8, 1));
     ctx.globalAlpha = alpha;
-    const g = ctx.createRadialGradient(cx, cy, R, cx, cy, R * 4.2);
-    g.addColorStop(0, 'rgba(255,100,28,.24)');
-    g.addColorStop(1, 'rgba(255,100,28,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(cx - R * 4.2, cy - R * 4.2, R * 8.4, R * 8.4);
-    bhDiskK(cx, cy, R, SK, BR0, BR1, Math.PI - 0.03, Math.PI * 2 + 0.03, alpha);
-    bhCore(cx, cy, R, alpha);
-    bhDiskK(cx, cy, R, SK, BR0, BR1, 0, Math.PI, alpha);
-    sp.filter(s => s[2] >= 0).forEach(s => lvSpike(s[0], s[1], 8, 1));
+    const glow = ctx.createRadialGradient(cx, cy, holeRadius, cx, cy, holeRadius * 4.2);
+    glow.addColorStop(0, 'rgba(255,100,28,.24)');
+    glow.addColorStop(1, 'rgba(255,100,28,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - holeRadius * 4.2, cy - holeRadius * 4.2, holeRadius * 8.4, holeRadius * 8.4);
+    bhDiskK(cx, cy, holeRadius, SK, BR0, BR1, Math.PI - 0.03, Math.PI * 2 + 0.03, alpha);
+    bhCore(cx, cy, holeRadius, alpha);
+    bhDiskK(cx, cy, holeRadius, SK, BR0, BR1, 0, Math.PI, alpha);
+    starPositions
+      .filter(star => star[2] >= 0)
+      .forEach(star => drawSpikeStar(star[0], star[1], 8, 1));
   }
   ctx.restore();
   ctx.globalAlpha = 1;
 }
 // escala de cada galaxia dentro de su zona: Sistema solar, Magallanes, Andrómeda, Centaurus A,
 // Remolino, Sombrero, M87, Sagitario A*
-const LV_SCALE = [1.0, 0.9, 1.22, 0.95, 0.88, 1.12, 1.6, 1.02];
+const LEVEL_SCALES = [1.0, 0.9, 1.22, 0.95, 0.88, 1.12, 1.6, 1.02];
 /**
  * Dibuja el fondo completo del selector de niveles según cuánto se ha deslizado entre tarjetas.
  * Marca el selector con la clase 'live' cuando hay fondo WebGL.
@@ -613,56 +660,86 @@ function drawLevelsBG() {
   if (!track) {
     return;
   }
-  lvPrep();
-  const pos = track.scrollLeft / Math.max(1, track.clientWidth);
-  const ka = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(pos))),
-    kb = Math.min(LEVELS.length - 1, ka + 1),
-    mix = Math.min(1, Math.max(0, pos - ka));
-  const cen = i => {
-    const a = lvArts[i];
-    if (!a || !a.getBoundingClientRect) {
-      return [W / 2 - (i - pos) * 0, H * 0.3];
+  prepareLevelStars();
+  const scrollPos = track.scrollLeft / Math.max(1, track.clientWidth);
+  const leftIndex = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(scrollPos))),
+    rightIndex = Math.min(LEVELS.length - 1, leftIndex + 1),
+    mix = Math.min(1, Math.max(0, scrollPos - leftIndex));
+  const cardCenter = i => {
+    const artBox = lvArts[i];
+    if (!artBox || !artBox.getBoundingClientRect) {
+      return [W / 2 - (i - scrollPos) * 0, H * 0.3];
     }
-    const r = a.getBoundingClientRect();
-    return [r.left + r.width / 2, r.top + r.height / 2];
+    const rect = artBox.getBoundingClientRect();
+    return [rect.left + rect.width / 2, rect.top + rect.height / 2];
   };
-  const art = lvArts[ka],
-    ar = art && art.getBoundingClientRect ? art.getBoundingClientRect() : null;
-  const sz = (ar ? Math.min(ar.width, ar.height) : Math.min(W, H) * 0.46) * 0.95;
+  const art = lvArts[leftIndex],
+    artRect = art && art.getBoundingClientRect ? art.getBoundingClientRect() : null;
+  const baseSize =
+    (artRect ? Math.min(artRect.width, artRect.height) : Math.min(W, H) * 0.46) * 0.95;
   // Mismo peso visual para todos los destinos: los objetos chicos (M87, Sombrero…) se agrandan,
   // sin salirse de la pantalla.
-  const scl = k => Math.min(sz * (LV_SCALE[k] || 1), W * 0.92, (ar ? ar.height : H) * 1.25);
-  const zA = 1,
-    zB = 1;
-  const A = cen(ka),
-    B = cen(kb);
+  const scaleFor = index =>
+    Math.min(
+      baseSize * (LEVEL_SCALES[index] || 1),
+      W * 0.92,
+      (artRect ? artRect.height : H) * 1.25,
+    );
+  const zoomLeft = 1,
+    zoomRight = 1;
+  const leftCenter = cardCenter(leftIndex),
+    rightCenter = cardCenter(rightIndex);
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#05060c';
   ctx.fillRect(0, 0, W, H);
-  const soft = LVGL.soft(W, H, ka, kb, mix, A, B, scl(ka) * zA * (1 - mix) + scl(kb) * zB * mix);
-  if (soft) {
+  const softImage = levelsGL.soft(
+    W,
+    H,
+    leftIndex,
+    rightIndex,
+    mix,
+    leftCenter,
+    rightCenter,
+    scaleFor(leftIndex) * zoomLeft * (1 - mix) + scaleFor(rightIndex) * zoomRight * mix,
+  );
+  if (softImage) {
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(soft, 0, 0, W, H);
+    ctx.drawImage(softImage, 0, 0, W, H);
   }
   // Estrellas nítidas en dos profundidades, con paralaje: al deslizar, las lejanas se mueven poco
   // y las cercanas más.
-  for (const s of lvStars) {
+  for (const star of levelStars) {
     const x =
-        (((s.x * W - time.t * (s.d < 0.5 ? 2 : 5) - pos * W * (0.05 + 0.22 * s.d)) % W) + W) % W,
-      y = s.y * H;
-    ctx.globalAlpha = (0.25 + 0.5 * s.d) * (0.65 + 0.35 * Math.sin(time.t * s.sp + s.tw));
-    ctx.fillStyle = s.c;
-    ctx.fillRect(x, y, s.s, s.s);
+        (((star.x * W - time.t * (star.d < 0.5 ? 2 : 5) - scrollPos * W * (0.05 + 0.22 * star.d)) %
+          W) +
+          W) %
+        W,
+      y = star.y * H;
+    ctx.globalAlpha = (0.25 + 0.5 * star.d) * (0.65 + 0.35 * Math.sin(time.t * star.sp + star.tw));
+    ctx.fillStyle = star.c;
+    ctx.fillRect(x, y, star.s, star.s);
   }
   if (mix < 0.999) {
-    lvCrisp(ka, A[0], A[1], scl(ka) * zA, 1 - mix);
+    drawCrispLayer(
+      leftIndex,
+      leftCenter[0],
+      leftCenter[1],
+      scaleFor(leftIndex) * zoomLeft,
+      1 - mix,
+    );
   }
   if (mix > 0.001) {
-    lvCrisp(kb, B[0], B[1], scl(kb) * zB, mix);
+    drawCrispLayer(
+      rightIndex,
+      rightCenter[0],
+      rightCenter[1],
+      scaleFor(rightIndex) * zoomRight,
+      mix,
+    );
   }
   ctx.restore();
-  elLv.classList.toggle('live', !!soft);
+  elLv.classList.toggle('live', !!softImage);
 }
 
 /**

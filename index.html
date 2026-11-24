@@ -4813,9 +4813,9 @@ const CHEV_R =
   }
   function refreshChips() {
     document.querySelectorAll(".chip").forEach(
-      (c) => c.classList.toggle(
+      (chip) => chip.classList.toggle(
         "on",
-        c.dataset.mode ? c.dataset.mode === hudMode : c.dataset.music === musicStyle
+        chip.dataset.mode ? chip.dataset.mode === hudMode : chip.dataset.music === musicStyle
       )
     );
   }
@@ -4834,9 +4834,9 @@ const CHEV_R =
   var SUN = 16;
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
-    const r = cvs.getBoundingClientRect();
-    W = r.width;
-    H = r.height;
+    const rect = cvs.getBoundingClientRect();
+    W = rect.width;
+    H = rect.height;
     cvs.width = Math.round(W * DPR);
     cvs.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -4845,17 +4845,17 @@ const CHEV_R =
     CY = H * 0.62;
   }
   var BONE = "#ece6d8";
-  function rgba(hex, a) {
-    const n = parseInt(hex.slice(1), 16);
-    return "rgba(" + (n >> 16) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")";
+  function rgba(hexColor, alpha) {
+    const rgb = parseInt(hexColor.slice(1), 16);
+    return "rgba(" + (rgb >> 16) + "," + (rgb >> 8 & 255) + "," + (rgb & 255) + "," + alpha + ")";
   }
   var stars;
   var frac = (x) => x - Math.floor(x);
-  var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  var buzz = (p) => {
+  var clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  var buzz = (pattern) => {
     try {
       if (navigator.vibrate) {
-        navigator.vibrate(p);
+        navigator.vibrate(pattern);
       }
     } catch (e) {
     }
@@ -4870,9 +4870,9 @@ const CHEV_R =
     elWrap = document.getElementById("scorewrap");
     elArcFg = document.querySelector("#arc .fg");
     {
-      const c0 = document.getElementById("chips0");
-      if (c0) {
-        c0.innerHTML = chipsHTML();
+      const chipsContainer = document.getElementById("chips0");
+      if (chipsContainer) {
+        chipsContainer.innerHTML = chipsHTML();
       }
     }
     elHud = document.getElementById("hud");
@@ -5424,7 +5424,7 @@ const CHEV_R =
     deadT: 0,
     canRestart: false
   };
-  var TUT_GOAL = 10;
+  var TUTORIAL_GOAL = 10;
   var TUT_TYPES = [
     "vacio",
     "vacio",
@@ -5457,7 +5457,7 @@ const CHEV_R =
     showHint: false,
     hintT: 0
   };
-  var curGoal = () => tutorialState.tutorial ? TUT_GOAL : GOAL;
+  var curGoal = () => tutorialState.tutorial ? TUTORIAL_GOAL : GOAL;
   var pipFlash = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   var effects = {
     readyT: 0,
@@ -5657,7 +5657,7 @@ const CHEV_R =
   var schedTimer = null;
   var kickQueue = [];
   var musicStart = -1;
-  var BASS = {
+  var PHONK_BASS = {
     0: [0, 0.42],
     6: [0, 0.28],
     10: [-2, 0.42],
@@ -5665,669 +5665,706 @@ const CHEV_R =
     22: [3, 0.28],
     26: [-2, 0.42]
   };
-  function dKick(t0) {
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(165, t0);
-    o.frequency.exponentialRampToValueAtTime(45, t0 + 0.12);
-    g.gain.setValueAtTime(0.95, t0);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.3);
-    o.connect(g);
-    g.connect(musicBus);
-    o.start(t0);
-    o.stop(t0 + 0.32);
-    kickQueue.push(t0);
+  function dKick(startTime) {
+    const oscillator = AC.createOscillator(), envelope = AC.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(165, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(45, startTime + 0.12);
+    envelope.gain.setValueAtTime(0.95, startTime);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.3);
+    oscillator.connect(envelope);
+    envelope.connect(musicBus);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.32);
+    kickQueue.push(startTime);
   }
-  function dClap(t0) {
+  function playClap(startTime) {
     for (let i = 0; i < 3; i++) {
-      noiseHit(t0 + i * 0.011, i < 2 ? 0.03 : 0.17, "bandpass", 1600, 0.55, musicBus);
+      noiseHit(startTime + i * 0.011, i < 2 ? 0.03 : 0.17, "bandpass", 1600, 0.55, musicBus);
     }
   }
-  function dHat(t0, open) {
-    noiseHit(t0, open ? 0.17 : 0.035, "highpass", 8e3, open ? 0.16 : 0.2, musicBus);
+  function playHat(startTime, isOpen) {
+    noiseHit(startTime, isOpen ? 0.17 : 0.035, "highpass", 8e3, isOpen ? 0.16 : 0.2, musicBus);
   }
-  function d808(t0, semi, dur) {
-    const f = ROOT / 8 * Math.pow(2, semi / 12);
+  function play808(startTime, semitone, duration) {
+    const freq = ROOT / 8 * Math.pow(2, semitone / 12);
     if (!shaper) {
       setShaper(AC.createWaveShaper());
-      const c = new Float32Array(256);
+      const curve = new Float32Array(256);
       for (let i = 0; i < 256; i++) {
         const x = i / 128 - 1;
-        c[i] = Math.tanh(x * 2.5);
+        curve[i] = Math.tanh(x * 2.5);
       }
-      shaper.curve = c;
-      const sg = AC.createGain();
-      sg.gain.value = 0.55;
-      shaper.connect(sg);
-      sg.connect(musicBus);
+      shaper.curve = curve;
+      const shaperGain = AC.createGain();
+      shaperGain.gain.value = 0.55;
+      shaper.connect(shaperGain);
+      shaperGain.connect(musicBus);
     }
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(f * 1.5, t0);
-    o.frequency.exponentialRampToValueAtTime(f, t0 + 0.06);
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.01);
-    g.gain.setValueAtTime(0.9, t0 + dur * 0.6);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-    o.connect(g);
-    g.connect(shaper);
-    o.start(t0);
-    o.stop(t0 + dur + 0.02);
+    const oscillator = AC.createOscillator(), envelope = AC.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(freq * 1.5, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(freq, startTime + 0.06);
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(0.9, startTime + 0.01);
+    envelope.gain.setValueAtTime(0.9, startTime + duration * 0.6);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+    oscillator.connect(envelope);
+    envelope.connect(shaper);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.02);
   }
   var lv = () => state === "play" ? run.level : 30;
-  var PROG = [
+  var PROGRESSION = [
     [0, [0, 3, 7]],
     [-4, [0, 4, 7]],
     [3, [0, 4, 7]],
     [-2, [0, 4, 7]]
   ];
-  var hz = (semi) => ROOT / 2 * Math.pow(2, semi / 12);
-  var echoIn = null;
+  var noteFreq = (semitone) => ROOT / 2 * Math.pow(2, semitone / 12);
+  var echoInput = null;
   function echoBus() {
-    if (echoIn) {
-      return echoIn;
+    if (echoInput) {
+      return echoInput;
     }
-    echoIn = AC.createGain();
-    const dl = AC.createDelay(1), fb = AC.createGain(), wet = AC.createGain();
-    dl.delayTime.value = TB * 0.75;
-    fb.gain.value = 0.38;
+    echoInput = AC.createGain();
+    const delay = AC.createDelay(1), feedback = AC.createGain(), wet = AC.createGain();
+    delay.delayTime.value = TB * 0.75;
+    feedback.gain.value = 0.38;
     wet.gain.value = 0.35;
-    echoIn.connect(dl);
-    dl.connect(fb);
-    fb.connect(dl);
-    dl.connect(wet);
+    echoInput.connect(delay);
+    delay.connect(feedback);
+    feedback.connect(delay);
+    delay.connect(wet);
     wet.connect(musicBus);
-    return echoIn;
+    return echoInput;
   }
-  function env(g, t0, a, peak, d) {
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(peak, t0 + a);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + a + d);
+  function env(gainNode, startTime, attack, peak, decay) {
+    gainNode.gain.setValueAtTime(1e-4, startTime);
+    gainNode.gain.exponentialRampToValueAtTime(peak, startTime + attack);
+    gainNode.gain.exponentialRampToValueAtTime(1e-4, startTime + attack + decay);
   }
-  function pad(t0, freqs, dur, gain, cutoff) {
-    const lp = AC.createBiquadFilter(), g = AC.createGain();
-    lp.type = "lowpass";
-    lp.frequency.value = cutoff;
-    lp.Q.value = 0.5;
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + dur * 0.35);
-    g.gain.setValueAtTime(gain, t0 + dur * 0.7);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur + 0.4);
-    lp.connect(g);
-    g.connect(musicBus);
-    for (const f of freqs) {
-      for (const det of [-6, 6]) {
-        const o = AC.createOscillator();
-        o.type = "sawtooth";
-        o.frequency.value = f;
-        o.detune.value = det;
-        o.connect(lp);
-        o.start(t0);
-        o.stop(t0 + dur + 0.5);
+  function pad(startTime, freqs, duration, gain, cutoff) {
+    const lowpass = AC.createBiquadFilter(), envelope = AC.createGain();
+    lowpass.type = "lowpass";
+    lowpass.frequency.value = cutoff;
+    lowpass.Q.value = 0.5;
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + duration * 0.35);
+    envelope.gain.setValueAtTime(gain, startTime + duration * 0.7);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration + 0.4);
+    lowpass.connect(envelope);
+    envelope.connect(musicBus);
+    for (const freq of freqs) {
+      for (const detune of [-6, 6]) {
+        const oscillator = AC.createOscillator();
+        oscillator.type = "sawtooth";
+        oscillator.frequency.value = freq;
+        oscillator.detune.value = detune;
+        oscillator.connect(lowpass);
+        oscillator.start(startTime);
+        oscillator.stop(startTime + duration + 0.5);
       }
     }
   }
-  function pluck(t0, f, gain, type, echo) {
-    const o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
-    o.type = type || "triangle";
-    o.frequency.value = f;
-    lp.type = "lowpass";
-    lp.frequency.value = 2600;
-    env(g, t0, 5e-3, gain, 0.28);
-    o.connect(lp);
-    lp.connect(g);
-    g.connect(musicBus);
-    if (echo) {
-      g.connect(echoBus());
+  function playPluck(startTime, freq, gain, type, useEcho) {
+    const oscillator = AC.createOscillator(), envelope = AC.createGain(), lowpass = AC.createBiquadFilter();
+    oscillator.type = type || "triangle";
+    oscillator.frequency.value = freq;
+    lowpass.type = "lowpass";
+    lowpass.frequency.value = 2600;
+    env(envelope, startTime, 5e-3, gain, 0.28);
+    oscillator.connect(lowpass);
+    lowpass.connect(envelope);
+    envelope.connect(musicBus);
+    if (useEcho) {
+      envelope.connect(echoBus());
     }
-    o.start(t0);
-    o.stop(t0 + 0.32);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.32);
   }
-  function bassNote(t0, f, dur, gain, type, cutoff) {
-    const o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
-    o.type = type;
-    o.frequency.value = f;
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(cutoff * 2, t0);
-    lp.frequency.exponentialRampToValueAtTime(cutoff, t0 + dur * 0.6);
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-    g.gain.setValueAtTime(gain, t0 + dur * 0.7);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-    o.connect(lp);
-    lp.connect(g);
-    g.connect(musicBus);
-    o.start(t0);
-    o.stop(t0 + dur + 0.02);
+  function playBassNote(startTime, freq, duration, gain, type, cutoff) {
+    const oscillator = AC.createOscillator(), envelope = AC.createGain(), lowpass = AC.createBiquadFilter();
+    oscillator.type = type;
+    oscillator.frequency.value = freq;
+    lowpass.type = "lowpass";
+    lowpass.frequency.setValueAtTime(cutoff * 2, startTime);
+    lowpass.frequency.exponentialRampToValueAtTime(cutoff, startTime + duration * 0.6);
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.01);
+    envelope.gain.setValueAtTime(gain, startTime + duration * 0.7);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+    oscillator.connect(lowpass);
+    lowpass.connect(envelope);
+    envelope.connect(musicBus);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.02);
   }
-  function softKick(t0, gain) {
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(110, t0);
-    o.frequency.exponentialRampToValueAtTime(38, t0 + 0.18);
-    g.gain.setValueAtTime(gain, t0);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.45);
-    o.connect(g);
-    g.connect(musicBus);
-    o.start(t0);
-    o.stop(t0 + 0.5);
-    kickQueue.push(t0);
+  function softKick(startTime, gain) {
+    const oscillator = AC.createOscillator(), envelope = AC.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(110, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(38, startTime + 0.18);
+    envelope.gain.setValueAtTime(gain, startTime);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.45);
+    oscillator.connect(envelope);
+    envelope.connect(musicBus);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.5);
+    kickQueue.push(startTime);
   }
-  function snareSW(t0) {
-    noiseHit(t0, 0.32, "bandpass", 1800, 0.45, musicBus);
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = "triangle";
-    o.frequency.setValueAtTime(220, t0);
-    o.frequency.exponentialRampToValueAtTime(140, t0 + 0.08);
-    env(g, t0, 3e-3, 0.25, 0.12);
-    o.connect(g);
-    g.connect(musicBus);
-    o.start(t0);
-    o.stop(t0 + 0.15);
+  function playSynthSnare(startTime) {
+    noiseHit(startTime, 0.32, "bandpass", 1800, 0.45, musicBus);
+    const oscillator = AC.createOscillator(), envelope = AC.createGain();
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(220, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(140, startTime + 0.08);
+    env(envelope, startTime, 3e-3, 0.25, 0.12);
+    oscillator.connect(envelope);
+    envelope.connect(musicBus);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.15);
   }
   function dangerNow() {
     return state === "play" ? clamp((1.7 - (run.pLevel - hole.sunLevel)) / 1.3, 0, 1) : 0;
   }
-  var tens = null;
+  var tension = null;
   var tensT = 0;
   function tensionOn() {
-    if (!AC || tens) {
+    if (!AC || tension) {
       return;
     }
     try {
-      const g = AC.createGain(), trem = AC.createGain(), lfo = AC.createOscillator(), lfoG = AC.createGain(), bp = AC.createBiquadFilter();
+      const g = AC.createGain(), tremolo = AC.createGain(), lfo = AC.createOscillator(), lfoGain = AC.createGain(), bp = AC.createBiquadFilter();
       g.gain.value = 1e-4;
-      trem.gain.value = 0.5;
+      tremolo.gain.value = 0.5;
       lfo.frequency.value = 4;
-      lfoG.gain.value = 0.5;
+      lfoGain.gain.value = 0.5;
       bp.type = "bandpass";
       bp.frequency.value = 700;
       bp.Q.value = 0.8;
       const o1 = AC.createOscillator(), o2 = AC.createOscillator();
       o1.type = o2.type = "sawtooth";
-      o1.frequency.value = hz(12);
-      o2.frequency.value = hz(13);
-      lfo.connect(lfoG);
-      lfoG.connect(trem.gain);
+      o1.frequency.value = noteFreq(12);
+      o2.frequency.value = noteFreq(13);
+      lfo.connect(lfoGain);
+      lfoGain.connect(tremolo.gain);
       o1.connect(bp);
       o2.connect(bp);
-      bp.connect(trem);
-      trem.connect(g);
+      bp.connect(tremolo);
+      tremolo.connect(g);
       g.connect(musicBus);
       o1.start();
       o2.start();
       lfo.start();
-      tens = { g, lfo, o1, o2, bp };
+      tension = { g, lfo, o1, o2, bp };
     } catch (e) {
     }
   }
-  function tensionSet(d) {
-    if (!tens) {
+  function tensionSet(danger) {
+    if (!tension) {
       return;
     }
     try {
-      const n = AC.currentTime, up = Math.pow(2, 3 * d / 12);
-      tens.g.gain.setTargetAtTime(1e-4 + 0.2 * Math.pow(d, 1.3), n, 0.15);
-      tens.lfo.frequency.setTargetAtTime(4 + 11 * d, n, 0.2);
-      tens.o1.frequency.setTargetAtTime(hz(12) * up, n, 0.3);
-      tens.o2.frequency.setTargetAtTime(hz(13) * up, n, 0.3);
-      tens.bp.frequency.setTargetAtTime(700 + 1600 * d, n, 0.2);
+      const now = AC.currentTime, pitchFactor = Math.pow(2, 3 * danger / 12);
+      tension.g.gain.setTargetAtTime(1e-4 + 0.2 * Math.pow(danger, 1.3), now, 0.15);
+      tension.lfo.frequency.setTargetAtTime(4 + 11 * danger, now, 0.2);
+      tension.o1.frequency.setTargetAtTime(noteFreq(12) * pitchFactor, now, 0.3);
+      tension.o2.frequency.setTargetAtTime(noteFreq(13) * pitchFactor, now, 0.3);
+      tension.bp.frequency.setTargetAtTime(700 + 1600 * danger, now, 0.2);
     } catch (e) {
     }
   }
-  var alarmT = 0;
-  var alarmWas = 0;
+  var alarmTimer = 0;
+  var lastDanger = 0;
   var dangerFlash = 0;
   function alarmTick(dt) {
     if (!AC || settings.muted || state !== "play" || tutorialState.tutorial) {
-      alarmT = 0;
-      alarmWas = 0;
+      alarmTimer = 0;
+      lastDanger = 0;
       return;
     }
-    const d = dangerNow();
-    if (d > 0.18 && alarmWas <= 0.18) {
-      alarmHit(AC.currentTime + 0.01, d, true);
+    const danger = dangerNow();
+    if (danger > 0.18 && lastDanger <= 0.18) {
+      playAlarmHit(AC.currentTime + 0.01, danger, true);
     }
-    alarmWas = d;
-    if (d <= 0.18) {
-      alarmT = 0;
+    lastDanger = danger;
+    if (danger <= 0.18) {
+      alarmTimer = 0;
       return;
     }
-    alarmT -= dt;
-    if (alarmT <= 0) {
-      alarmT = 1.2 - 0.9 * Math.min(1, (d - 0.18) / 0.72);
-      alarmHit(AC.currentTime + 0.01, d, false);
+    alarmTimer -= dt;
+    if (alarmTimer <= 0) {
+      alarmTimer = 1.2 - 0.9 * Math.min(1, (danger - 0.18) / 0.72);
+      playAlarmHit(AC.currentTime + 0.01, danger, false);
     }
   }
-  function alarmHit(t0, d, first) {
+  function playAlarmHit(startTime, danger, isFirst) {
     try {
-      const k = Math.max(0, Math.min(1, (d - 0.18) / 0.72)), out = AC.createGain();
+      const intensity = Math.max(0, Math.min(1, (danger - 0.18) / 0.72)), out = AC.createGain();
       out.gain.value = 0.9;
       out.connect(musicBus);
-      const o = AC.createOscillator(), g = AC.createGain();
-      o.type = "sine";
-      o.frequency.setValueAtTime(70 + 30 * k, t0);
-      o.frequency.exponentialRampToValueAtTime(28, t0 + 0.35);
-      g.gain.setValueAtTime(1e-4, t0);
-      g.gain.exponentialRampToValueAtTime(0.55 + 0.35 * k, t0 + 0.01);
-      g.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.5);
-      o.connect(g);
-      g.connect(out);
-      o.start(t0);
-      o.stop(t0 + 0.55);
-      const o2 = AC.createOscillator(), g2 = AC.createGain();
-      o2.type = "sine";
-      o2.frequency.setValueAtTime(60 + 25 * k, t0 + 0.16);
-      o2.frequency.exponentialRampToValueAtTime(30, t0 + 0.4);
-      g2.gain.setValueAtTime(1e-4, t0 + 0.16);
-      g2.gain.exponentialRampToValueAtTime(0.3 + 0.25 * k, t0 + 0.17);
-      g2.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.5);
-      o2.connect(g2);
-      g2.connect(out);
-      o2.start(t0 + 0.16);
-      o2.stop(t0 + 0.55);
-      if (k > 0.15 || first) {
-        const f0 = 520 + 380 * k;
-        for (const [fr, dt0] of [
-          [f0, 0],
-          [f0 * 1.06, 0.015]
+      const oscillator = AC.createOscillator(), envelope = AC.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(70 + 30 * intensity, startTime);
+      oscillator.frequency.exponentialRampToValueAtTime(28, startTime + 0.35);
+      envelope.gain.setValueAtTime(1e-4, startTime);
+      envelope.gain.exponentialRampToValueAtTime(0.55 + 0.35 * intensity, startTime + 0.01);
+      envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.5);
+      oscillator.connect(envelope);
+      envelope.connect(out);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + 0.55);
+      const secondOsc = AC.createOscillator(), secondGain = AC.createGain();
+      secondOsc.type = "sine";
+      secondOsc.frequency.setValueAtTime(60 + 25 * intensity, startTime + 0.16);
+      secondOsc.frequency.exponentialRampToValueAtTime(30, startTime + 0.4);
+      secondGain.gain.setValueAtTime(1e-4, startTime + 0.16);
+      secondGain.gain.exponentialRampToValueAtTime(0.3 + 0.25 * intensity, startTime + 0.17);
+      secondGain.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.5);
+      secondOsc.connect(secondGain);
+      secondGain.connect(out);
+      secondOsc.start(startTime + 0.16);
+      secondOsc.stop(startTime + 0.55);
+      if (intensity > 0.15 || isFirst) {
+        const sirenFreq = 520 + 380 * intensity;
+        for (const [toneFreq, delay] of [
+          [sirenFreq, 0],
+          [sirenFreq * 1.06, 0.015]
         ]) {
-          const s1 = AC.createOscillator(), sg = AC.createGain(), bp = AC.createBiquadFilter();
-          s1.type = "sawtooth";
-          s1.frequency.setValueAtTime(fr, t0 + dt0);
-          s1.frequency.exponentialRampToValueAtTime(fr * 0.62, t0 + 0.42);
-          bp.type = "bandpass";
-          bp.frequency.value = 1400;
-          bp.Q.value = 1.2;
-          sg.gain.setValueAtTime(1e-4, t0 + dt0);
-          sg.gain.exponentialRampToValueAtTime(first ? 0.14 : 0.05 + 0.11 * k, t0 + dt0 + 0.02);
-          sg.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.45);
-          s1.connect(bp);
-          bp.connect(sg);
-          sg.connect(out);
-          s1.start(t0 + dt0);
-          s1.stop(t0 + 0.5);
+          const sirenOsc = AC.createOscillator(), sirenGain = AC.createGain(), bandpass = AC.createBiquadFilter();
+          sirenOsc.type = "sawtooth";
+          sirenOsc.frequency.setValueAtTime(toneFreq, startTime + delay);
+          sirenOsc.frequency.exponentialRampToValueAtTime(toneFreq * 0.62, startTime + 0.42);
+          bandpass.type = "bandpass";
+          bandpass.frequency.value = 1400;
+          bandpass.Q.value = 1.2;
+          sirenGain.gain.setValueAtTime(1e-4, startTime + delay);
+          sirenGain.gain.exponentialRampToValueAtTime(
+            isFirst ? 0.14 : 0.05 + 0.11 * intensity,
+            startTime + delay + 0.02
+          );
+          sirenGain.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.45);
+          sirenOsc.connect(bandpass);
+          bandpass.connect(sirenGain);
+          sirenGain.connect(out);
+          sirenOsc.start(startTime + delay);
+          sirenOsc.stop(startTime + 0.5);
         }
       }
-      if (k > 0.45) {
-        const src = AC.createBufferSource();
-        src.buffer = NOISE;
-        const f = AC.createBiquadFilter(), ng = AC.createGain();
-        f.type = "bandpass";
-        f.Q.value = 2;
-        f.frequency.setValueAtTime(300, t0);
-        f.frequency.exponentialRampToValueAtTime(2500 + 2500 * k, t0 + 0.4);
-        ng.gain.setValueAtTime(1e-4, t0);
-        ng.gain.exponentialRampToValueAtTime(0.1 * k, t0 + 0.3);
-        ng.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.45);
-        src.connect(f);
-        f.connect(ng);
-        ng.connect(out);
-        src.start(t0);
-        src.stop(t0 + 0.5);
+      if (intensity > 0.45) {
+        const noiseSource = AC.createBufferSource();
+        noiseSource.buffer = NOISE;
+        const filter = AC.createBiquadFilter(), noiseGain = AC.createGain();
+        filter.type = "bandpass";
+        filter.Q.value = 2;
+        filter.frequency.setValueAtTime(300, startTime);
+        filter.frequency.exponentialRampToValueAtTime(2500 + 2500 * intensity, startTime + 0.4);
+        noiseGain.gain.setValueAtTime(1e-4, startTime);
+        noiseGain.gain.exponentialRampToValueAtTime(0.1 * intensity, startTime + 0.3);
+        noiseGain.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.45);
+        noiseSource.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(out);
+        noiseSource.start(startTime);
+        noiseSource.stop(startTime + 0.5);
       }
       if (!reduceMotion) {
-        setShake(Math.max(effects.shake, 1.5 + 4 * k));
+        setShake(Math.max(effects.shake, 1.5 + 4 * intensity));
       }
-      buzz(first ? [40, 40, 40] : 18);
-      dangerFlash = 0.25 + 0.45 * k;
+      buzz(isFirst ? [40, 40, 40] : 18);
+      dangerFlash = 0.25 + 0.45 * intensity;
     } catch (e) {
     }
   }
-  function stepEspacial(s, t0) {
-    const bar = Math.floor(s / 16), [root, tones] = PROG[Math.floor(bar / 2) % 4], b = s % 16, L = lv();
-    const dz = dangerNow();
-    if (b === 0 || b === 8) {
-      softKick(t0, 0.8);
+  function stepEspacial(stepIndex, startTime) {
+    const bar = Math.floor(stepIndex / 16), [root, tones] = PROGRESSION[Math.floor(bar / 2) % 4], beat = stepIndex % 16, ringLevel = lv();
+    const danger = dangerNow();
+    if (beat === 0 || beat === 8) {
+      softKick(startTime, 0.8);
     }
-    if (b === 3 || b === 11) {
-      softKick(t0, 0.35);
+    if (beat === 3 || beat === 11) {
+      softKick(startTime, 0.35);
     }
-    if (dz > 0.4) {
-      if (b === 4 || b === 12) {
-        softKick(t0, 0.7);
+    if (danger > 0.4) {
+      if (beat === 4 || beat === 12) {
+        softKick(startTime, 0.7);
       }
-      if (b === 7 || b === 15) {
-        softKick(t0, 0.3);
+      if (beat === 7 || beat === 15) {
+        softKick(startTime, 0.3);
       }
     }
-    if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-      noiseHit(t0, 0.025, "highpass", 7500, 0.04 + 0.1 * dz, musicBus);
+    if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+      noiseHit(startTime, 0.025, "highpass", 7500, 0.04 + 0.1 * danger, musicBus);
     }
-    if (b % 4 === 0 && b !== 0 && b !== 8) {
-      noiseHit(t0, 0.05, "highpass", 6e3, 0.06, musicBus);
+    if (beat % 4 === 0 && beat !== 0 && beat !== 8) {
+      noiseHit(startTime, 0.05, "highpass", 6e3, 0.06, musicBus);
     }
-    if (s % 32 === 0) {
-      pad(t0, [hz(root - 12), ...tones.map((x) => hz(root + x))], 32 * STEP, 0.045, 900);
+    if (stepIndex % 32 === 0) {
+      pad(
+        startTime,
+        [noteFreq(root - 12), ...tones.map((x) => noteFreq(root + x))],
+        32 * STEP,
+        0.045,
+        900
+      );
     }
-    if (L >= 12 && b % 16 === 0) {
-      bassNote(t0, hz(root - 24), 16 * STEP, 0.32, "sine", 300);
+    if (ringLevel >= 12 && beat % 16 === 0) {
+      playBassNote(startTime, noteFreq(root - 24), 16 * STEP, 0.32, "sine", 300);
     }
-    if (L >= 5 && b % 2 === 0) {
-      const seq = [0, 1, 2, 1, 0, 2, 1, 2], tn = tones[seq[b / 2 % 8] % tones.length];
-      pluck(t0, hz(root + tn + 12), 0.07, "triangle", true);
+    if (ringLevel >= 5 && beat % 2 === 0) {
+      const arpeggio = [0, 1, 2, 1, 0, 2, 1, 2], tone = tones[arpeggio[beat / 2 % 8] % tones.length];
+      playPluck(startTime, noteFreq(root + tone + 12), 0.07, "triangle", true);
     }
-    if (L >= 25 && b === 0 && bar % 2 === 0) {
-      pluck(t0, hz(root + tones[2] + 24), 0.09, "sine", true);
+    if (ringLevel >= 25 && beat === 0 && bar % 2 === 0) {
+      playPluck(startTime, noteFreq(root + tones[2] + 24), 0.09, "sine", true);
     }
-    if (L >= 25 && b % 2 === 1) {
-      noiseHit(t0, 0.03, "highpass", 9e3, 0.04, musicBus);
+    if (ringLevel >= 25 && beat % 2 === 1) {
+      noiseHit(startTime, 0.03, "highpass", 9e3, 0.04, musicBus);
     }
   }
-  function stepSynthwave(s, t0) {
-    const bar = Math.floor(s / 16), [root, tones] = PROG[Math.floor(bar / 2) % 4], b = s % 16, L = lv();
-    if (b % 4 === 0) {
-      dKick(t0);
+  function stepSynthwave(stepIndex, startTime) {
+    const bar = Math.floor(stepIndex / 16), [root, tones] = PROGRESSION[Math.floor(bar / 2) % 4], beat = stepIndex % 16, ringLevel = lv();
+    if (beat % 4 === 0) {
+      dKick(startTime);
     }
-    const dz = dangerNow();
-    if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-      noiseHit(t0, 0.025, "highpass", 7500, 0.04 + 0.1 * dz, musicBus);
+    const danger = dangerNow();
+    if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+      noiseHit(startTime, 0.025, "highpass", 7500, 0.04 + 0.1 * danger, musicBus);
     }
-    if (b % 2 === 0) {
-      bassNote(t0, hz(root - 12 + (b % 4 === 2 ? 12 : 0)), STEP * 1.8, 0.22, "sawtooth", 500);
+    if (beat % 2 === 0) {
+      playBassNote(
+        startTime,
+        noteFreq(root - 12 + (beat % 4 === 2 ? 12 : 0)),
+        STEP * 1.8,
+        0.22,
+        "sawtooth",
+        500
+      );
     }
-    if (L >= 5) {
-      if (b === 4 || b === 12) {
-        snareSW(t0);
+    if (ringLevel >= 5) {
+      if (beat === 4 || beat === 12) {
+        playSynthSnare(startTime);
       }
-      if (b % 4 === 2) {
-        dHat(t0, false);
+      if (beat % 4 === 2) {
+        playHat(startTime, false);
       }
     }
-    if (L >= 5 && s % 128 >= 124) {
-      snareSW(t0);
+    if (ringLevel >= 5 && stepIndex % 128 >= 124) {
+      playSynthSnare(startTime);
     }
-    if (L >= 12 && s % 32 === 0) {
+    if (ringLevel >= 12 && stepIndex % 32 === 0) {
       pad(
-        t0,
-        tones.map((x) => hz(root + x + 12)),
+        startTime,
+        tones.map((x) => noteFreq(root + x + 12)),
         32 * STEP,
         0.035,
         1800
       );
     }
-    if (L >= 25) {
-      const up = [0, 1, 2, 3], tn = up[b % 4] === 3 ? 12 : tones[up[b % 4]];
-      pluck(t0, hz(root + tn + 12), 0.055, "square", true);
+    if (ringLevel >= 25) {
+      const upPattern = [0, 1, 2, 3], tone = upPattern[beat % 4] === 3 ? 12 : tones[upPattern[beat % 4]];
+      playPluck(startTime, noteFreq(root + tone + 12), 0.055, "square", true);
     }
   }
-  function stepPhonk(s, t0) {
-    s = s % 32;
-    const b = s % 16, L = lv();
-    if (b === 0 || b === 6 || b === 10) {
-      dKick(t0);
+  function stepPhonk(stepIndex, startTime) {
+    stepIndex = stepIndex % 32;
+    const beat = stepIndex % 16, ringLevel = lv();
+    if (beat === 0 || beat === 6 || beat === 10) {
+      dKick(startTime);
     }
-    if (b % 2 === 0) {
-      dHat(t0, false);
+    if (beat % 2 === 0) {
+      playHat(startTime, false);
     }
-    if (L >= 5 && (b === 4 || b === 12)) {
-      dClap(t0);
+    if (ringLevel >= 5 && (beat === 4 || beat === 12)) {
+      playClap(startTime);
     }
-    if (L >= 12 && BASS[s]) {
-      d808(t0, BASS[s][0], BASS[s][1]);
+    if (ringLevel >= 12 && PHONK_BASS[stepIndex]) {
+      play808(startTime, PHONK_BASS[stepIndex][0], PHONK_BASS[stepIndex][1]);
     }
-    if (L >= 25) {
-      if (b === 2 || b === 14) {
-        dHat(t0, true);
+    if (ringLevel >= 25) {
+      if (beat === 2 || beat === 14) {
+        playHat(startTime, true);
       }
-      if (s === 30 || s === 31) {
-        dHat(t0 + STEP / 2, false);
+      if (stepIndex === 30 || stepIndex === 31) {
+        playHat(startTime + STEP / 2, false);
       }
     }
   }
   var SW_AT = 30;
   var riserOn = false;
   var switchAt = 0;
-  function riser(t0, dur) {
-    const src = AC.createBufferSource();
-    src.buffer = NOISE;
-    const f = AC.createBiquadFilter();
-    f.type = "bandpass";
-    f.Q.value = 1.2;
-    f.frequency.setValueAtTime(250, t0);
-    f.frequency.exponentialRampToValueAtTime(6e3, t0 + dur);
-    const g = AC.createGain();
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(0.35, t0 + dur);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur + 0.05);
-    src.connect(f);
-    f.connect(g);
-    g.connect(musicBus);
-    src.start(t0);
-    src.stop(t0 + dur + 0.1);
+  function riser(startTime, duration) {
+    const noiseSource = AC.createBufferSource();
+    noiseSource.buffer = NOISE;
+    const filter = AC.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = 1.2;
+    filter.frequency.setValueAtTime(250, startTime);
+    filter.frequency.exponentialRampToValueAtTime(6e3, startTime + duration);
+    const envelope = AC.createGain();
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(0.35, startTime + duration);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration + 0.05);
+    noiseSource.connect(filter);
+    filter.connect(envelope);
+    envelope.connect(musicBus);
+    noiseSource.start(startTime);
+    noiseSource.stop(startTime + duration + 0.1);
   }
-  function impact(t0) {
-    noiseHit(t0, 1.4, "highpass", 2500, 0.5, musicBus);
-    dKick(t0);
+  function impact(startTime) {
+    noiseHit(startTime, 1.4, "highpass", 2500, 0.5, musicBus);
+    dKick(startTime);
   }
   var ROOT_A = 311.13;
-  var PROG_A = [
+  var PROG_ANDROMEDA = [
     [0, [0, 3, 7]],
     [1, [0, 4, 7]],
     [0, [0, 3, 7]],
     [-2, [0, 4, 7]]
   ];
-  var PHRY = [0, 1, 3, 7, 8, 10, 12, 13];
-  var hzA = (sm) => ROOT_A / 2 * Math.pow(2, sm / 12);
+  var PHRYGIAN = [0, 1, 3, 7, 8, 10, 12, 13];
+  var andromedaFreq = (semitone) => ROOT_A / 2 * Math.pow(2, semitone / 12);
   var andFast = false;
   var switchMsg = "¡A toda velocidad!";
-  function fmBell(t0, f, gain, dur) {
-    const c = AC.createOscillator(), m = AC.createOscillator(), mg = AC.createGain(), g = AC.createGain();
-    c.type = "sine";
-    m.type = "sine";
-    c.frequency.value = f;
-    m.frequency.value = f * 3.5;
-    mg.gain.setValueAtTime(f * 2.2, t0);
-    mg.gain.exponentialRampToValueAtTime(f * 0.05, t0 + dur);
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 4e-3);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-    m.connect(mg);
-    mg.connect(c.frequency);
-    c.connect(g);
-    g.connect(musicBus);
-    g.connect(echoBus());
-    c.start(t0);
-    m.start(t0);
-    c.stop(t0 + dur + 0.05);
-    m.stop(t0 + dur + 0.05);
+  function playFmBell(startTime, freq, gain, duration) {
+    const carrier = AC.createOscillator(), modulator = AC.createOscillator(), modulatorGain = AC.createGain(), envelope = AC.createGain();
+    carrier.type = "sine";
+    modulator.type = "sine";
+    carrier.frequency.value = freq;
+    modulator.frequency.value = freq * 3.5;
+    modulatorGain.gain.setValueAtTime(freq * 2.2, startTime);
+    modulatorGain.gain.exponentialRampToValueAtTime(freq * 0.05, startTime + duration);
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 4e-3);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+    modulator.connect(modulatorGain);
+    modulatorGain.connect(carrier.frequency);
+    carrier.connect(envelope);
+    envelope.connect(musicBus);
+    envelope.connect(echoBus());
+    carrier.start(startTime);
+    modulator.start(startTime);
+    carrier.stop(startTime + duration + 0.05);
+    modulator.stop(startTime + duration + 0.05);
   }
-  function reese(t0, f, dur, gain) {
-    const lp = AC.createBiquadFilter(), g = AC.createGain();
-    lp.type = "lowpass";
-    lp.Q.value = 3;
-    lp.frequency.setValueAtTime(180, t0);
-    lp.frequency.linearRampToValueAtTime(520, t0 + dur * 0.5);
-    lp.frequency.linearRampToValueAtTime(200, t0 + dur);
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.03);
-    g.gain.setValueAtTime(gain, t0 + dur * 0.8);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-    lp.connect(g);
-    g.connect(musicBus);
-    for (const det of [-14, 14]) {
-      const o = AC.createOscillator();
-      o.type = "sawtooth";
-      o.frequency.value = f;
-      o.detune.value = det;
-      o.connect(lp);
-      o.start(t0);
-      o.stop(t0 + dur + 0.05);
-    }
-  }
-  function stepAndromeda(s, t0) {
-    const bar = Math.floor(s / 16), [root, tones] = PROG_A[Math.floor(bar / 2) % 4], b = s % 16, L = lv(), fast = andFast || state !== "play" && L >= 31;
-    if (s % 32 === 0) {
-      pad(t0, [hzA(root - 12), ...tones.map((x) => hzA(root + x))], 32 * STEP, 0.03, 700);
-    }
-    if (fast || b % 2 === 0) {
-      const idx = (b + bar * 3) % PHRY.length;
-      fmBell(t0, hzA(root + PHRY[idx] + (fast ? 24 : 12)), fast ? 0.05 : 0.045, fast ? 0.45 : 0.55);
-    }
-    if (b === 0 || b === 8) {
-      reese(t0, hzA(root - 24), 8 * STEP, 0.18);
-    }
-    if (b === 0 || b === 8) {
-      softKick(t0, 0.7);
-    }
-    if (b === 4 || b === 12) {
-      noiseHit(t0, 0.05, "bandpass", 3500, 0.14, musicBus);
-    }
-    if (L >= 15 && b % 2 === 0) {
-      dHat(t0, false);
-    }
-    if (L >= 28) {
-      if (b % 4 === 0) {
-        dKick(t0);
-      }
-      if (b === 4 || b === 12) {
-        dClap(t0);
-      }
-    }
-    if (fast) {
-      dHat(t0, false);
-      if (b === 6 || b === 14) {
-        dKick(t0);
-      }
-    }
-    const dz = dangerNow();
-    if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-      noiseHit(t0, 0.025, "highpass", 7500, 0.04 + 0.1 * dz, musicBus);
+  function playReese(startTime, freq, duration, gain) {
+    const lowpass = AC.createBiquadFilter(), envelope = AC.createGain();
+    lowpass.type = "lowpass";
+    lowpass.Q.value = 3;
+    lowpass.frequency.setValueAtTime(180, startTime);
+    lowpass.frequency.linearRampToValueAtTime(520, startTime + duration * 0.5);
+    lowpass.frequency.linearRampToValueAtTime(200, startTime + duration);
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.03);
+    envelope.gain.setValueAtTime(gain, startTime + duration * 0.8);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+    lowpass.connect(envelope);
+    envelope.connect(musicBus);
+    for (const detune of [-14, 14]) {
+      const oscillator = AC.createOscillator();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.value = freq;
+      oscillator.detune.value = detune;
+      oscillator.connect(lowpass);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration + 0.05);
     }
   }
-  var ROOT_M = 369.99;
-  var PROG_M = [
+  function stepAndromeda(stepIndex, startTime) {
+    const bar = Math.floor(stepIndex / 16), [root, tones] = PROG_ANDROMEDA[Math.floor(bar / 2) % 4], beat = stepIndex % 16, ringLevel = lv(), isFast = andFast || state !== "play" && ringLevel >= 31;
+    if (stepIndex % 32 === 0) {
+      pad(
+        startTime,
+        [andromedaFreq(root - 12), ...tones.map((x) => andromedaFreq(root + x))],
+        32 * STEP,
+        0.03,
+        700
+      );
+    }
+    if (isFast || beat % 2 === 0) {
+      const noteIndex = (beat + bar * 3) % PHRYGIAN.length;
+      playFmBell(
+        startTime,
+        andromedaFreq(root + PHRYGIAN[noteIndex] + (isFast ? 24 : 12)),
+        isFast ? 0.05 : 0.045,
+        isFast ? 0.45 : 0.55
+      );
+    }
+    if (beat === 0 || beat === 8) {
+      playReese(startTime, andromedaFreq(root - 24), 8 * STEP, 0.18);
+    }
+    if (beat === 0 || beat === 8) {
+      softKick(startTime, 0.7);
+    }
+    if (beat === 4 || beat === 12) {
+      noiseHit(startTime, 0.05, "bandpass", 3500, 0.14, musicBus);
+    }
+    if (ringLevel >= 15 && beat % 2 === 0) {
+      playHat(startTime, false);
+    }
+    if (ringLevel >= 28) {
+      if (beat % 4 === 0) {
+        dKick(startTime);
+      }
+      if (beat === 4 || beat === 12) {
+        playClap(startTime);
+      }
+    }
+    if (isFast) {
+      playHat(startTime, false);
+      if (beat === 6 || beat === 14) {
+        dKick(startTime);
+      }
+    }
+    const danger = dangerNow();
+    if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+      noiseHit(startTime, 0.025, "highpass", 7500, 0.04 + 0.1 * danger, musicBus);
+    }
+  }
+  var ROOT_MAGELLAN = 369.99;
+  var PROG_MAGELLAN = [
     [0, [0, 4, 7]],
     [2, [0, 4, 7]],
     [-3, [0, 3, 7]],
     [-5, [0, 4, 7]]
   ];
-  var LYD = [0, 2, 4, 6, 7, 9, 11, 12];
-  var hzM = (sm) => ROOT_M / 2 * Math.pow(2, sm / 12);
-  function kalimba(t0, f, gain, dur) {
-    const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain();
-    o.type = "triangle";
-    o.frequency.setValueAtTime(f * 1.02, t0);
-    o.frequency.exponentialRampToValueAtTime(f, t0 + 0.03);
-    o2.type = "sine";
-    o2.frequency.value = f * 4.02;
-    const g2 = AC.createGain();
-    g2.gain.setValueAtTime(gain * 0.25, t0);
-    g2.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.12);
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 4e-3);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-    o.connect(g);
-    o2.connect(g2);
-    g2.connect(g);
-    g.connect(musicBus);
-    g.connect(echoBus());
-    o.start(t0);
-    o2.start(t0);
-    o.stop(t0 + dur + 0.05);
-    o2.stop(t0 + 0.15);
+  var LYDIAN = [0, 2, 4, 6, 7, 9, 11, 12];
+  var magellanFreq = (semitone) => ROOT_MAGELLAN / 2 * Math.pow(2, semitone / 12);
+  function playKalimba(startTime, freq, gain, duration) {
+    const oscillator = AC.createOscillator(), overtone = AC.createOscillator(), envelope = AC.createGain();
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(freq * 1.02, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(freq, startTime + 0.03);
+    overtone.type = "sine";
+    overtone.frequency.value = freq * 4.02;
+    const overtoneGain = AC.createGain();
+    overtoneGain.gain.setValueAtTime(gain * 0.25, startTime);
+    overtoneGain.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.12);
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 4e-3);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+    oscillator.connect(envelope);
+    overtone.connect(overtoneGain);
+    overtoneGain.connect(envelope);
+    envelope.connect(musicBus);
+    envelope.connect(echoBus());
+    oscillator.start(startTime);
+    overtone.start(startTime);
+    oscillator.stop(startTime + duration + 0.05);
+    overtone.stop(startTime + 0.15);
   }
-  function choir(t0, freqs, dur, gain) {
-    const f1 = AC.createBiquadFilter(), f2 = AC.createBiquadFilter(), g = AC.createGain();
-    f1.type = "bandpass";
-    f1.frequency.value = 730;
-    f1.Q.value = 6;
-    f2.type = "bandpass";
-    f2.frequency.value = 1090;
-    f2.Q.value = 8;
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + dur * 0.4);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur + 0.3);
-    f1.connect(g);
-    f2.connect(g);
-    g.connect(musicBus);
-    for (const f of freqs) {
-      const o = AC.createOscillator(), v = AC.createOscillator(), vg = AC.createGain();
-      o.type = "sawtooth";
-      o.frequency.value = f;
-      v.frequency.value = 5.2;
-      vg.gain.value = f * 6e-3;
-      v.connect(vg);
-      vg.connect(o.frequency);
-      o.connect(f1);
-      o.connect(f2);
-      o.start(t0);
-      v.start(t0);
-      o.stop(t0 + dur + 0.35);
-      v.stop(t0 + dur + 0.35);
+  function playChoir(startTime, freqs, duration, gain) {
+    const formant1 = AC.createBiquadFilter(), formant2 = AC.createBiquadFilter(), envelope = AC.createGain();
+    formant1.type = "bandpass";
+    formant1.frequency.value = 730;
+    formant1.Q.value = 6;
+    formant2.type = "bandpass";
+    formant2.frequency.value = 1090;
+    formant2.Q.value = 8;
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + duration * 0.4);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration + 0.3);
+    formant1.connect(envelope);
+    formant2.connect(envelope);
+    envelope.connect(musicBus);
+    for (const freq of freqs) {
+      const oscillator = AC.createOscillator(), vibrato = AC.createOscillator(), vibratoGain = AC.createGain();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.value = freq;
+      vibrato.frequency.value = 5.2;
+      vibratoGain.gain.value = freq * 6e-3;
+      vibrato.connect(vibratoGain);
+      vibratoGain.connect(oscillator.frequency);
+      oscillator.connect(formant1);
+      oscillator.connect(formant2);
+      oscillator.start(startTime);
+      vibrato.start(startTime);
+      oscillator.stop(startTime + duration + 0.35);
+      vibrato.stop(startTime + duration + 0.35);
     }
   }
-  function bounceBass(t0, f, gain) {
-    const o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
-    o.type = "sawtooth";
-    o.frequency.value = f;
-    lp.type = "lowpass";
-    lp.Q.value = 4;
-    lp.frequency.setValueAtTime(900, t0);
-    lp.frequency.exponentialRampToValueAtTime(160, t0 + 0.18);
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.22);
-    o.connect(lp);
-    lp.connect(g);
-    g.connect(musicBus);
-    o.start(t0);
-    o.stop(t0 + 0.25);
-    const s = AC.createOscillator(), sg = AC.createGain();
-    s.type = "sine";
-    s.frequency.value = f / 2;
-    sg.gain.setValueAtTime(1e-4, t0);
-    sg.gain.exponentialRampToValueAtTime(gain * 1.2, t0 + 0.01);
-    sg.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.25);
-    s.connect(sg);
-    sg.connect(musicBus);
-    s.start(t0);
-    s.stop(t0 + 0.28);
+  function playBounceBass(startTime, freq, gain) {
+    const oscillator = AC.createOscillator(), envelope = AC.createGain(), lowpass = AC.createBiquadFilter();
+    oscillator.type = "sawtooth";
+    oscillator.frequency.value = freq;
+    lowpass.type = "lowpass";
+    lowpass.Q.value = 4;
+    lowpass.frequency.setValueAtTime(900, startTime);
+    lowpass.frequency.exponentialRampToValueAtTime(160, startTime + 0.18);
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.01);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.22);
+    oscillator.connect(lowpass);
+    lowpass.connect(envelope);
+    envelope.connect(musicBus);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.25);
+    const subOsc = AC.createOscillator(), subGain = AC.createGain();
+    subOsc.type = "sine";
+    subOsc.frequency.value = freq / 2;
+    subGain.gain.setValueAtTime(1e-4, startTime);
+    subGain.gain.exponentialRampToValueAtTime(gain * 1.2, startTime + 0.01);
+    subGain.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.25);
+    subOsc.connect(subGain);
+    subGain.connect(musicBus);
+    subOsc.start(startTime);
+    subOsc.stop(startTime + 0.28);
   }
-  function stepMagallanes(s, t0) {
-    const bar = Math.floor(s / 16), [root, tones] = PROG_M[Math.floor(bar / 2) % 4], b = s % 16, L = lv(), fast = andFast || state !== "play" && L >= 31;
-    if (s % 32 === 0) {
-      choir(t0, [hzM(root - 12), ...tones.map((x) => hzM(root + x))], 32 * STEP, 0.05);
+  function stepMagallanes(stepIndex, startTime) {
+    const bar = Math.floor(stepIndex / 16), [root, tones] = PROG_MAGELLAN[Math.floor(bar / 2) % 4], beat = stepIndex % 16, ringLevel = lv(), isFast = andFast || state !== "play" && ringLevel >= 31;
+    if (stepIndex % 32 === 0) {
+      playChoir(
+        startTime,
+        [magellanFreq(root - 12), ...tones.map((x) => magellanFreq(root + x))],
+        32 * STEP,
+        0.05
+      );
     }
-    if (fast || b % 2 === 0) {
-      const pat = [0, 2, 4, 7, 5, 4, 2, 1], idx = (pat[(b / (fast ? 1 : 2) | 0) % 8] + bar) % LYD.length;
-      kalimba(t0, hzM(root + LYD[idx] + (fast ? 24 : 12)), fast ? 0.07 : 0.08, fast ? 0.3 : 0.5);
+    if (isFast || beat % 2 === 0) {
+      const pattern = [0, 2, 4, 7, 5, 4, 2, 1], noteIndex = (pattern[(beat / (isFast ? 1 : 2) | 0) % 8] + bar) % LYDIAN.length;
+      playKalimba(
+        startTime,
+        magellanFreq(root + LYDIAN[noteIndex] + (isFast ? 24 : 12)),
+        isFast ? 0.07 : 0.08,
+        isFast ? 0.3 : 0.5
+      );
     }
-    if (b % 4 === 2) {
-      bounceBass(t0, hzM(root - 12), 0.16);
+    if (beat % 4 === 2) {
+      playBounceBass(startTime, magellanFreq(root - 12), 0.16);
     }
-    if (b === 0 || b === 8) {
-      softKick(t0, 0.7);
+    if (beat === 0 || beat === 8) {
+      softKick(startTime, 0.7);
     }
-    if (b % 2 === 1) {
-      noiseHit(t0, 0.035, "bandpass", 6500, 0.05, musicBus);
+    if (beat % 2 === 1) {
+      noiseHit(startTime, 0.035, "bandpass", 6500, 0.05, musicBus);
     }
-    if (b === 4 || b === 12) {
-      noiseHit(t0, 0.05, "bandpass", 2800, 0.14, musicBus);
+    if (beat === 4 || beat === 12) {
+      noiseHit(startTime, 0.05, "bandpass", 2800, 0.14, musicBus);
     }
-    if (L >= 15 && b % 2 === 0) {
-      dHat(t0, false);
+    if (ringLevel >= 15 && beat % 2 === 0) {
+      playHat(startTime, false);
     }
-    if (L >= 28) {
-      if (b % 4 === 0) {
-        dKick(t0);
+    if (ringLevel >= 28) {
+      if (beat % 4 === 0) {
+        dKick(startTime);
       }
-      if (b === 4 || b === 12) {
-        dClap(t0);
+      if (beat === 4 || beat === 12) {
+        playClap(startTime);
       }
     }
-    if (fast) {
-      dHat(t0, false);
-      if (b === 6 || b === 14) {
-        dKick(t0);
+    if (isFast) {
+      playHat(startTime, false);
+      if (beat === 6 || beat === 14) {
+        dKick(startTime);
       }
-      if (b === 2 || b === 10) {
-        bounceBass(t0, hzM(root), 0.12);
+      if (beat === 2 || beat === 10) {
+        playBounceBass(startTime, magellanFreq(root), 0.12);
       }
     }
-    const dz = dangerNow();
-    if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-      noiseHit(t0, 0.025, "highpass", 7500, 0.04 + 0.1 * dz, musicBus);
+    const danger = dangerNow();
+    if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+      noiseHit(startTime, 0.025, "highpass", 7500, 0.04 + 0.1 * danger, musicBus);
     }
   }
   var GAL_CFG = {
@@ -6412,157 +6449,157 @@ const CHEV_R =
     }
     // Sagitario A*: Sol# menor, épico
   };
-  function pluckSaw(t0, f, gain, dur) {
-    const o = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain();
-    o.type = "sawtooth";
-    o.frequency.value = f;
-    lp.type = "lowpass";
-    lp.Q.value = 5;
-    lp.frequency.setValueAtTime(2600, t0);
-    lp.frequency.exponentialRampToValueAtTime(320, t0 + dur);
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 5e-3);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-    o.connect(lp);
-    lp.connect(g);
-    g.connect(musicBus);
-    g.connect(echoBus());
-    o.start(t0);
-    o.stop(t0 + dur + 0.05);
+  function playPluckSaw(startTime, freq, gain, duration) {
+    const oscillator = AC.createOscillator(), lowpass = AC.createBiquadFilter(), envelope = AC.createGain();
+    oscillator.type = "sawtooth";
+    oscillator.frequency.value = freq;
+    lowpass.type = "lowpass";
+    lowpass.Q.value = 5;
+    lowpass.frequency.setValueAtTime(2600, startTime);
+    lowpass.frequency.exponentialRampToValueAtTime(320, startTime + duration);
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 5e-3);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+    oscillator.connect(lowpass);
+    lowpass.connect(envelope);
+    envelope.connect(musicBus);
+    envelope.connect(echoBus());
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.05);
   }
-  function tom(t0, f, gain) {
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(f * 1.7, t0);
-    o.frequency.exponentialRampToValueAtTime(f, t0 + 0.12);
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 5e-3);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.32);
-    o.connect(g);
-    g.connect(musicBus);
-    o.start(t0);
-    o.stop(t0 + 0.35);
+  function playTom(startTime, freq, gain) {
+    const oscillator = AC.createOscillator(), envelope = AC.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(freq * 1.7, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(freq, startTime + 0.12);
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 5e-3);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.32);
+    oscillator.connect(envelope);
+    envelope.connect(musicBus);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.35);
   }
-  function subPulse(t0, f, gain) {
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = "sine";
-    o.frequency.value = f;
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.3);
-    o.connect(g);
-    g.connect(musicBus);
-    o.start(t0);
-    o.stop(t0 + 0.32);
+  function playSubPulse(startTime, freq, gain) {
+    const oscillator = AC.createOscillator(), envelope = AC.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = freq;
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.01);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + 0.3);
+    oscillator.connect(envelope);
+    envelope.connect(musicBus);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.32);
   }
-  function stepGalaxy(s, t0, c) {
-    const bar = Math.floor(s / 16), [root, tones] = c.prog[Math.floor(bar / 2) % 4], b = s % 16, L = lv(), fast = andFast || state !== "play" && L >= 31;
-    const hz2 = (sm) => c.root / 2 * Math.pow(2, sm / 12);
-    if (s % 32 === 0) {
-      const ch = [hz2(root - 12), ...tones.map((x) => hz2(root + x))];
-      if (c.pad === "choir") {
-        choir(t0, ch, 32 * STEP, 0.045);
+  function stepGalaxy(stepIndex, startTime, config) {
+    const bar = Math.floor(stepIndex / 16), [root, tones] = config.prog[Math.floor(bar / 2) % 4], beat = stepIndex % 16, ringLevel = lv(), isFast = andFast || state !== "play" && ringLevel >= 31;
+    const galaxyFreq = (semitone) => config.root / 2 * Math.pow(2, semitone / 12);
+    if (stepIndex % 32 === 0) {
+      const chord = [galaxyFreq(root - 12), ...tones.map((x) => galaxyFreq(root + x))];
+      if (config.pad === "choir") {
+        playChoir(startTime, chord, 32 * STEP, 0.045);
       } else {
-        pad(t0, ch, 32 * STEP, 0.03, 700);
+        pad(startTime, chord, 32 * STEP, 0.03, 700);
       }
     }
-    if (fast || c.pat.includes(b)) {
-      const idx = ((fast ? b : c.pat.indexOf(b)) + bar * 2) % c.scale.length, f = hz2(root + c.scale[idx] + (fast ? 24 : 12));
-      if (c.lead === "bell") {
-        fmBell(t0, f, fast ? 0.045 : 0.06, fast ? 0.4 : 0.8);
-      } else if (c.lead === "kal") {
-        kalimba(t0, f, fast ? 0.07 : 0.08, fast ? 0.3 : 0.5);
+    if (isFast || config.pat.includes(beat)) {
+      const noteIndex = ((isFast ? beat : config.pat.indexOf(beat)) + bar * 2) % config.scale.length, freq = galaxyFreq(root + config.scale[noteIndex] + (isFast ? 24 : 12));
+      if (config.lead === "bell") {
+        playFmBell(startTime, freq, isFast ? 0.045 : 0.06, isFast ? 0.4 : 0.8);
+      } else if (config.lead === "kal") {
+        playKalimba(startTime, freq, isFast ? 0.07 : 0.08, isFast ? 0.3 : 0.5);
       } else {
-        pluckSaw(t0, f, fast ? 0.045 : 0.06, fast ? 0.18 : 0.3);
+        playPluckSaw(startTime, freq, isFast ? 0.045 : 0.06, isFast ? 0.18 : 0.3);
       }
     }
-    if (c.bass === "reese" && (b === 0 || b === 8)) {
-      reese(t0, hz2(root - 24), 8 * STEP, 0.18);
+    if (config.bass === "reese" && (beat === 0 || beat === 8)) {
+      playReese(startTime, galaxyFreq(root - 24), 8 * STEP, 0.18);
     }
-    if (c.bass === "bounce" && b % 4 === 2) {
-      bounceBass(t0, hz2(root - 12), 0.16);
+    if (config.bass === "bounce" && beat % 4 === 2) {
+      playBounceBass(startTime, galaxyFreq(root - 12), 0.16);
     }
-    if (c.bass === "sub" && (b === 0 || b === 6 || b === 10)) {
-      subPulse(t0, hz2(root - 24), 0.3);
+    if (config.bass === "sub" && (beat === 0 || beat === 6 || beat === 10)) {
+      playSubPulse(startTime, galaxyFreq(root - 24), 0.3);
     }
-    if (b === 0 || b === 8) {
-      softKick(t0, 0.7);
+    if (beat === 0 || beat === 8) {
+      softKick(startTime, 0.7);
     }
-    if (c.perc === "tribal") {
-      if (b === 4 || b === 12) {
-        tom(t0, 110, 0.3);
+    if (config.perc === "tribal") {
+      if (beat === 4 || beat === 12) {
+        playTom(startTime, 110, 0.3);
       }
-      if (b === 14) {
-        tom(t0, 150, 0.22);
+      if (beat === 14) {
+        playTom(startTime, 150, 0.22);
       }
-    } else if (c.perc === "shaker") {
-      if (b % 2 === 1) {
-        noiseHit(t0, 0.035, "bandpass", 6500, 0.05, musicBus);
+    } else if (config.perc === "shaker") {
+      if (beat % 2 === 1) {
+        noiseHit(startTime, 0.035, "bandpass", 6500, 0.05, musicBus);
       }
-      if (b === 4 || b === 12) {
-        noiseHit(t0, 0.05, "bandpass", 2800, 0.14, musicBus);
+      if (beat === 4 || beat === 12) {
+        noiseHit(startTime, 0.05, "bandpass", 2800, 0.14, musicBus);
       }
-    } else if (b === 4 || b === 12) {
-      dClap(t0);
+    } else if (beat === 4 || beat === 12) {
+      playClap(startTime);
     }
-    if (L >= 15 && b % 2 === 0) {
-      dHat(t0, false);
+    if (ringLevel >= 15 && beat % 2 === 0) {
+      playHat(startTime, false);
     }
-    if (L >= 28) {
-      if (b % 4 === 0) {
-        dKick(t0);
+    if (ringLevel >= 28) {
+      if (beat % 4 === 0) {
+        dKick(startTime);
       }
-      if ((b === 4 || b === 12) && c.perc !== "club") {
-        dClap(t0);
-      }
-    }
-    if (fast) {
-      dHat(t0, false);
-      if (b === 6 || b === 14) {
-        dKick(t0);
+      if ((beat === 4 || beat === 12) && config.perc !== "club") {
+        playClap(startTime);
       }
     }
-    const dz = dangerNow();
-    if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-      noiseHit(t0, 0.025, "highpass", 7500, 0.04 + 0.1 * dz, musicBus);
+    if (isFast) {
+      playHat(startTime, false);
+      if (beat === 6 || beat === 14) {
+        dKick(startTime);
+      }
+    }
+    const danger = dangerNow();
+    if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+      noiseHit(startTime, 0.025, "highpass", 7500, 0.04 + 0.1 * danger, musicBus);
     }
   }
-  function organ(t0, freqs, dur, gain, bright) {
-    const lp = AC.createBiquadFilter(), g = AC.createGain(), trem = AC.createOscillator(), tg = AC.createGain();
-    lp.type = "lowpass";
-    lp.frequency.value = 900 + 2600 * (bright || 0);
-    lp.Q.value = 0.4;
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(1.2, dur * 0.3));
-    g.gain.setValueAtTime(gain, t0 + dur * 0.8);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur + 0.6);
-    trem.frequency.value = 5.6;
-    tg.gain.value = gain * 0.06;
-    trem.connect(tg);
-    tg.connect(g.gain);
-    lp.connect(g);
-    g.connect(musicBus);
-    g.connect(echoBus());
-    for (const f of freqs) {
-      for (const [m, a] of [
+  function organ(startTime, freqs, duration, gain, brightness) {
+    const lowpass = AC.createBiquadFilter(), envelope = AC.createGain(), tremolo = AC.createOscillator(), tremoloGain = AC.createGain();
+    lowpass.type = "lowpass";
+    lowpass.frequency.value = 900 + 2600 * (brightness || 0);
+    lowpass.Q.value = 0.4;
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + Math.min(1.2, duration * 0.3));
+    envelope.gain.setValueAtTime(gain, startTime + duration * 0.8);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration + 0.6);
+    tremolo.frequency.value = 5.6;
+    tremoloGain.gain.value = gain * 0.06;
+    tremolo.connect(tremoloGain);
+    tremoloGain.connect(envelope.gain);
+    lowpass.connect(envelope);
+    envelope.connect(musicBus);
+    envelope.connect(echoBus());
+    for (const freq of freqs) {
+      for (const [harmonic, level] of [
         [1, 1],
         [2, 0.5],
         [3, 0.22],
         [4, 0.18],
         [0.5, 0.55]
       ]) {
-        const o = AC.createOscillator(), og = AC.createGain();
-        o.type = "sine";
-        o.frequency.value = f * m;
-        og.gain.value = a;
-        o.connect(og);
-        og.connect(lp);
-        o.start(t0);
-        o.stop(t0 + dur + 0.7);
+        const oscillator = AC.createOscillator(), harmonicGain = AC.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = freq * harmonic;
+        harmonicGain.gain.value = level;
+        oscillator.connect(harmonicGain);
+        harmonicGain.connect(lowpass);
+        oscillator.start(startTime);
+        oscillator.stop(startTime + duration + 0.7);
       }
     }
-    trem.start(t0);
-    trem.stop(t0 + dur + 0.7);
+    tremolo.start(startTime);
+    tremolo.stop(startTime + duration + 0.7);
   }
   function setAndFast(value) {
     andFast = value;
@@ -7768,15 +7805,15 @@ const CHEV_R =
   }
 
   // src/js/audio/ui-sounds.js
-  function uiGlass(dir) {
+  function uiGlass(direction) {
     if (!AC || settings.muted) {
       return;
     }
     try {
-      const n = AC.currentTime, a = [12, 19], b = [19, 12], seq = dir < 0 ? b : a;
-      uiTone(ROOT * Math.pow(2, seq[0] / 12), n, 1.1, 0.06);
-      uiTone(ROOT * Math.pow(2, seq[1] / 12), n + 0.07, 1.3, 0.055);
-      uiTone(ROOT * 2 * Math.pow(2, seq[1] / 12), n + 0.07, 0.7, 0.015);
+      const now = AC.currentTime, risingSteps = [12, 19], fallingSteps = [19, 12], steps = direction < 0 ? fallingSteps : risingSteps;
+      uiTone(ROOT * Math.pow(2, steps[0] / 12), now, 1.1, 0.06);
+      uiTone(ROOT * Math.pow(2, steps[1] / 12), now + 0.07, 1.3, 0.055);
+      uiTone(ROOT * 2 * Math.pow(2, steps[1] / 12), now + 0.07, 0.7, 0.015);
     } catch (e) {
     }
   }
@@ -7785,73 +7822,73 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime;
-      if (on2 && !amb) {
+      const now = AC.currentTime;
+      if (on2 && !ambience) {
         const g = AC.createGain();
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(settings.muted ? 1e-4 : 0.9, n + 2.5);
+        g.gain.setValueAtTime(1e-4, now);
+        g.gain.exponentialRampToValueAtTime(settings.muted ? 1e-4 : 0.9, now + 2.5);
         g.connect(master);
         const nodes = [];
-        const lp = AC.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.frequency.value = 260;
-        lp.Q.value = 2;
-        lp.connect(g);
-        const lfo = AC.createOscillator(), lfoG = AC.createGain();
+        const lowpass = AC.createBiquadFilter();
+        lowpass.type = "lowpass";
+        lowpass.frequency.value = 260;
+        lowpass.Q.value = 2;
+        lowpass.connect(g);
+        const lfo = AC.createOscillator(), lfoGain = AC.createGain();
         lfo.frequency.value = 0.07;
-        lfoG.gain.value = 160;
-        lfo.connect(lfoG);
-        lfoG.connect(lp.frequency);
-        lfo.start(n);
+        lfoGain.gain.value = 160;
+        lfo.connect(lfoGain);
+        lfoGain.connect(lowpass.frequency);
+        lfo.start(now);
         nodes.push(lfo);
-        for (const [f, ty, gn] of [
+        for (const [freq, waveType, level] of [
           [ROOT / 8, "sine", 0.32],
           [ROOT / 8 * 1.498, "sine", 0.18],
           [ROOT / 8 * 1.006, "sawtooth", 0.08]
         ]) {
-          const o = AC.createOscillator(), og = AC.createGain();
-          o.type = ty;
-          o.frequency.value = f;
-          og.gain.value = gn;
-          o.connect(og);
-          og.connect(lp);
-          o.start(n);
-          nodes.push(o);
+          const oscillator = AC.createOscillator(), oscillatorGain = AC.createGain();
+          oscillator.type = waveType;
+          oscillator.frequency.value = freq;
+          oscillatorGain.gain.value = level;
+          oscillator.connect(oscillatorGain);
+          oscillatorGain.connect(lowpass);
+          oscillator.start(now);
+          nodes.push(oscillator);
         }
         const glass = AC.createGain();
         glass.gain.value = 0.018;
         glass.connect(g);
         glass.connect(echoBus());
-        for (const [semi, rate] of [
+        for (const [semitone, rate] of [
           [12, 0.11],
           [19, 0.07],
           [27, 0.05],
           [24, 0.13]
         ]) {
-          const o = AC.createOscillator(), og = AC.createGain(), tr = AC.createOscillator(), trg = AC.createGain();
-          o.type = "sine";
-          o.frequency.value = ROOT / 2 * Math.pow(2, semi / 12);
-          og.gain.value = 0.5;
-          tr.frequency.value = rate;
-          trg.gain.value = 0.5;
-          tr.connect(trg);
-          trg.connect(og.gain);
-          o.connect(og);
-          og.connect(glass);
-          o.start(n);
-          tr.start(n);
-          nodes.push(o, tr);
+          const oscillator = AC.createOscillator(), oscillatorGain = AC.createGain(), tremolo = AC.createOscillator(), tremoloGain = AC.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.value = ROOT / 2 * Math.pow(2, semitone / 12);
+          oscillatorGain.gain.value = 0.5;
+          tremolo.frequency.value = rate;
+          tremoloGain.gain.value = 0.5;
+          tremolo.connect(tremoloGain);
+          tremoloGain.connect(oscillatorGain.gain);
+          oscillator.connect(oscillatorGain);
+          oscillatorGain.connect(glass);
+          oscillator.start(now);
+          tremolo.start(now);
+          nodes.push(oscillator, tremolo);
         }
-        amb = { g, nodes };
-      } else if (!on2 && amb) {
-        const a = amb;
-        amb = null;
-        a.g.gain.cancelScheduledValues(n);
-        a.g.gain.setValueAtTime(Math.max(a.g.gain.value, 1e-4), n);
-        a.g.gain.exponentialRampToValueAtTime(1e-4, n + 0.8);
-        a.nodes.forEach((o) => {
+        ambience = { g, nodes };
+      } else if (!on2 && ambience) {
+        const fading = ambience;
+        ambience = null;
+        fading.g.gain.cancelScheduledValues(now);
+        fading.g.gain.setValueAtTime(Math.max(fading.g.gain.value, 1e-4), now);
+        fading.g.gain.exponentialRampToValueAtTime(1e-4, now + 0.8);
+        fading.nodes.forEach((node) => {
           try {
-            o.stop(n + 0.9);
+            node.stop(now + 0.9);
           } catch (e) {
           }
         });
@@ -7859,54 +7896,54 @@ const CHEV_R =
     } catch (e) {
     }
   }
-  var amb = null;
+  var ambience = null;
   var uiBus = null;
-  var uiLastT = 0;
+  var lastHoverTime = 0;
   function uiOut() {
     if (uiBus) {
       return uiBus;
     }
-    const inG = AC.createGain(), dl = AC.createDelay(1), fb = AC.createGain(), wet = AC.createGain();
-    dl.delayTime.value = 0.27;
-    fb.gain.value = 0.35;
+    const busInput = AC.createGain(), delay = AC.createDelay(1), feedback = AC.createGain(), wet = AC.createGain();
+    delay.delayTime.value = 0.27;
+    feedback.gain.value = 0.35;
     wet.gain.value = 0.45;
-    inG.connect(master);
-    inG.connect(dl);
-    dl.connect(fb);
-    fb.connect(dl);
-    dl.connect(wet);
+    busInput.connect(master);
+    busInput.connect(delay);
+    delay.connect(feedback);
+    feedback.connect(delay);
+    delay.connect(wet);
     wet.connect(master);
-    uiBus = inG;
+    uiBus = busInput;
     return uiBus;
   }
-  function uiTone(f, t0, dur, gain, type) {
-    const o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
-    o.type = type || "sine";
-    o.frequency.value = f;
-    lp.type = "lowpass";
-    lp.frequency.value = 3200;
-    g.gain.setValueAtTime(1e-4, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 6e-3);
-    g.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-    o.connect(lp);
-    lp.connect(g);
-    g.connect(uiOut());
-    o.start(t0);
-    o.stop(t0 + dur + 0.05);
+  function uiTone(freq, startTime, duration, gain, type) {
+    const oscillator = AC.createOscillator(), envelope = AC.createGain(), lowpass = AC.createBiquadFilter();
+    oscillator.type = type || "sine";
+    oscillator.frequency.value = freq;
+    lowpass.type = "lowpass";
+    lowpass.frequency.value = 3200;
+    envelope.gain.setValueAtTime(1e-4, startTime);
+    envelope.gain.exponentialRampToValueAtTime(gain, startTime + 6e-3);
+    envelope.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+    oscillator.connect(lowpass);
+    lowpass.connect(envelope);
+    envelope.connect(uiOut());
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.05);
   }
   function uiHover() {
     if (!AC || settings.muted || AC.state !== "running") {
       return;
     }
     try {
-      const n = AC.currentTime;
-      if (n - uiLastT < 0.06) {
+      const now = AC.currentTime;
+      if (now - lastHoverTime < 0.06) {
         return;
       }
-      uiLastT = n;
-      const notes = [0, 3, 7, 10, 12, 15], semi = notes[Math.floor(Math.random() * notes.length)] + 12;
-      uiTone(ROOT * Math.pow(2, semi / 12), n, 0.9, 0.045);
-      uiTone(ROOT * 2 * Math.pow(2, semi / 12), n + 0.01, 0.5, 0.012);
+      lastHoverTime = now;
+      const notes = [0, 3, 7, 10, 12, 15], semitone = notes[Math.floor(Math.random() * notes.length)] + 12;
+      uiTone(ROOT * Math.pow(2, semitone / 12), now, 0.9, 0.045);
+      uiTone(ROOT * 2 * Math.pow(2, semitone / 12), now + 0.01, 0.5, 0.012);
     } catch (e) {
     }
   }
@@ -7915,36 +7952,36 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime;
+      const now = AC.currentTime;
       if (kind === "play") {
-        const o = AC.createOscillator(), g = AC.createGain();
-        o.type = "sine";
-        o.frequency.setValueAtTime(260, n);
-        o.frequency.exponentialRampToValueAtTime(38, n + 0.9);
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(0.4, n + 0.02);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + 1);
-        o.connect(g);
-        g.connect(master);
-        o.start(n);
-        o.stop(n + 1.05);
-        noiseHit(n, 0.8, "lowpass", 4e3, 0.22, master, 90);
-        uiTone(ROOT, n, 1.8, 0.08);
-        uiTone(ROOT * Math.pow(2, 7 / 12), n + 0.06, 1.6, 0.05);
-        uiTone(ROOT * 2, n + 0.12, 1.4, 0.035);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(260, now);
+        oscillator.frequency.exponentialRampToValueAtTime(38, now + 0.9);
+        envelope.gain.setValueAtTime(1e-4, now);
+        envelope.gain.exponentialRampToValueAtTime(0.4, now + 0.02);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + 1);
+        oscillator.connect(envelope);
+        envelope.connect(master);
+        oscillator.start(now);
+        oscillator.stop(now + 1.05);
+        noiseHit(now, 0.8, "lowpass", 4e3, 0.22, master, 90);
+        uiTone(ROOT, now, 1.8, 0.08);
+        uiTone(ROOT * Math.pow(2, 7 / 12), now + 0.06, 1.6, 0.05);
+        uiTone(ROOT * 2, now + 0.12, 1.4, 0.035);
       } else {
-        uiTone(ROOT / 2, n, 1.1, 0.1);
-        uiTone(ROOT / 2 * Math.pow(2, 7 / 12), n + 0.03, 0.9, 0.05);
-        const o = AC.createOscillator(), g = AC.createGain();
-        o.type = "sine";
-        o.frequency.setValueAtTime(90, n);
-        o.frequency.exponentialRampToValueAtTime(48, n + 0.25);
-        g.gain.setValueAtTime(0.25, n);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + 0.3);
-        o.connect(g);
-        g.connect(master);
-        o.start(n);
-        o.stop(n + 0.32);
+        uiTone(ROOT / 2, now, 1.1, 0.1);
+        uiTone(ROOT / 2 * Math.pow(2, 7 / 12), now + 0.03, 0.9, 0.05);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(90, now);
+        oscillator.frequency.exponentialRampToValueAtTime(48, now + 0.25);
+        envelope.gain.setValueAtTime(0.25, now);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + 0.3);
+        oscillator.connect(envelope);
+        envelope.connect(master);
+        oscillator.start(now);
+        oscillator.stop(now + 0.32);
       }
     } catch (e) {
     }
@@ -7964,41 +8001,41 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime;
+      const now = AC.currentTime;
       showStop(0.05);
       showBus = AC.createGain();
-      showBus.gain.setValueAtTime(settings.muted ? 0 : 1, n);
+      showBus.gain.setValueAtTime(settings.muted ? 0 : 1, now);
       showBus.connect(master);
       const g = AC.createGain();
-      g.gain.setValueAtTime(1e-4, n);
-      g.gain.exponentialRampToValueAtTime(0.38, n + 1.2);
+      g.gain.setValueAtTime(1e-4, now);
+      g.gain.exponentialRampToValueAtTime(0.38, now + 1.2);
       g.connect(showBus);
-      const vg = AC.createGain();
-      vg.gain.setValueAtTime(1e-4, n);
-      vg.gain.exponentialRampToValueAtTime(0.42, n + 1.8);
-      vg.connect(showBus);
-      const nodes = perseusVoice(vg, n);
-      const pr = AC.createOscillator(), prg = AC.createGain(), pl = AC.createOscillator(), plg = AC.createGain();
-      pr.type = "sine";
-      pr.frequency.value = 43;
-      prg.gain.value = 0.35;
-      pl.frequency.value = 0.55;
-      plg.gain.value = 0.3;
-      pl.connect(plg);
-      plg.connect(prg.gain);
-      pr.connect(prg);
-      prg.connect(g);
-      pr.start(n);
-      pl.start(n);
-      nodes.push(pr, pl);
-      const o = AC.createOscillator(), og = AC.createGain();
-      o.type = "sine";
-      o.frequency.value = 31;
-      og.gain.value = 0.4;
-      o.connect(og);
-      og.connect(g);
-      o.start(n);
-      nodes.push(o);
+      const voiceGain = AC.createGain();
+      voiceGain.gain.setValueAtTime(1e-4, now);
+      voiceGain.gain.exponentialRampToValueAtTime(0.42, now + 1.8);
+      voiceGain.connect(showBus);
+      const nodes = perseusVoice(voiceGain, now);
+      const pressureOsc = AC.createOscillator(), pressureGain = AC.createGain(), pulseLfo = AC.createOscillator(), pulseGain = AC.createGain();
+      pressureOsc.type = "sine";
+      pressureOsc.frequency.value = 43;
+      pressureGain.gain.value = 0.35;
+      pulseLfo.frequency.value = 0.55;
+      pulseGain.gain.value = 0.3;
+      pulseLfo.connect(pulseGain);
+      pulseGain.connect(pressureGain.gain);
+      pressureOsc.connect(pressureGain);
+      pressureGain.connect(g);
+      pressureOsc.start(now);
+      pulseLfo.start(now);
+      nodes.push(pressureOsc, pulseLfo);
+      const subOsc = AC.createOscillator(), subGain = AC.createGain();
+      subOsc.type = "sine";
+      subOsc.frequency.value = 31;
+      subGain.gain.value = 0.4;
+      subOsc.connect(subGain);
+      subGain.connect(g);
+      subOsc.start(now);
+      nodes.push(subOsc);
       bed = { g, nodes };
     } catch (e) {
     }
@@ -8008,20 +8045,20 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime, f = fade || 0.6;
+      const now = AC.currentTime, fadeTime = fade || 0.6;
       if (showBus) {
-        const sb = showBus;
+        const bus = showBus;
         showBus = null;
-        sb.gain.cancelScheduledValues(n);
-        sb.gain.setValueAtTime(Math.max(sb.gain.value, 1e-4), n);
-        sb.gain.exponentialRampToValueAtTime(1e-4, n + f);
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(Math.max(bus.gain.value, 1e-4), now);
+        bus.gain.exponentialRampToValueAtTime(1e-4, now + fadeTime);
       }
       if (bed) {
-        const b = bed;
+        const oldBed = bed;
         bed = null;
-        b.nodes.forEach((x) => {
+        oldBed.nodes.forEach((node) => {
           try {
-            x.stop(n + f + 0.1);
+            node.stop(now + fadeTime + 0.1);
           } catch (e) {
           }
         });
@@ -8029,81 +8066,81 @@ const CHEV_R =
     } catch (e) {
     }
   }
-  function rockIn(dur, pan) {
+  function rockIn(duration, pan) {
     if (!AC || settings.muted) {
       return;
     }
     try {
-      const n = AC.currentTime, out = showOut();
-      let dest = out;
+      const now = AC.currentTime, out = showOut();
+      let destination = out;
       if (AC.createStereoPanner) {
-        const pn = AC.createStereoPanner();
-        pn.pan.setValueAtTime(pan, n);
-        pn.pan.linearRampToValueAtTime(0, n + dur);
-        pn.connect(out);
-        dest = pn;
+        const panner = AC.createStereoPanner();
+        panner.pan.setValueAtTime(pan, now);
+        panner.pan.linearRampToValueAtTime(0, now + duration);
+        panner.connect(out);
+        destination = panner;
       }
-      for (const [f0, f1, gn, ty] of [
+      for (const [startFreq, endFreq, level, waveType] of [
         [55, 330, 0.2, "sine"],
         [82, 495, 0.07, "sine"],
         [110, 660, 0.03, "triangle"]
       ]) {
-        const o = AC.createOscillator(), g = AC.createGain(), v = AC.createOscillator(), vg = AC.createGain();
-        o.type = ty;
-        o.frequency.setValueAtTime(f0, n);
-        o.frequency.exponentialRampToValueAtTime(f1, n + dur);
-        v.frequency.value = 5;
-        vg.gain.value = f0 * 0.02;
-        v.connect(vg);
-        vg.connect(o.frequency);
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(gn, n + dur * 0.97);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + dur + 0.02);
-        o.connect(g);
-        g.connect(dest);
-        o.start(n);
-        v.start(n);
-        o.stop(n + dur + 0.1);
-        v.stop(n + dur + 0.1);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain(), vibrato = AC.createOscillator(), vibratoGain = AC.createGain();
+        oscillator.type = waveType;
+        oscillator.frequency.setValueAtTime(startFreq, now);
+        oscillator.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        vibrato.frequency.value = 5;
+        vibratoGain.gain.value = startFreq * 0.02;
+        vibrato.connect(vibratoGain);
+        vibratoGain.connect(oscillator.frequency);
+        envelope.gain.setValueAtTime(1e-4, now);
+        envelope.gain.exponentialRampToValueAtTime(level, now + duration * 0.97);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + duration + 0.02);
+        oscillator.connect(envelope);
+        envelope.connect(destination);
+        oscillator.start(now);
+        vibrato.start(now);
+        oscillator.stop(now + duration + 0.1);
+        vibrato.stop(now + duration + 0.1);
       }
     } catch (e) {
     }
   }
-  function bigSuck(dur) {
+  function bigSuck(duration) {
     if (!AC || settings.muted) {
       return;
     }
     try {
-      const n = AC.currentTime, out = showOut();
-      for (const [f0, f1, gn, ty, lpf] of [
+      const now = AC.currentTime, out = showOut();
+      for (const [startFreq, endFreq, level, waveType, cutoff] of [
         [30, 90, 0.5, "sine", 0],
         [45, 135, 0.18, "sawtooth", 300],
         [60, 240, 0.06, "sawtooth", 900]
       ]) {
-        const o = AC.createOscillator(), g = AC.createGain();
-        o.type = ty;
-        o.frequency.setValueAtTime(f0, n);
-        o.frequency.exponentialRampToValueAtTime(f1, n + dur);
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(gn, n + dur * 0.98);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + dur + 0.02);
-        if (lpf) {
-          const lp = AC.createBiquadFilter();
-          lp.type = "lowpass";
-          lp.frequency.value = lpf;
-          o.connect(lp);
-          lp.connect(g);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain();
+        oscillator.type = waveType;
+        oscillator.frequency.setValueAtTime(startFreq, now);
+        oscillator.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        envelope.gain.setValueAtTime(1e-4, now);
+        envelope.gain.exponentialRampToValueAtTime(level, now + duration * 0.98);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + duration + 0.02);
+        if (cutoff) {
+          const lowpass = AC.createBiquadFilter();
+          lowpass.type = "lowpass";
+          lowpass.frequency.value = cutoff;
+          oscillator.connect(lowpass);
+          lowpass.connect(envelope);
         } else {
-          o.connect(g);
+          oscillator.connect(envelope);
         }
-        g.connect(out);
-        o.start(n);
-        o.stop(n + dur + 0.1);
+        envelope.connect(out);
+        oscillator.start(now);
+        oscillator.stop(now + duration + 0.1);
       }
     } catch (e) {
     }
   }
-  function perseusVoice(dest, n) {
+  function perseusVoice(destination, startTime) {
     const nodes = [];
     const formA = AC.createBiquadFilter(), formB = AC.createBiquadFilter(), mix = AC.createGain();
     formA.type = "bandpass";
@@ -8115,39 +8152,39 @@ const CHEV_R =
     mix.gain.value = 0.9;
     formA.connect(mix);
     formB.connect(mix);
-    mix.connect(dest);
-    for (const [f, rate, depth] of [
+    mix.connect(destination);
+    for (const [formant, rate, depth] of [
       [formA, 0.09, 160],
       [formB, 0.06, 300]
     ]) {
-      const l = AC.createOscillator(), lg = AC.createGain();
-      l.frequency.value = rate;
-      lg.gain.value = depth;
-      l.connect(lg);
-      lg.connect(f.frequency);
-      l.start(n);
-      nodes.push(l);
+      const lfo = AC.createOscillator(), lfoGain = AC.createGain();
+      lfo.frequency.value = rate;
+      lfoGain.gain.value = depth;
+      lfo.connect(lfoGain);
+      lfoGain.connect(formant.frequency);
+      lfo.start(startTime);
+      nodes.push(lfo);
     }
-    for (const [base, rate, dep, gn] of [
+    for (const [baseFreq, rate, depth, level] of [
       [ROOT / 8, 0.05, 0.09, 0.5],
       [ROOT / 8 * 1.19, 0.037, 0.11, 0.32],
       [ROOT / 16 * 1.5, 0.023, 0.07, 0.45],
       [ROOT / 8 * 0.998, 0.061, 0.1, 0.28]
     ]) {
-      const o = AC.createOscillator(), og = AC.createGain(), l = AC.createOscillator(), lg = AC.createGain();
-      o.type = "sawtooth";
-      o.frequency.value = base;
-      og.gain.value = gn;
-      l.frequency.value = rate;
-      lg.gain.value = base * dep;
-      l.connect(lg);
-      lg.connect(o.frequency);
-      o.connect(og);
-      og.connect(formA);
-      og.connect(formB);
-      o.start(n);
-      l.start(n);
-      nodes.push(o, l);
+      const oscillator = AC.createOscillator(), oscillatorGain = AC.createGain(), lfo = AC.createOscillator(), lfoGain = AC.createGain();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.value = baseFreq;
+      oscillatorGain.gain.value = level;
+      lfo.frequency.value = rate;
+      lfoGain.gain.value = baseFreq * depth;
+      lfo.connect(lfoGain);
+      lfoGain.connect(oscillator.frequency);
+      oscillator.connect(oscillatorGain);
+      oscillatorGain.connect(formA);
+      oscillatorGain.connect(formB);
+      oscillator.start(startTime);
+      lfo.start(startTime);
+      nodes.push(oscillator, lfo);
     }
     return nodes;
   }
@@ -8156,26 +8193,26 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime, out = showOut(), dur = 0.75;
-      for (const [mult, gn, ty] of [
+      const now = AC.currentTime, out = showOut(), duration = 0.75;
+      for (const [harmonic, level, waveType] of [
         [1, 0.55, "sine"],
         [2, 0.14, "sine"],
         [1, 0.08, "triangle"]
       ]) {
-        const o = AC.createOscillator(), g = AC.createGain();
-        o.type = ty;
-        o.frequency.setValueAtTime(32 * mult, n);
-        o.frequency.exponentialRampToValueAtTime(110 * mult, n + dur * 0.75);
-        o.frequency.exponentialRampToValueAtTime(320 * mult, n + dur);
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(gn * 0.3, n + dur * 0.6);
-        g.gain.exponentialRampToValueAtTime(gn, n + dur * 0.98);
-        g.gain.exponentialRampToValueAtTime(gn * 0.2, n + dur + 0.06);
-        g.gain.exponentialRampToValueAtTime(1e-4, n + dur + 0.35);
-        o.connect(g);
-        g.connect(out);
-        o.start(n);
-        o.stop(n + dur + 0.4);
+        const oscillator = AC.createOscillator(), envelope = AC.createGain();
+        oscillator.type = waveType;
+        oscillator.frequency.setValueAtTime(32 * harmonic, now);
+        oscillator.frequency.exponentialRampToValueAtTime(110 * harmonic, now + duration * 0.75);
+        oscillator.frequency.exponentialRampToValueAtTime(320 * harmonic, now + duration);
+        envelope.gain.setValueAtTime(1e-4, now);
+        envelope.gain.exponentialRampToValueAtTime(level * 0.3, now + duration * 0.6);
+        envelope.gain.exponentialRampToValueAtTime(level, now + duration * 0.98);
+        envelope.gain.exponentialRampToValueAtTime(level * 0.2, now + duration + 0.06);
+        envelope.gain.exponentialRampToValueAtTime(1e-4, now + duration + 0.35);
+        oscillator.connect(envelope);
+        envelope.connect(out);
+        oscillator.start(now);
+        oscillator.stop(now + duration + 0.4);
       }
     } catch (e) {
     }
@@ -8186,39 +8223,39 @@ const CHEV_R =
       return;
     }
     try {
-      const n = AC.currentTime;
+      const now = AC.currentTime;
       if (on2) {
-        const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
+        const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), lowpass = AC.createBiquadFilter();
         o.type = "sine";
         o.frequency.value = 55;
         o2.type = "sawtooth";
         o2.frequency.value = 55.6;
-        lp.type = "lowpass";
-        lp.frequency.value = 220;
-        g.gain.setValueAtTime(1e-4, n);
-        g.gain.exponentialRampToValueAtTime(0.22, n + 2.5);
+        lowpass.type = "lowpass";
+        lowpass.frequency.value = 220;
+        g.gain.setValueAtTime(1e-4, now);
+        g.gain.exponentialRampToValueAtTime(0.22, now + 2.5);
         o.connect(g);
-        o2.connect(lp);
-        lp.connect(g);
+        o2.connect(lowpass);
+        lowpass.connect(g);
         g.connect(master);
-        o.start(n);
-        o2.start(n);
+        o.start(now);
+        o2.start(now);
         droneNodes = { o, o2, g };
       } else if (droneNodes) {
-        const d = droneNodes;
+        const oldDrone = droneNodes;
         droneNodes = null;
-        d.g.gain.cancelScheduledValues(n);
-        d.g.gain.setValueAtTime(Math.max(d.g.gain.value, 1e-4), n);
-        d.g.gain.exponentialRampToValueAtTime(1e-4, n + 0.6);
-        d.o.stop(n + 0.7);
-        d.o2.stop(n + 0.7);
+        oldDrone.g.gain.cancelScheduledValues(now);
+        oldDrone.g.gain.setValueAtTime(Math.max(oldDrone.g.gain.value, 1e-4), now);
+        oldDrone.g.gain.exponentialRampToValueAtTime(1e-4, now + 0.6);
+        oldDrone.o.stop(now + 0.7);
+        oldDrone.o2.stop(now + 0.7);
       }
     } catch (e) {
     }
   }
 
   // src/js/core/geometry.js
-  var rr = (k) => R0 + (k - camera.camLevel) * GAP;
+  var rr = (level) => R0 + (level - camera.camLevel) * GAP;
 
   // src/js/game/beat.js
   function beatPhase() {
@@ -11607,31 +11644,37 @@ const CHEV_R =
     setRunCoins(0);
     startMusic();
   }
-  function clearance(k, onlyApproaching) {
-    const ring = run.rings.get(k);
+  function getClearance(ringLevel, onlyApproaching) {
+    const ring = run.rings.get(ringLevel);
     if (!ring) {
       return 999;
     }
-    const R = rr(k), px = Math.cos(run.pAng) * R, py = Math.sin(run.pAng) * R;
-    let m = 999;
-    for (const o of ring.obs) {
-      if (o.gone) {
+    const radius = rr(ringLevel), planetX = Math.cos(run.pAng) * radius, planetY = Math.sin(run.pAng) * radius;
+    let minGap = 999;
+    for (const obstacle of ring.obs) {
+      if (obstacle.gone) {
         continue;
       }
-      const oa = obsAng(ring, o);
+      const obstacleAngle = obsAng(ring, obstacle);
       if (onlyApproaching) {
-        const diff = Math.atan2(Math.sin(oa - run.pAng), Math.cos(oa - run.pAng));
-        if (diff * (o.dir || 1) * ring.w * (ring.sgn || 1) >= 0) {
+        const angleDiff = Math.atan2(
+          Math.sin(obstacleAngle - run.pAng),
+          Math.cos(obstacleAngle - run.pAng)
+        );
+        if (angleDiff * (obstacle.dir || 1) * ring.w * (ring.sgn || 1) >= 0) {
           continue;
         }
       }
-      const Rs = R * stretchAt(ring, oa);
-      m = Math.min(
-        m,
-        Math.hypot(px - Math.cos(oa) * Rs, py - Math.sin(oa) * Rs) - (PR + obsRad(ring, o))
+      const stretchedRadius = radius * stretchAt(ring, obstacleAngle);
+      minGap = Math.min(
+        minGap,
+        Math.hypot(
+          planetX - Math.cos(obstacleAngle) * stretchedRadius,
+          planetY - Math.sin(obstacleAngle) * stretchedRadius
+        ) - (PR + obsRad(ring, obstacle))
       );
     }
-    return m;
+    return minGap;
   }
   function upgradeToDouble() {
     if (!run.jumping || run.jumpTarget !== 1 || run.charge < chargeMax() || run.level + 2 > curGoal() || tutorialState.tutorial && run.level < 8 || wh || ["gusano", "orbita"].includes(ringType(run.level + 1)) || ["gusano", "orbita"].includes(ringType(run.level + 2))) {
@@ -11641,10 +11684,10 @@ const CHEV_R =
       usePower(true);
       return;
     }
-    const p1 = Math.min(run.jumpT / jumpDur(), 1), e1 = 1 - Math.pow(1 - p1, 3);
-    const p2 = 1 - Math.cbrt(1 - e1 / 2);
+    const singleProgress = Math.min(run.jumpT / jumpDur(), 1), singleHeight = 1 - Math.pow(1 - singleProgress, 3);
+    const doubleProgress = 1 - Math.cbrt(1 - singleHeight / 2);
     setJumpTarget(2);
-    setJumpT(p2 * 0.24);
+    setJumpT(doubleProgress * 0.24);
     setCrossed(false);
     setCharge(0);
     setShowHint(false);
@@ -11660,7 +11703,7 @@ const CHEV_R =
       emit("tutorialWin");
       return;
     }
-    const before = unlockedIds();
+    const unlockedBefore = unlockedIds();
     misWin(run.lvl, curPlanet, sesTries);
     setState("win");
     setWinT(0);
@@ -11679,7 +11722,7 @@ const CHEV_R =
       } catch (e) {
       }
     }
-    const rescued = rescuedPlanets(before).length > 0;
+    const rescued = rescuedPlanets(unlockedBefore).length > 0;
     if (run.score > records.best) {
       setBest(run.score);
       saveBest();
@@ -11689,16 +11732,16 @@ const CHEV_R =
     buzz([40, 60, 40, 60, 120]);
     elHud.style.opacity = 0;
     setTimeout(() => {
-      const cr = COIN_RINGS[run.lvl] ? [...COIN_RINGS[run.lvl]] : [], gotR = lvStarsGot(run.lvl), nSt = cr.filter((k) => gotR.includes(k)).length, nx = LEVELS[run.lvl + 1];
+      const coinRings = COIN_RINGS[run.lvl] ? [...COIN_RINGS[run.lvl]] : [], gotRings = lvStarsGot(run.lvl), starsGot = coinRings.filter((ring) => gotRings.includes(ring)).length, nextLevel = LEVELS[run.lvl + 1];
       elPanel.classList.remove("top");
       elPanel.classList.add("wscr");
-      const ICO_RE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      const ICO_LV = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="currentColor"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="9.6" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/></svg>';
-      const ICO_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
+      const ICON_RETRY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      const ICON_LEVELS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="currentColor"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="9.6" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/></svg>';
+      const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
       const tries = attemptsOf(run.lvl);
-      elPanel.innerHTML = '<div class="title wtit">Escapaste</div><div class="wtries">' + tries + (tries === 1 ? " intento" : " intentos") + "</div>" + (cr.length ? '<div class="wstars" aria-label="Estrellas: ' + nSt + " de " + cr.length + '">' + cr.map(
-        (_, k) => '<span class="' + (k < nSt ? "on" : "") + '" style="animation-delay:' + (0.35 + k * 0.09).toFixed(2) + 's"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>'
-      ).join("") + "</div>" : "") + '<div class="wact"><button type="button" class="wico" data-act="again" aria-label="Repetir">' + ICO_RE + "</button>" + (nx ? '<button type="button" class="wgo" data-act="next" aria-label="Siguiente: ' + nx.name + '">' + ICO_PLAY + "</button>" : '<button type="button" class="wgo" data-act="levels" aria-label="Galaxias">' + ICO_LV + "</button>") + '<button type="button" class="wico" data-act="levels" aria-label="Niveles">' + ICO_LV + "</button></div>";
+      elPanel.innerHTML = '<div class="title wtit">Escapaste</div><div class="wtries">' + tries + (tries === 1 ? " intento" : " intentos") + "</div>" + (coinRings.length ? '<div class="wstars" aria-label="Estrellas: ' + starsGot + " de " + coinRings.length + '">' + coinRings.map(
+        (_, index) => '<span class="' + (index < starsGot ? "on" : "") + '" style="animation-delay:' + (0.35 + index * 0.09).toFixed(2) + 's"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>'
+      ).join("") + "</div>" : "") + '<div class="wact"><button type="button" class="wico" data-act="again" aria-label="Repetir">' + ICON_RETRY + "</button>" + (nextLevel ? '<button type="button" class="wgo" data-act="next" aria-label="Siguiente: ' + nextLevel.name + '">' + ICON_PLAY + "</button>" : '<button type="button" class="wgo" data-act="levels" aria-label="Galaxias">' + ICON_LEVELS + "</button>") + '<button type="button" class="wico" data-act="levels" aria-label="Niveles">' + ICON_LEVELS + "</button></div>";
       if (rescued) {
         markNewPlanets();
       }
@@ -11743,8 +11786,8 @@ const CHEV_R =
     noise(0.07, 2500, 7e3, 0.07, "highpass");
   }
   function onLand(isDouble) {
-    const z = zoneOf(run.level);
-    const perfect = !isDouble && Math.min(outcome.jumpClear, clearance(run.level, false)) < PERFECT;
+    const zone = zoneOf(run.level);
+    const perfect = !isDouble && Math.min(outcome.jumpClear, getClearance(run.level, false)) < PERFECT;
     let gain = isDouble ? Math.max(2, lastJT) : 1;
     if (perfect) {
       setStreak(Math.min(outcome.streak + 1, 5));
@@ -11764,19 +11807,19 @@ const CHEV_R =
         y: -R0 - 26,
         life: 1,
         size: 16,
-        col: z.s2
+        col: zone.s2
       });
     }
     if (lastJT === 3) {
       pfx.push({ k: "crater", t: 0, a: run.pAng });
-      const pr = rr(run.level), x0 = Math.cos(run.pAng) * pr, y0 = Math.sin(run.pAng) * pr;
+      const ringRadius = rr(run.level), craterX = Math.cos(run.pAng) * ringRadius, craterY = Math.sin(run.pAng) * ringRadius;
       for (let i = 0; i < 40; i++) {
-        const a = run.pAng + Math.PI / 2 * (i % 2 ? 1 : -1) + (Math.random() - 0.5) * 0.7, v = 50 + Math.random() * 140;
+        const angle = run.pAng + Math.PI / 2 * (i % 2 ? 1 : -1) + (Math.random() - 0.5) * 0.7, speed = 50 + Math.random() * 140;
         effects.particles.push({
-          x: x0,
-          y: y0,
-          vx: Math.cos(a) * v,
-          vy: Math.sin(a) * v,
+          x: craterX,
+          y: craterY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
           life: 0.7 + Math.random() * 0.6,
           col: ["#c8573a", "#e0866a", "#8f3a24", "#f0b090"][i % 4],
           s: 2 + Math.random() * 3
@@ -11863,7 +11906,7 @@ const CHEV_R =
         y: -R0 - 26,
         life: 1,
         size: 16,
-        col: z.s2
+        col: zone.s2
       });
       setTimeScale(0.4);
       setSlowTimer(0.1);
@@ -11885,17 +11928,17 @@ const CHEV_R =
       buzz(20);
     }
     ensureRings();
-    const nt = ringType(run.level + 1);
-    if (nt !== ringType(run.level) && TYPE_INFO[nt] && (seenTypes[nt] || 0) < 3) {
-      seenTypes[nt] = (seenTypes[nt] || 0) + 1;
+    const nextType = ringType(run.level + 1);
+    if (nextType !== ringType(run.level) && TYPE_INFO[nextType] && (seenTypes[nextType] || 0) < 3) {
+      seenTypes[nextType] = (seenTypes[nextType] || 0) + 1;
       try {
         localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
       } catch (e) {
       }
       {
-        const nr = run.rings.get(run.level + 1);
-        if (nr) {
-          nr.flash = 1;
+        const nextRing = run.rings.get(run.level + 1);
+        if (nextRing) {
+          nextRing.flash = 1;
         }
       }
       buzz(12);
@@ -11916,19 +11959,19 @@ const CHEV_R =
     }
     hazardsOnLand();
     {
-      const nr2 = run.rings.get(run.level + 1);
-      if (nr2 && nr2.type === "orbita") {
-        nr2.phase = 0;
+      const nextRing = run.rings.get(run.level + 1);
+      if (nextRing && nextRing.type === "orbita") {
+        nextRing.phase = 0;
       }
     }
-    const sr0 = run.rings.get(run.level);
-    const near = (it) => {
-      const sa = it.a + sr0.phase - (sr0.poff || 0), dd = Math.atan2(Math.sin(sa - run.pAng), Math.cos(sa - run.pAng));
-      return Math.abs(dd) * rr(run.level) < 22;
+    const landedRing = run.rings.get(run.level);
+    const isNear = (item) => {
+      const itemAngle = item.a + landedRing.phase - (landedRing.poff || 0), angleDiff = Math.atan2(Math.sin(itemAngle - run.pAng), Math.cos(itemAngle - run.pAng));
+      return Math.abs(angleDiff) * rr(run.level) < 22;
     };
-    const px0 = Math.cos(run.pAng) * rr(run.level), py0 = Math.sin(run.pAng) * rr(run.level);
-    if (sr0 && sr0.coin && !sr0.coin.got && near(sr0.coin)) {
-      sr0.coin.got = true;
+    const planetX = Math.cos(run.pAng) * rr(run.level), planetY = Math.sin(run.pAng) * rr(run.level);
+    if (landedRing && landedRing.coin && !landedRing.coin.got && isNear(landedRing.coin)) {
+      landedRing.coin.got = true;
       setWallet(wallet + 1);
       setRunCoins(runCoins + 1);
       if (!tutorialState.tutorial) {
@@ -11939,13 +11982,13 @@ const CHEV_R =
       } catch (e) {
       }
       if (!tutorialState.tutorial) {
-        const set = lvStarsGot(run.lvl);
-        if (!set.includes(run.level)) {
-          set.push(run.level);
+        const starRings = lvStarsGot(run.lvl);
+        if (!starRings.includes(run.level)) {
+          starRings.push(run.level);
           try {
-            const all = JSON.parse(localStorage.getItem("orbita_lvstars") || "{}");
-            all[run.lvl] = set;
-            localStorage.setItem("orbita_lvstars", JSON.stringify(all));
+            const allStars = JSON.parse(localStorage.getItem("orbita_lvstars") || "{}");
+            allStars[run.lvl] = starRings;
+            localStorage.setItem("orbita_lvstars", JSON.stringify(allStars));
           } catch (e) {
           }
         }
@@ -11955,12 +11998,12 @@ const CHEV_R =
       buzz(15);
       effects.texts.push({ txt: "+1 ★", x: 0, y: -R0 - 48, life: 1.2, size: 16, col: "#ffd36b" });
       for (let i = 0; i < 18; i++) {
-        const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 100;
+        const angle = Math.random() * Math.PI * 2, speed = 40 + Math.random() * 100;
         effects.particles.push({
-          x: px0,
-          y: py0,
-          vx: Math.cos(a) * v,
-          vy: Math.sin(a) * v,
+          x: planetX,
+          y: planetY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
           life: 0.6 + Math.random() * 0.4,
           col: i % 2 ? "#fff6e0" : "#ffd36b",
           s: 1.5 + Math.random() * 2
@@ -11983,23 +12026,23 @@ const CHEV_R =
         });
       }
     }
-    if (sr0 && sr0.obj && !sr0.obj.got && near(sr0.obj)) {
-      sr0.obj.got = true;
+    if (landedRing && landedRing.obj && !landedRing.obj.got && isNear(landedRing.obj)) {
+      landedRing.obj.got = true;
       setPulse(1);
-      const pul = sr0.obj.kind === "pulsar";
+      const isPulsar = landedRing.obj.kind === "pulsar";
       for (let i = 0; i < 24; i++) {
-        const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 120;
+        const angle = Math.random() * Math.PI * 2, speed = 40 + Math.random() * 120;
         effects.particles.push({
-          x: px0,
-          y: py0,
-          vx: Math.cos(a) * v,
-          vy: Math.sin(a) * v,
+          x: planetX,
+          y: planetY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
           life: 0.6 + Math.random() * 0.5,
-          col: i % 2 ? "#fff6e0" : pul ? "#9cc8ff" : "#ff9cc6",
+          col: i % 2 ? "#fff6e0" : isPulsar ? "#9cc8ff" : "#ff9cc6",
           s: 1.5 + Math.random() * 2
         });
       }
-      if (pul) {
+      if (isPulsar) {
         effects.texts.push({
           txt: "Radiación de púlsar: −1 anillo",
           x: 0,
@@ -12034,33 +12077,33 @@ const CHEV_R =
         }
       }
     }
-    const nx = run.rings.get(run.level + 1);
-    if (nx && nx.coin && !seenTypes.monedaVista) {
+    const upcomingRing = run.rings.get(run.level + 1);
+    if (upcomingRing && upcomingRing.coin && !seenTypes.monedaVista) {
       seenTypes.monedaVista = 1;
       try {
         localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
       } catch (e) {
       }
       {
-        const nr = run.rings.get(run.level + 1);
-        if (nr) {
-          nr.flash = 1;
+        const nextRing = run.rings.get(run.level + 1);
+        if (nextRing) {
+          nextRing.flash = 1;
         }
       }
       buzz(12);
     }
-    if (nx && nx.obj && !nx.obj.got) {
-      const kk = nx.obj.kind === "pulsar" ? "pulsar" : "nebulosa";
-      if (!seenTypes[kk]) {
-        seenTypes[kk] = 1;
+    if (upcomingRing && upcomingRing.obj && !upcomingRing.obj.got) {
+      const objectKind = upcomingRing.obj.kind === "pulsar" ? "pulsar" : "nebulosa";
+      if (!seenTypes[objectKind]) {
+        seenTypes[objectKind] = 1;
         try {
           localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
         } catch (e) {
         }
         {
-          const nr = run.rings.get(run.level + 1);
-          if (nr) {
-            nr.flash = 1;
+          const nextRing = run.rings.get(run.level + 1);
+          if (nextRing) {
+            nextRing.flash = 1;
           }
         }
         buzz(12);
@@ -12085,7 +12128,7 @@ const CHEV_R =
       }
     }
   }
-  function die(x, y, cause, who) {
+  function die(x, y, cause, culprit) {
     if (tutorialState.tutorial) {
       emit("tutorialRespawn", x, y);
       return;
@@ -12093,8 +12136,8 @@ const CHEV_R =
     setState("dead");
     setDeadT(0);
     setCanRestart(false);
-    setCulprit(who || null);
-    setCulpritT(who ? 1.4 : 0);
+    setCulprit(culprit || null);
+    setCulpritT(culprit ? 1.4 : 0);
     if (cause === "sun") {
       const r0 = Math.hypot(x, y);
       setSwallow({ p: 0, a: Math.atan2(y, x), r: r0, r0, done: false });
@@ -12112,12 +12155,12 @@ const CHEV_R =
       setTimeScale(0.03);
       setSlowTimer(0.28);
       for (let i = 0; i < 80; i++) {
-        const a = Math.random() * Math.PI * 2, v = 50 + Math.random() * 260;
+        const angle = Math.random() * Math.PI * 2, speed = 50 + Math.random() * 260;
         effects.particles.push({
           x,
           y,
-          vx: Math.cos(a) * v,
-          vy: Math.sin(a) * v,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
           life: 1 + Math.random() * 1.2,
           col: ["#2b63c9", "#4fa35a", "#ffffff", "#8fd0ff"][i % 4],
           s: 2 + Math.random() * 3.5
@@ -12128,7 +12171,7 @@ const CHEV_R =
       sub();
       buzz([40, 30, 90]);
     }
-    const prevRing = bestOf(run.lvl), reached = run.level, before = unlockedIds();
+    const previousBest = bestOf(run.lvl), reached = run.level, unlockedBefore = unlockedIds();
     if (run.score > records.best) {
       setBest(run.score);
       saveBest();
@@ -12137,8 +12180,8 @@ const CHEV_R =
       setBestOf(run.lvl, reached);
     }
     saveRunStats();
-    const rescued = rescuedPlanets(before).length > 0;
-    const rec = reached > prevRing;
+    const rescued = rescuedPlanets(unlockedBefore).length > 0;
+    const isRecord = reached > previousBest;
     if (rescued) {
       markNewPlanets();
     }
@@ -12149,24 +12192,24 @@ const CHEV_R =
         }
         start();
         sesTries++;
-        showTry(rec ? reached : 0);
+        showTry(isRecord ? reached : 0);
       },
       cause === "sun" ? 2400 : 850
     );
   }
   var sesTries = 1;
-  function showTry(recRing) {
-    let el = document.getElementById("tryn");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "tryn";
-      el.setAttribute("aria-live", "polite");
-      document.body.appendChild(el);
+  function showTry(recordRing) {
+    let label = document.getElementById("tryn");
+    if (!label) {
+      label = document.createElement("div");
+      label.id = "tryn";
+      label.setAttribute("aria-live", "polite");
+      document.body.appendChild(label);
     }
-    el.innerHTML = "Intento " + sesTries + (recRing ? "<b>Récord · anillo " + recRing + "</b>" : "");
-    el.classList.remove("go");
-    void el.offsetWidth;
-    el.classList.add("go");
+    label.innerHTML = "Intento " + sesTries + (recordRing ? "<b>Récord · anillo " + recordRing + "</b>" : "");
+    label.classList.remove("go");
+    void label.offsetWidth;
+    label.classList.add("go");
   }
   function initRun() {
     setup();
@@ -13802,65 +13845,65 @@ const CHEV_R =
     splashFont = value;
     return value;
   }
-  function brandHole(cx, cy, R, alpha, flare) {
-    bhDiskK(cx, cy, R, 0.96, 1.06, 1.6, 0, Math.PI * 2, alpha);
+  function brandHole(cx, cy, radius, alpha, flare) {
+    bhDiskK(cx, cy, radius, 0.96, 1.06, 1.6, 0, Math.PI * 2, alpha);
     ctx.globalAlpha = alpha;
     ctx.fillStyle = "#000";
     ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = bcol(0.95, 0.9);
-    ctx.lineWidth = Math.max(1.2, R * 0.03) + flare * 5;
+    ctx.lineWidth = Math.max(1.2, radius * 0.03) + flare * 5;
     ctx.shadowColor = "#ff5a1f";
     ctx.shadowBlur = 10 + flare * 36;
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 1.015, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius * 1.015, 0, Math.PI * 2);
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   }
-  function drawLogo(midX, cy, fs, p) {
-    if (p === void 0) {
-      p = 99;
+  function drawLogo(midX, cy, fontSize, elapsed) {
+    if (elapsed === void 0) {
+      elapsed = 99;
     }
     ctx.save();
-    const pO = easeIO2(clamp(p / 1, 0, 1)), Rf0 = fs * LOGO.r, word = "RBITA", ls = fs * LOGO.track;
-    ctx.font = LOGO.weight + " " + fs + "px " + (splashFont ? "Unbounded" : "system-ui") + ", sans-serif";
-    const mw = (s) => {
-      const m = ctx.measureText(s);
-      return m && m.width || s.length * fs * 0.75;
+    const introProgress = easeIO2(clamp(elapsed / 1, 0, 1)), fullRadius = fontSize * LOGO.r, word = "RBITA", letterSpacing = fontSize * LOGO.track;
+    ctx.font = LOGO.weight + " " + fontSize + "px " + (splashFont ? "Unbounded" : "system-ui") + ", sans-serif";
+    const measureWidth = (text) => {
+      const metrics = ctx.measureText(text);
+      return metrics && metrics.width || text.length * fontSize * 0.75;
     };
-    const tw = mw(word) + ls * (word.length - 1), cx = midX - (Rf0 * LOGO.disk + Rf0 * LOGO.txt + tw) / 2 + Rf0 * LOGO.disk;
-    const Rf = Rf0 * (0.55 + 0.45 * pO);
-    ctx.globalAlpha = pO;
-    const g = ctx.createRadialGradient(cx, cy, Rf, cx, cy, Rf * 4);
-    g.addColorStop(0, "rgba(255,100,28,.16)");
-    g.addColorStop(1, "rgba(255,100,28,0)");
-    ctx.fillStyle = g;
+    const wordWidth = measureWidth(word) + letterSpacing * (word.length - 1), cx = midX - (fullRadius * LOGO.disk + fullRadius * LOGO.txt + wordWidth) / 2 + fullRadius * LOGO.disk;
+    const radius = fullRadius * (0.55 + 0.45 * introProgress);
+    ctx.globalAlpha = introProgress;
+    const glow = ctx.createRadialGradient(cx, cy, radius, cx, cy, radius * 4);
+    glow.addColorStop(0, "rgba(255,100,28,.16)");
+    glow.addColorStop(1, "rgba(255,100,28,0)");
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(cx, cy, Rf * 4, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius * 4, 0, Math.PI * 2);
     ctx.fill();
-    bhDisk(cx, cy, Rf, Math.PI - 0.03, Math.PI * 2 + 0.03, pO, LOGO.disk);
-    bhCore(cx, cy, Rf, pO);
-    bhDisk(cx, cy, Rf, 0, Math.PI, pO, LOGO.disk);
+    bhDisk(cx, cy, radius, Math.PI - 0.03, Math.PI * 2 + 0.03, introProgress, LOGO.disk);
+    bhCore(cx, cy, radius, introProgress);
+    bhDisk(cx, cy, radius, 0, Math.PI, introProgress, LOGO.disk);
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = BONE;
     for (let i = 0; i < word.length; i++) {
-      const la = clamp((p - (0.7 + i * 0.16)) / 0.5, 0, 1);
-      if (la <= 0) {
+      const letterAlpha = clamp((elapsed - (0.7 + i * 0.16)) / 0.5, 0, 1);
+      if (letterAlpha <= 0) {
         continue;
       }
-      ctx.globalAlpha = easeIO2(la);
+      ctx.globalAlpha = easeIO2(letterAlpha);
       ctx.fillText(
         word[i],
-        cx + Rf0 * LOGO.txt + mw(word.slice(0, i)) + ls * i,
-        cy + fs * 0.36 + (1 - easeIO2(la)) * 8
+        cx + fullRadius * LOGO.txt + measureWidth(word.slice(0, i)) + letterSpacing * i,
+        cy + fontSize * 0.36 + (1 - easeIO2(letterAlpha)) * 8
       );
     }
     ctx.globalAlpha = 1;
-    if (p > 1.6) {
-      drawAccent(cx, cy, Rf, 1 - Math.pow(1 - clamp((p - 1.6) / 0.55, 0, 1), 3));
+    if (elapsed > 1.6) {
+      drawAccent(cx, cy, radius, 1 - Math.pow(1 - clamp((elapsed - 1.6) / 0.55, 0, 1), 3));
     }
     ctx.restore();
   }
@@ -13868,52 +13911,62 @@ const CHEV_R =
   var BR1 = 2.05;
   var SK = Math.sin(37 * Math.PI / 180);
   var easeIO2 = (v) => v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2;
-  function bcol(b, a) {
-    b = Math.max(0, Math.min(1, b));
-    for (let i = 1; i < BST.length; i++) {
-      if (b <= BST[i][0]) {
-        const [p0, c0] = BST[i - 1], [p1, c1] = BST[i], u = (b - p0) / (p1 - p0);
-        return "rgba(" + c0.map((v, j) => Math.round(v + (c1[j] - v) * u)).join(",") + "," + a + ")";
+  function bcol(brightness, alpha) {
+    brightness = Math.max(0, Math.min(1, brightness));
+    for (let i = 1; i < DISK_PALETTE.length; i++) {
+      if (brightness <= DISK_PALETTE[i][0]) {
+        const [pos0, color0] = DISK_PALETTE[i - 1], [pos1, color1] = DISK_PALETTE[i], blend = (brightness - pos0) / (pos1 - pos0);
+        return "rgba(" + color0.map((channel, j) => Math.round(channel + (color1[j] - channel) * blend)).join(",") + "," + alpha + ")";
       }
     }
-    return "rgba(255,246,222," + a + ")";
+    return "rgba(255,246,222," + alpha + ")";
   }
-  function bhDisk(cx, cy, R, from, to, alpha, f1) {
-    if (BHGL.draw(from > 1 ? 0 : 1, cx, cy, R, SK, BR0, f1 || BR1, alpha)) {
+  function bhDisk(cx, cy, radius, from, to, alpha, outerRatio) {
+    if (blackHoleGL.draw(from > 1 ? 0 : 1, cx, cy, radius, SK, BR0, outerRatio || BR1, alpha)) {
       return;
     }
-    const r0 = R * BR0, r1 = R * (f1 || BR1), step2 = Math.max(1, R * 0.02), n = R > 30 ? 56 : 28;
-    for (let r = r1; r >= r0; r -= step2) {
-      const fade = Math.min(1, (r1 - r) / (R * 0.4) + 0.15) * alpha;
+    const innerRadius = radius * BR0, outerRadius = radius * (outerRatio || BR1), step2 = Math.max(1, radius * 0.02), stopCount = radius > 30 ? 56 : 28;
+    for (let r = outerRadius; r >= innerRadius; r -= step2) {
+      const fade = Math.min(1, (outerRadius - r) / (radius * 0.4) + 0.15) * alpha;
       ctx.beginPath();
       ctx.ellipse(cx, cy, r, r * SK, 0, from, to);
-      ctx.strokeStyle = bstyle(cx, cy, r, SK, r0, r1, fade, false, n);
+      ctx.strokeStyle = diskStrokeStyle(
+        cx,
+        cy,
+        r,
+        SK,
+        innerRadius,
+        outerRadius,
+        fade,
+        false,
+        stopCount
+      );
       ctx.lineWidth = step2 * 1.8;
       ctx.stroke();
     }
   }
-  function bhDiskK(cx, cy, R, k, f0, f1, from, to, alpha) {
+  function bhDiskK(cx, cy, radius, squash, innerRatio, outerRatio, from, to, alpha) {
     if (from === 0 && to > 6) {
-      if (BHGL.draw(0, cx, cy, R, k, f0, f1, alpha)) {
-        BHGL.draw(1, cx, cy, R, k, f0, f1, alpha);
+      if (blackHoleGL.draw(0, cx, cy, radius, squash, innerRatio, outerRatio, alpha)) {
+        blackHoleGL.draw(1, cx, cy, radius, squash, innerRatio, outerRatio, alpha);
         return;
       }
-    } else if (BHGL.draw(from > 1 ? 0 : 1, cx, cy, R, k, f0, f1, alpha)) {
+    } else if (blackHoleGL.draw(from > 1 ? 0 : 1, cx, cy, radius, squash, innerRatio, outerRatio, alpha)) {
       return;
     }
-    const r0 = R * f0, r1 = R * f1, step2 = Math.max(1.6, R * 0.035);
-    for (let r = r1; r >= r0; r -= step2) {
-      const fade = Math.min(1, (r1 - r) / (R * 0.35) + 0.15) * alpha;
+    const innerRadius = radius * innerRatio, outerRadius = radius * outerRatio, step2 = Math.max(1.6, radius * 0.035);
+    for (let r = outerRadius; r >= innerRadius; r -= step2) {
+      const fade = Math.min(1, (outerRadius - r) / (radius * 0.35) + 0.15) * alpha;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, r, r * k, 0, from, to);
-      ctx.strokeStyle = bstyle(cx, cy, r, k, r0, r1, fade, false);
+      ctx.ellipse(cx, cy, r, r * squash, 0, from, to);
+      ctx.strokeStyle = diskStrokeStyle(cx, cy, r, squash, innerRadius, outerRadius, fade, false);
       ctx.lineWidth = step2 * 1.3;
       ctx.stroke();
     }
   }
-  var BHGL = /* @__PURE__ */ (() => {
-    let cv = null, gl = null, pr = null, U = {}, ok = null;
-    const FS = `precision highp float;
+  var blackHoleGL = /* @__PURE__ */ (() => {
+    let canvas = null, gl = null, program = null, uniforms = {}, isReady = null;
+    const FRAGMENT_SHADER = `precision highp float;
     uniform vec2 uSize; uniform float uR, uK, uR0, uR1, uT, uAlpha, uPart, uScale;
     vec3 bcol(float b){ b = clamp(b, 0., 1.);
       vec3 c0 = vec3(50.,10.,4.)/255., c1 = vec3(150.,38.,8.)/255., c2 = vec3(255.,100.,28.)/255., c3 = vec3(255.,196.,96.)/255., c4 = vec3(255.,246.,222.)/255.;
@@ -13949,159 +14002,168 @@ const CHEV_R =
       gl_FragColor = o;
     }`;
     function init() {
-      if (ok !== null) {
-        return ok;
+      if (isReady !== null) {
+        return isReady;
       }
       try {
-        cv = document.createElement("canvas");
-        gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false });
+        canvas = document.createElement("canvas");
+        gl = canvas.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false });
         if (!gl) {
-          ok = false;
-          return ok;
+          isReady = false;
+          return isReady;
         }
-        const sh = (t, src) => {
-          const o = gl.createShader(t);
-          gl.shaderSource(o, src);
-          gl.compileShader(o);
-          if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) {
-            throw new Error(gl.getShaderInfoLog(o));
+        const compileShader = (type, source) => {
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            throw new Error(gl.getShaderInfoLog(shader));
           }
-          return o;
+          return shader;
         };
-        pr = gl.createProgram();
+        program = gl.createProgram();
         gl.attachShader(
-          pr,
-          sh(gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}")
+          program,
+          compileShader(gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}")
         );
-        gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
-        gl.linkProgram(pr);
-        if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+        gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
           throw new Error("link");
         }
-        gl.useProgram(pr);
-        const b = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.useProgram(program);
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferData(
           gl.ARRAY_BUFFER,
           new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
           gl.STATIC_DRAW
         );
-        const l = gl.getAttribLocation(pr, "p");
-        gl.enableVertexAttribArray(l);
-        gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+        const positionLocation = gl.getAttribLocation(program, "p");
+        gl.enableVertexAttribArray(positionLocation);
+        gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
         ["uSize", "uR", "uK", "uR0", "uR1", "uT", "uAlpha", "uPart", "uScale"].forEach(
-          (n) => U[n] = gl.getUniformLocation(pr, n)
+          (name) => uniforms[name] = gl.getUniformLocation(program, name)
         );
-        ok = true;
+        isReady = true;
       } catch (e) {
-        ok = false;
+        isReady = false;
         try {
           console.warn("BHGL", e && e.message);
         } catch (_) {
         }
       }
-      return ok;
+      return isReady;
     }
-    function draw(part, cx, cy, R, k, f0, f1, alpha) {
-      if (!init() || !(R > 2)) {
+    function draw(part, cx, cy, radius, squash, innerRatio, outerRatio, alpha) {
+      if (!init() || !(radius > 2)) {
         return false;
       }
-      let sc = 1;
+      let scale = 1;
       try {
-        const m = ctx.getTransform && ctx.getTransform();
-        sc = m ? Math.hypot(m.a, m.b) : window.devicePixelRatio || 1;
+        const transform = ctx.getTransform && ctx.getTransform();
+        scale = transform ? Math.hypot(transform.a, transform.b) : window.devicePixelRatio || 1;
       } catch (e) {
       }
-      const ext = part === 2 ? R * 1.3 : R * f1 + 2, w = Math.min(4096, Math.ceil(ext * 2 * sc) + 4), h = part === 2 ? w : Math.min(4096, Math.ceil((R * f1 * k + 2) * 2 * sc) + 4);
-      if (cv.width !== w || cv.height !== h) {
-        cv.width = w;
-        cv.height = h;
+      const extent = part === 2 ? radius * 1.3 : radius * outerRatio + 2, width = Math.min(4096, Math.ceil(extent * 2 * scale) + 4), height = part === 2 ? width : Math.min(4096, Math.ceil((radius * outerRatio * squash + 2) * 2 * scale) + 4);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
       }
-      gl.viewport(0, 0, w, h);
+      gl.viewport(0, 0, width, height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform2f(U.uSize, w, h);
-      gl.uniform1f(U.uR, R * sc);
-      gl.uniform1f(U.uK, k);
-      gl.uniform1f(U.uR0, f0);
-      gl.uniform1f(U.uR1, f1);
-      gl.uniform1f(U.uT, time.t);
-      gl.uniform1f(U.uAlpha, alpha);
-      gl.uniform1f(U.uPart, part);
-      gl.uniform1f(U.uScale, sc);
+      gl.uniform2f(uniforms.uSize, width, height);
+      gl.uniform1f(uniforms.uR, radius * scale);
+      gl.uniform1f(uniforms.uK, squash);
+      gl.uniform1f(uniforms.uR0, innerRatio);
+      gl.uniform1f(uniforms.uR1, outerRatio);
+      gl.uniform1f(uniforms.uT, time.t);
+      gl.uniform1f(uniforms.uAlpha, alpha);
+      gl.uniform1f(uniforms.uPart, part);
+      gl.uniform1f(uniforms.uScale, scale);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      const ga = ctx.globalAlpha;
+      const previousAlpha = ctx.globalAlpha;
       ctx.globalAlpha = 1;
-      ctx.drawImage(cv, cx - w / sc / 2, cy - h / sc / 2, w / sc, h / sc);
-      ctx.globalAlpha = ga;
+      ctx.drawImage(
+        canvas,
+        cx - width / scale / 2,
+        cy - height / scale / 2,
+        width / scale,
+        height / scale
+      );
+      ctx.globalAlpha = previousAlpha;
       return true;
     }
     return { draw };
   })();
   var LOGO = { r: 0.42, disk: 1.8, txt: 1.55, track: 0.2, weight: 400 };
-  function drawAccent(cx, cy, R, p) {
-    const dx = 0.574, dy = -0.819, ex = cx + R * 0.55 - dx * (1 - p) * R * 3, ey = cy - R * 1.62 - dy * (1 - p) * R * 3;
-    const re = Math.max(3, R * 0.19), L = R * (0.55 + 0.25 * p), tx = ex - dx * L, ty = ey - dy * L, px = -dy * re * 0.85, py = dx * re * 0.85;
-    const g = ctx.createLinearGradient(tx, ty, ex, ey);
-    if (g && g.addColorStop) {
-      g.addColorStop(0, "rgba(143,208,255,0)");
-      g.addColorStop(1, "rgba(143,208,255,.75)");
-      ctx.fillStyle = g;
+  function drawAccent(cx, cy, radius, progress) {
+    const dx = 0.574, dy = -0.819, earthX = cx + radius * 0.55 - dx * (1 - progress) * radius * 3, earthY = cy - radius * 1.62 - dy * (1 - progress) * radius * 3;
+    const earthRadius = Math.max(3, radius * 0.19), trailLength = radius * (0.55 + 0.25 * progress), tailX = earthX - dx * trailLength, tailY = earthY - dy * trailLength, sideX = -dy * earthRadius * 0.85, sideY = dx * earthRadius * 0.85;
+    const trailGradient = ctx.createLinearGradient(tailX, tailY, earthX, earthY);
+    if (trailGradient && trailGradient.addColorStop) {
+      trailGradient.addColorStop(0, "rgba(143,208,255,0)");
+      trailGradient.addColorStop(1, "rgba(143,208,255,.75)");
+      ctx.fillStyle = trailGradient;
     } else {
       ctx.fillStyle = "rgba(143,208,255,.5)";
     }
     ctx.beginPath();
-    ctx.moveTo(tx, ty);
-    ctx.lineTo(ex + px, ey + py);
-    ctx.lineTo(ex - px, ey - py);
+    ctx.moveTo(tailX, tailY);
+    ctx.lineTo(earthX + sideX, earthY + sideY);
+    ctx.lineTo(earthX - sideX, earthY - sideY);
     ctx.closePath();
     ctx.fill();
-    splashEarth(ex, ey, re);
+    drawSplashEarth(earthX, earthY, earthRadius);
   }
-  function bhCore(cx, cy, R, alpha) {
+  function bhCore(cx, cy, radius, alpha) {
     ctx.globalAlpha = 1;
     ctx.fillStyle = "#000";
     ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.fill();
-    const dq = R > 30 ? 0.04 : 0.1, N = 120, ns = R > 30 ? 48 : 28;
-    if (BHGL.draw(2, cx, cy, R, 1, 1, 1, alpha)) {
+    const layerStep = radius > 30 ? 0.04 : 0.1, segmentCount = 120, stopCount = radius > 30 ? 48 : 28;
+    if (blackHoleGL.draw(2, cx, cy, radius, 1, 1, 1, alpha)) {
     } else {
-      for (let q = 0; q <= 1.0001; q += dq) {
-        const rd = R * BR0 + q * R * (BR1 - BR0), g = ctx.createConicGradient ? ctx.createConicGradient(0, cx, cy) : null;
-        if (g) {
-          for (let i = 0; i <= ns; i++) {
-            const ph = i / ns * Math.PI * 2, up = 0.5 - 0.5 * Math.sin(ph);
-            g.addColorStop(
-              i / ns,
-              bcol(bbright(ph, rd, R * BR0, R * BR1), alpha * (1 - q * 0.6) * (0.45 + 0.45 * up))
+      for (let layer = 0; layer <= 1.0001; layer += layerStep) {
+        const layerRadius = radius * BR0 + layer * radius * (BR1 - BR0), gradient = ctx.createConicGradient ? ctx.createConicGradient(0, cx, cy) : null;
+        if (gradient) {
+          for (let i = 0; i <= stopCount; i++) {
+            const angle = i / stopCount * Math.PI * 2, topWeight = 0.5 - 0.5 * Math.sin(angle);
+            gradient.addColorStop(
+              i / stopCount,
+              bcol(
+                diskBrightness(angle, layerRadius, radius * BR0, radius * BR1),
+                alpha * (1 - layer * 0.6) * (0.45 + 0.45 * topWeight)
+              )
             );
           }
         }
         ctx.beginPath();
-        for (let i = 0; i <= N; i++) {
-          const ph = i / N * Math.PI * 2, up = 0.5 - 0.5 * Math.sin(ph), rr2 = R * (1.03 + (0.08 + 0.16 * up) * q);
-          const px = cx + Math.cos(ph) * rr2, py = cy + Math.sin(ph) * rr2;
-          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        for (let i = 0; i <= segmentCount; i++) {
+          const angle = i / segmentCount * Math.PI * 2, topWeight = 0.5 - 0.5 * Math.sin(angle), ringRadius = radius * (1.03 + (0.08 + 0.16 * topWeight) * layer);
+          const pointX = cx + Math.cos(angle) * ringRadius, pointY = cy + Math.sin(angle) * ringRadius;
+          i ? ctx.lineTo(pointX, pointY) : ctx.moveTo(pointX, pointY);
         }
         ctx.closePath();
-        ctx.strokeStyle = g || bcol(0.6, alpha * 0.45 * (1 - q * 0.6));
-        ctx.lineWidth = Math.max(1.8, R * 0.03);
+        ctx.strokeStyle = gradient || bcol(0.6, alpha * 0.45 * (1 - layer * 0.6));
+        ctx.lineWidth = Math.max(1.8, radius * 0.03);
         ctx.stroke();
       }
     }
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = bcol(0.95, 0.85);
-    ctx.lineWidth = Math.max(1.2, R * 0.022) + sfl * 5;
+    ctx.lineWidth = Math.max(1.2, radius * 0.022) + sfl * 5;
     ctx.shadowColor = "#ff5a1f";
     ctx.shadowBlur = sfl * 40;
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 1.015, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius * 1.015, 0, Math.PI * 2);
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   }
-  var BST = [
+  var DISK_PALETTE = [
     [0, [50, 10, 4]],
     [0.35, [150, 38, 8]],
     [0.6, [255, 100, 28]],
@@ -14109,38 +14171,43 @@ const CHEV_R =
     [1, [255, 246, 222]]
   ];
   var sfl = 0;
-  function bbright(th, r, r0, r1) {
-    const rad = 1 - (r - r0) / (r1 - r0), dop = 0.5 - 0.5 * Math.cos(th), s = 0.82 + 0.18 * Math.sin(th * 5 + r / r0 * 10 - time.t * 2.4 * Math.pow(r0 / r, 1.5));
-    return (0.25 + 0.75 * Math.pow(rad, 0.8)) * (0.4 + 0.6 * dop) * s;
+  function diskBrightness(angle, r, innerRadius, outerRadius) {
+    const radialFalloff = 1 - (r - innerRadius) / (outerRadius - innerRadius), doppler = 0.5 - 0.5 * Math.cos(angle), streaks = 0.82 + 0.18 * Math.sin(
+      angle * 5 + r / innerRadius * 10 - time.t * 2.4 * Math.pow(innerRadius / r, 1.5)
+    );
+    return (0.25 + 0.75 * Math.pow(radialFalloff, 0.8)) * (0.4 + 0.6 * doppler) * streaks;
   }
-  function bstyle(cx, cy, r, k, r0, r1, a, lensMode, nStops) {
-    const g = ctx.createConicGradient ? ctx.createConicGradient(0, cx, cy) : null;
-    if (!g) {
-      return bcol(bbright(Math.PI, r, r0, r1), a);
+  function diskStrokeStyle(cx, cy, r, squash, innerRadius, outerRadius, alpha, lensMode, stopCount) {
+    const gradient = ctx.createConicGradient ? ctx.createConicGradient(0, cx, cy) : null;
+    if (!gradient) {
+      return bcol(diskBrightness(Math.PI, r, innerRadius, outerRadius), alpha);
     }
-    const n = nStops || 28;
-    for (let i = 0; i <= n; i++) {
-      const ph = i / n * Math.PI * 2, th = lensMode ? ph : Math.atan2(Math.sin(ph) / k, Math.cos(ph));
-      g.addColorStop(i / n, bcol(bbright(th, r, r0, r1), a));
+    const totalStops = stopCount || 28;
+    for (let i = 0; i <= totalStops; i++) {
+      const screenAngle = i / totalStops * Math.PI * 2, angle = lensMode ? screenAngle : Math.atan2(Math.sin(screenAngle) / squash, Math.cos(screenAngle));
+      gradient.addColorStop(
+        i / totalStops,
+        bcol(diskBrightness(angle, r, innerRadius, outerRadius), alpha)
+      );
     }
-    return g;
+    return gradient;
   }
-  function splashEarth(ex, ey, r) {
+  function drawSplashEarth(centerX, centerY, r) {
     ctx.fillStyle = "#3d8bff";
     ctx.beginPath();
-    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+    ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.save();
     ctx.beginPath();
-    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+    ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
     ctx.clip();
     ctx.fillStyle = "#5ccf6b";
     ctx.beginPath();
-    ctx.ellipse(ex - r * 0.25, ey - r * 0.15, r * 0.45, r * 0.3, 0.4, 0, Math.PI * 2);
+    ctx.ellipse(centerX - r * 0.25, centerY - r * 0.15, r * 0.45, r * 0.3, 0.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "rgba(10,14,30,.55)";
     ctx.beginPath();
-    ctx.arc(ex + r * 0.5, ey - r * 0.5, r * 1.1, 0, Math.PI * 2);
+    ctx.arc(centerX + r * 0.5, centerY - r * 0.5, r * 1.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -14150,9 +14217,9 @@ const CHEV_R =
   }
 
   // src/js/screens/level-cards.js
-  var LVGL = /* @__PURE__ */ (() => {
-    let gl = null, cv = null, prog = null, U = {}, failed = false, buf = null;
-    const FS = `
+  var levelsGL = /* @__PURE__ */ (() => {
+    let gl = null, canvas = null, program = null, uniforms = {}, hasFailed = false, buffer = null;
+    const FRAGMENT_SHADER = `
   precision highp float;
   uniform vec2 uRes; uniform float uT, uKA, uKB, uMix; uniform vec2 uCA, uCB; uniform float uS;
   float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
@@ -14292,153 +14359,162 @@ const CHEV_R =
     gl_FragColor = vec4(max(col, 0.), 1.);
   }`;
     function init() {
-      if (gl || failed) {
+      if (gl || hasFailed) {
         return !!gl;
       }
       try {
-        cv = document.createElement("canvas");
-        gl = cv.getContext && cv.getContext("webgl", { preserveDrawingBuffer: true, antialias: false });
+        canvas = document.createElement("canvas");
+        gl = canvas.getContext && canvas.getContext("webgl", { preserveDrawingBuffer: true, antialias: false });
         if (!gl || !gl.createShader) {
           gl = null;
-          failed = true;
+          hasFailed = true;
           return false;
         }
-        const sh = (ty, src) => {
-          const s = gl.createShader(ty);
-          gl.shaderSource(s, src);
-          gl.compileShader(s);
-          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-            console.warn(gl.getShaderInfoLog(s));
+        const compileShader = (type, source) => {
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            console.warn(gl.getShaderInfoLog(shader));
             return null;
           }
-          return s;
+          return shader;
         };
-        const v = sh(
+        const vertexShader = compileShader(
           gl.VERTEX_SHADER,
           "attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }"
-        ), f = sh(gl.FRAGMENT_SHADER, FS);
-        if (!v || !f) {
+        ), fragmentShader = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+        if (!vertexShader || !fragmentShader) {
           gl = null;
-          failed = true;
+          hasFailed = true;
           return false;
         }
-        prog = gl.createProgram();
-        gl.attachShader(prog, v);
-        gl.attachShader(prog, f);
-        gl.bindAttribLocation(prog, 0, "p");
-        gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        program = gl.createProgram();
+        gl.attachShader(program, vertexShader);
+        gl.attachShader(program, fragmentShader);
+        gl.bindAttribLocation(program, 0, "p");
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
           gl = null;
-          failed = true;
+          hasFailed = true;
           return false;
         }
         ["uRes", "uT", "uKA", "uKB", "uMix", "uCA", "uCB", "uS"].forEach(
-          (k) => U[k] = gl.getUniformLocation(prog, k)
+          (name) => uniforms[name] = gl.getUniformLocation(program, name)
         );
-        buf = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
         return true;
       } catch (e) {
         gl = null;
-        failed = true;
+        hasFailed = true;
         return false;
       }
     }
-    function soft(w, h, ka, kb, mix, ca, cb, scale) {
+    function soft(width, height, leftIndex, rightIndex, mix, leftCenter, rightCenter, scale) {
       if (!init()) {
         return null;
       }
-      const q = Math.min(1, 520 / Math.max(w, h)), cw = Math.max(2, Math.round(w * q)), ch = Math.max(2, Math.round(h * q));
-      if (cv.width !== cw || cv.height !== ch) {
-        cv.width = cw;
-        cv.height = ch;
+      const resolutionScale = Math.min(1, 520 / Math.max(width, height)), canvasWidth = Math.max(2, Math.round(width * resolutionScale)), canvasHeight = Math.max(2, Math.round(height * resolutionScale));
+      if (canvas.width !== canvasWidth || canvas.height !== canvasHeight) {
+        canvas.width = canvasWidth;
+        canvas.height = canvasHeight;
       }
-      gl.viewport(0, 0, cw, ch);
-      gl.useProgram(prog);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.viewport(0, 0, canvasWidth, canvasHeight);
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      gl.uniform2f(U.uRes, cw, ch);
-      gl.uniform1f(U.uT, time.t);
-      gl.uniform1f(U.uKA, ka);
-      gl.uniform1f(U.uKB, kb);
-      gl.uniform1f(U.uMix, mix);
-      gl.uniform2f(U.uCA, ca[0] * q, ca[1] * q);
-      gl.uniform2f(U.uCB, cb[0] * q, cb[1] * q);
-      gl.uniform1f(U.uS, scale * q);
+      gl.uniform2f(uniforms.uRes, canvasWidth, canvasHeight);
+      gl.uniform1f(uniforms.uT, time.t);
+      gl.uniform1f(uniforms.uKA, leftIndex);
+      gl.uniform1f(uniforms.uKB, rightIndex);
+      gl.uniform1f(uniforms.uMix, mix);
+      gl.uniform2f(uniforms.uCA, leftCenter[0] * resolutionScale, leftCenter[1] * resolutionScale);
+      gl.uniform2f(uniforms.uCB, rightCenter[0] * resolutionScale, rightCenter[1] * resolutionScale);
+      gl.uniform1f(uniforms.uS, scale * resolutionScale);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      return cv;
+      return canvas;
     }
     return { soft, ok: () => init() };
   })();
   var lvCanvas = null;
   var lvArts = [];
-  var lvStars = null;
-  var lvSets = null;
-  function lvRand(seed) {
-    let s = seed;
-    return () => (s = s * 16807 % 2147483647) / 2147483647;
+  var levelStars = null;
+  var levelStarSets = null;
+  function seededRandom(seed) {
+    let current = seed;
+    return () => (current = current * 16807 % 2147483647) / 2147483647;
   }
-  function lvPrep() {
-    if (lvStars) {
+  function prepareLevelStars() {
+    if (levelStars) {
       return;
     }
-    const R = lvRand(9123);
-    lvStars = [];
+    const random = seededRandom(9123);
+    levelStars = [];
     for (let i = 0; i < 520; i++) {
-      lvStars.push({
-        x: R(),
-        y: R(),
-        s: R() < 0.92 ? 0.5 + R() * 0.8 : 1.2 + R() * 1.1,
-        tw: R() * 6.28,
-        sp: 0.5 + R() * 2,
-        d: R() < 0.7 ? 0.3 : 1,
-        c: R() < 0.5 ? "#ffffff" : R() < 0.5 ? "#cfe0ff" : "#ffe8cc"
+      levelStars.push({
+        x: random(),
+        y: random(),
+        s: random() < 0.92 ? 0.5 + random() * 0.8 : 1.2 + random() * 1.1,
+        tw: random() * 6.28,
+        sp: 0.5 + random() * 2,
+        d: random() < 0.7 ? 0.3 : 1,
+        c: random() < 0.5 ? "#ffffff" : random() < 0.5 ? "#cfe0ff" : "#ffe8cc"
       });
     }
-    const g = () => (R() + R() + R() - 1.5) / 1.5;
-    lvSets = {
+    const centeredRandom = () => (random() + random() + random() - 1.5) / 1.5;
+    levelStarSets = {
       1: Array.from(
         { length: 320 },
-        (_, i) => i < 220 ? { x: -0.08 + g() * 0.55, y: 0.03 + g() * 0.22, b: R() } : i < 290 ? { x: 0.85 + g() * 0.18, y: 0.62 + g() * 0.1, b: R() * 0.7 } : { x: 0.28 + g() * 0.05, y: -0.16 + g() * 0.05, b: 1 }
+        (_, i) => i < 220 ? { x: -0.08 + centeredRandom() * 0.55, y: 0.03 + centeredRandom() * 0.22, b: random() } : i < 290 ? {
+          x: 0.85 + centeredRandom() * 0.18,
+          y: 0.62 + centeredRandom() * 0.1,
+          b: random() * 0.7
+        } : { x: 0.28 + centeredRandom() * 0.05, y: -0.16 + centeredRandom() * 0.05, b: 1 }
       ),
       5: Array.from({ length: 150 }, () => {
-        const a = R() * 6.28, r = Math.abs(g()) * 1.1 + 0.1;
-        return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.8, b: R() };
+        const angle = random() * 6.28, radius = Math.abs(centeredRandom()) * 1.1 + 0.1;
+        return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius * 0.8, b: random() };
       }),
       6: Array.from({ length: 260 }, () => {
-        const a = R() * 6.28, r = Math.abs(g()) * 0.9 + 0.02;
-        return { x: Math.cos(a) * r, y: Math.sin(a) * r, b: R() };
+        const angle = random() * 6.28, radius = Math.abs(centeredRandom()) * 0.9 + 0.02;
+        return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, b: random() };
       }),
       2: Array.from({ length: 120 }, () => {
-        const a = R() * 6.28, r = Math.sqrt(R()) * 0.75;
-        const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.3, c = Math.cos(-0.62), s = Math.sin(-0.62);
-        return { x: x * c - y * s, y: x * s + y * c, b: R() };
+        const angle = random() * 6.28, radius = Math.sqrt(random()) * 0.75;
+        const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius * 0.3, cosTilt = Math.cos(-0.62), sinTilt = Math.sin(-0.62);
+        return { x: x * cosTilt - y * sinTilt, y: x * sinTilt + y * cosTilt, b: random() };
       })
     };
   }
-  function lvGlow(x, y, r, col, a) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, col);
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.globalAlpha = a;
-    ctx.fillStyle = g;
+  function drawGlow(x, y, r, color, alpha) {
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
+    gradient.addColorStop(0, color);
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  function lvPoints(list, cx, cy, S2, col, size) {
-    for (const p of list) {
-      const tw = 0.6 + 0.4 * Math.sin(time.t * 2 + p.b * 40);
-      ctx.globalAlpha = (0.35 + 0.65 * p.b) * tw * lvA;
-      ctx.fillStyle = col;
-      const s = size * (0.6 + p.b);
-      ctx.fillRect(cx + p.x * S2 - s / 2, cy + p.y * S2 - s / 2, s, s);
+  function drawStarGroup(list, cx, cy, scale, color, size) {
+    for (const star of list) {
+      const twinkle = 0.6 + 0.4 * Math.sin(time.t * 2 + star.b * 40);
+      ctx.globalAlpha = (0.35 + 0.65 * star.b) * twinkle * levelAlpha;
+      ctx.fillStyle = color;
+      const starSize = size * (0.6 + star.b);
+      ctx.fillRect(
+        cx + star.x * scale - starSize / 2,
+        cy + star.y * scale - starSize / 2,
+        starSize,
+        starSize
+      );
     }
   }
-  function lvSpike(x, y, r, a) {
-    ctx.globalAlpha = a * lvA;
+  function drawSpikeStar(x, y, size, alpha) {
+    ctx.globalAlpha = alpha * levelAlpha;
     ctx.lineWidth = 1;
     for (const [dx, dy] of [
       [1, 0],
@@ -14446,29 +14522,32 @@ const CHEV_R =
       [0, 1],
       [0, -1]
     ]) {
-      const g = ctx.createLinearGradient(x, y, x + dx * r * 1.6, y + dy * r * 1.6);
-      g.addColorStop(0, "rgba(235,242,255,.95)");
-      g.addColorStop(1, "rgba(235,242,255,0)");
-      ctx.strokeStyle = g;
+      const gradient = ctx.createLinearGradient(x, y, x + dx * size * 1.6, y + dy * size * 1.6);
+      gradient.addColorStop(0, "rgba(235,242,255,.95)");
+      gradient.addColorStop(1, "rgba(235,242,255,0)");
+      ctx.strokeStyle = gradient;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + dx * r * 1.6, y + dy * r * 1.6);
+      ctx.lineTo(x + dx * size * 1.6, y + dy * size * 1.6);
       ctx.stroke();
     }
-    lvGlow(x, y, r * 0.7, "rgba(200,220,255,.55)", a * lvA);
-    lvGlow(x, y, r * 0.22, "rgba(255,255,255,1)", a * lvA);
+    drawGlow(x, y, size * 0.7, "rgba(200,220,255,.55)", alpha * levelAlpha);
+    drawGlow(x, y, size * 0.22, "rgba(255,255,255,1)", alpha * levelAlpha);
   }
-  function lvKepler(a, e, w, P, M0) {
-    const M = 2 * Math.PI * time.t / P + M0;
-    let E = M;
+  function keplerPosition(semiMajorAxis, eccentricity, periapsisArg, period, startAnomaly) {
+    const meanAnomaly = 2 * Math.PI * time.t / period + startAnomaly;
+    let eccentricAnomaly = meanAnomaly;
     for (let i = 0; i < 6; i++) {
-      E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+      eccentricAnomaly -= (eccentricAnomaly - eccentricity * Math.sin(eccentricAnomaly) - meanAnomaly) / (1 - eccentricity * Math.cos(eccentricAnomaly));
     }
-    const r = a * (1 - e * Math.cos(E)), nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
-    return [Math.cos(nu + w) * r, Math.sin(nu + w) * r];
+    const r = semiMajorAxis * (1 - eccentricity * Math.cos(eccentricAnomaly)), trueAnomaly = 2 * Math.atan2(
+      Math.sqrt(1 + eccentricity) * Math.sin(eccentricAnomaly / 2),
+      Math.sqrt(1 - eccentricity) * Math.cos(eccentricAnomaly / 2)
+    );
+    return [Math.cos(trueAnomaly + periapsisArg) * r, Math.sin(trueAnomaly + periapsisArg) * r];
   }
-  var lvA = 1;
-  var LV_PL = [
+  var levelAlpha = 1;
+  var SOLAR_PLANETS = [
     ["mercurio", 0.022],
     ["venus", 0.036],
     ["tierra", 0.04],
@@ -14476,113 +14555,120 @@ const CHEV_R =
     ["jupiter", 0.085],
     ["saturno", 0.07]
   ];
-  function lvCrisp(k, cx, cy, S2, alpha) {
-    lvA = alpha;
+  function drawCrispLayer(levelIndex, cx, cy, scale, alpha) {
+    levelAlpha = alpha;
     if (alpha < 0.01) {
       return;
     }
     ctx.save();
-    if (k === 0) {
+    if (levelIndex === 0) {
       ctx.globalAlpha = 0.16 * alpha;
       ctx.strokeStyle = "#b8c4e6";
       ctx.lineWidth = 1;
       for (let i = 0; i < 6; i++) {
-        const a = (0.3 + i * 0.17) * S2;
+        const orbitRadius = (0.3 + i * 0.17) * scale;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, a, a * 0.36, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, orbitRadius, orbitRadius * 0.36, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
-      const pls = LV_PL.map(([id, r], i) => {
-        const a = 0.3 + i * 0.17, ang = time.t * (0.9 / Math.pow(a / 0.3, 1.5)) * 0.35 + i * 1.9;
+      const planets = SOLAR_PLANETS.map(([id, relativeRadius], i) => {
+        const orbitRadius = 0.3 + i * 0.17, angle = time.t * (0.9 / Math.pow(orbitRadius / 0.3, 1.5)) * 0.35 + i * 1.9;
         return {
           id,
-          r: r * S2,
-          x: cx + Math.cos(ang) * a * S2,
-          y: cy + Math.sin(ang) * a * 0.36 * S2,
-          front: Math.sin(ang) > 0
+          r: relativeRadius * scale,
+          x: cx + Math.cos(angle) * orbitRadius * scale,
+          y: cy + Math.sin(angle) * orbitRadius * 0.36 * scale,
+          front: Math.sin(angle) > 0
         };
       });
-      const drawPl = (p) => {
-        const dx = cx - p.x, dy = cy - p.y, L = Math.hypot(dx, dy) || 1;
+      const drawPlanet2 = (planet) => {
+        const dx = cx - planet.x, dy = cy - planet.y, distance = Math.hypot(dx, dy) || 1;
         ctx.globalAlpha = alpha;
-        drawBigPlanet(p.id, p.x, p.y, Math.max(2, p.r), time.t * 0.6, false, {
-          x: dx / L,
-          y: dy / L
+        drawBigPlanet(planet.id, planet.x, planet.y, Math.max(2, planet.r), time.t * 0.6, false, {
+          x: dx / distance,
+          y: dy / distance
         });
       };
-      pls.filter((p) => !p.front).forEach(drawPl);
-      const Rs = 0.15 * S2, sg = ctx.createRadialGradient(cx - Rs * 0.15, cy - Rs * 0.15, Rs * 0.05, cx, cy, Rs);
-      sg.addColorStop(0, "#fffdf2");
-      sg.addColorStop(0.45, "#ffeab0");
-      sg.addColorStop(0.8, "#ffc061");
-      sg.addColorStop(1, "#f08a2c");
+      planets.filter((planet) => !planet.front).forEach(drawPlanet2);
+      const sunRadius = 0.15 * scale, sunGradient = ctx.createRadialGradient(
+        cx - sunRadius * 0.15,
+        cy - sunRadius * 0.15,
+        sunRadius * 0.05,
+        cx,
+        cy,
+        sunRadius
+      );
+      sunGradient.addColorStop(0, "#fffdf2");
+      sunGradient.addColorStop(0.45, "#ffeab0");
+      sunGradient.addColorStop(0.8, "#ffc061");
+      sunGradient.addColorStop(1, "#f08a2c");
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = sg;
+      ctx.fillStyle = sunGradient;
       ctx.beginPath();
-      ctx.arc(cx, cy, Rs, 0, Math.PI * 2);
+      ctx.arc(cx, cy, sunRadius, 0, Math.PI * 2);
       ctx.fill();
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, Rs, 0, Math.PI * 2);
+      ctx.arc(cx, cy, sunRadius, 0, Math.PI * 2);
       ctx.clip();
       for (let i = 0; i < 26; i++) {
-        const a = i * 2.39996 + time.t * 0.05 * (i % 3 - 1), rr2 = Math.sqrt((i + 0.5) / 26) * Rs * 0.95, x = cx + Math.cos(a) * rr2, y = cy + Math.sin(a) * rr2, p = 0.5 + 0.5 * Math.sin(time.t * 1.5 + i * 1.7);
-        lvGlow(
+        const angle = i * 2.39996 + time.t * 0.05 * (i % 3 - 1), spotRadius = Math.sqrt((i + 0.5) / 26) * sunRadius * 0.95, x = cx + Math.cos(angle) * spotRadius, y = cy + Math.sin(angle) * spotRadius, pulse = 0.5 + 0.5 * Math.sin(time.t * 1.5 + i * 1.7);
+        drawGlow(
           x,
           y,
-          Rs * (0.08 + 0.06 * p),
+          sunRadius * (0.08 + 0.06 * pulse),
           i % 2 ? "rgba(255,255,240,.4)" : "rgba(240,150,50,.18)",
           alpha * 0.45
         );
       }
       ctx.restore();
-      pls.filter((p) => p.front).forEach(drawPl);
-    } else if (k === 1) {
-      lvPoints(lvSets[1], cx, cy, S2, "#e8f0ff", 1.4);
+      planets.filter((planet) => planet.front).forEach(drawPlanet2);
+    } else if (levelIndex === 1) {
+      drawStarGroup(levelStarSets[1], cx, cy, scale, "#e8f0ff", 1.4);
       for (let i = 0; i < 9; i++) {
-        const a = i * 0.7 + time.t * 0.1, r = i % 3 * 0.012 * S2;
-        lvSpike(
-          cx + 0.28 * S2 + Math.cos(a) * r,
-          cy - 0.16 * S2 + Math.sin(a) * r,
+        const angle = i * 0.7 + time.t * 0.1, offset = i % 3 * 0.012 * scale;
+        drawSpikeStar(
+          cx + 0.28 * scale + Math.cos(angle) * offset,
+          cy - 0.16 * scale + Math.sin(angle) * offset,
           5 + (i === 0 ? 5 : 0),
           0.9
         );
       }
-    } else if (k === 2) {
-      lvPoints(lvSets[2], cx, cy, S2, "#dfe6ff", 1.2);
-      lvGlow(cx + 0.13 * S2, cy + 0.1 * S2, 0.02 * S2, "rgba(255,240,215,.95)", alpha);
-      lvGlow(cx, cy, 0.025 * S2, "rgba(255,250,235,1)", alpha);
-    } else if (k === 3) {
-      lvGlow(cx, cy, 0.03 * S2, "rgba(255,245,225,.9)", alpha);
-      lvSpike(cx - 0.55 * S2, cy - 0.4 * S2, 9, 0.8);
-      lvSpike(cx + 0.62 * S2, cy + 0.3 * S2, 7, 0.7);
-    } else if (k === 4) {
-      lvGlow(cx - 0.1 * S2, cy + 0.05 * S2, 0.03 * S2, "rgba(255,248,230,1)", alpha);
-      lvGlow(cx + 0.58 * S2, cy - 0.52 * S2, 0.022 * S2, "rgba(255,236,200,1)", alpha);
-      lvSpike(cx - 0.6 * S2, cy + 0.5 * S2, 8, 0.7);
-    } else if (k === 5) {
-      lvPoints(lvSets[5], cx, cy, S2, "#fff0d8", 1.3);
-    } else if (k === 6) {
-      lvPoints(lvSets[6], cx, cy, S2, "#ffe9cc", 1.2);
-      const r = 0.065 * S2;
+    } else if (levelIndex === 2) {
+      drawStarGroup(levelStarSets[2], cx, cy, scale, "#dfe6ff", 1.2);
+      drawGlow(cx + 0.13 * scale, cy + 0.1 * scale, 0.02 * scale, "rgba(255,240,215,.95)", alpha);
+      drawGlow(cx, cy, 0.025 * scale, "rgba(255,250,235,1)", alpha);
+    } else if (levelIndex === 3) {
+      drawGlow(cx, cy, 0.03 * scale, "rgba(255,245,225,.9)", alpha);
+      drawSpikeStar(cx - 0.55 * scale, cy - 0.4 * scale, 9, 0.8);
+      drawSpikeStar(cx + 0.62 * scale, cy + 0.3 * scale, 7, 0.7);
+    } else if (levelIndex === 4) {
+      drawGlow(cx - 0.1 * scale, cy + 0.05 * scale, 0.03 * scale, "rgba(255,248,230,1)", alpha);
+      drawGlow(cx + 0.58 * scale, cy - 0.52 * scale, 0.022 * scale, "rgba(255,236,200,1)", alpha);
+      drawSpikeStar(cx - 0.6 * scale, cy + 0.5 * scale, 8, 0.7);
+    } else if (levelIndex === 5) {
+      drawStarGroup(levelStarSets[5], cx, cy, scale, "#fff0d8", 1.3);
+    } else if (levelIndex === 6) {
+      drawStarGroup(levelStarSets[6], cx, cy, scale, "#ffe9cc", 1.2);
+      const ringRadius = 0.065 * scale;
       for (let i = 0; i < 48; i++) {
-        const a0 = i / 48 * Math.PI * 2, a1 = a0 + Math.PI * 2 / 48 + 0.01, br = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(a0)) + 0.1 * Math.sin(time.t * 1.3 + a0 * 2);
-        ctx.globalAlpha = alpha * Math.min(1, br);
-        ctx.strokeStyle = "rgb(255," + Math.round(110 + 90 * br) + "," + Math.round(40 + 60 * br) + ")";
-        ctx.lineWidth = r * 0.32;
+        const startAngle = i / 48 * Math.PI * 2, endAngle = startAngle + Math.PI * 2 / 48 + 0.01, brightness = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(startAngle)) + 0.1 * Math.sin(time.t * 1.3 + startAngle * 2);
+        ctx.globalAlpha = alpha * Math.min(1, brightness);
+        ctx.strokeStyle = "rgb(255," + Math.round(110 + 90 * brightness) + "," + Math.round(40 + 60 * brightness) + ")";
+        ctx.lineWidth = ringRadius * 0.32;
         ctx.beginPath();
-        ctx.arc(cx, cy, r, a0, a1);
+        ctx.arc(cx, cy, ringRadius, startAngle, endAngle);
         ctx.stroke();
       }
-      lvGlow(cx, cy, r * 2.2, "rgba(255,120,40,.35)", alpha);
+      drawGlow(cx, cy, ringRadius * 2.2, "rgba(255,120,40,.35)", alpha);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = "#000";
       ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
+      ctx.arc(cx, cy, ringRadius * 0.78, 0, Math.PI * 2);
       ctx.fill();
-    } else if (k === 7) {
-      const R = 0.19 * S2;
-      const orb = [
+    } else if (levelIndex === 7) {
+      const holeRadius = 0.19 * scale;
+      const sStarOrbits = [
         [0.6, 0.88, 0.4, 16, 0],
         [0.72, 0.42, 2.1, 23, 2],
         [0.84, 0.55, 3.8, 30, 4],
@@ -14591,35 +14677,46 @@ const CHEV_R =
       ctx.globalAlpha = 0.13 * alpha;
       ctx.strokeStyle = "#aebfff";
       ctx.lineWidth = 1;
-      for (const [a, e, w] of orb) {
+      for (const [semiMajorAxis, eccentricity, periapsisArg] of sStarOrbits) {
         ctx.beginPath();
         for (let i = 0; i <= 80; i++) {
-          const E = i / 80 * Math.PI * 2, rr2 = a * (1 - e * Math.cos(E)), nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
-          const x = cx + Math.cos(nu + w) * rr2 * S2, y = cy + Math.sin(nu + w) * rr2 * S2 * 0.55;
+          const eccentricAnomaly = i / 80 * Math.PI * 2, orbitRadius = semiMajorAxis * (1 - eccentricity * Math.cos(eccentricAnomaly)), trueAnomaly = 2 * Math.atan2(
+            Math.sqrt(1 + eccentricity) * Math.sin(eccentricAnomaly / 2),
+            Math.sqrt(1 - eccentricity) * Math.cos(eccentricAnomaly / 2)
+          );
+          const x = cx + Math.cos(trueAnomaly + periapsisArg) * orbitRadius * scale, y = cy + Math.sin(trueAnomaly + periapsisArg) * orbitRadius * scale * 0.55;
           i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
         }
         ctx.stroke();
       }
-      const sp = orb.map(([a, e, w, P, M0]) => {
-        const [x, y] = lvKepler(a, e, w, P, M0);
-        return [cx + x * S2, cy + y * S2 * 0.55, y];
-      });
-      sp.filter((s) => s[2] < 0).forEach((s) => lvSpike(s[0], s[1], 8, 1));
+      const starPositions = sStarOrbits.map(
+        ([semiMajorAxis, eccentricity, periapsisArg, period, startAnomaly]) => {
+          const [x, y] = keplerPosition(
+            semiMajorAxis,
+            eccentricity,
+            periapsisArg,
+            period,
+            startAnomaly
+          );
+          return [cx + x * scale, cy + y * scale * 0.55, y];
+        }
+      );
+      starPositions.filter((star) => star[2] < 0).forEach((star) => drawSpikeStar(star[0], star[1], 8, 1));
       ctx.globalAlpha = alpha;
-      const g = ctx.createRadialGradient(cx, cy, R, cx, cy, R * 4.2);
-      g.addColorStop(0, "rgba(255,100,28,.24)");
-      g.addColorStop(1, "rgba(255,100,28,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(cx - R * 4.2, cy - R * 4.2, R * 8.4, R * 8.4);
-      bhDiskK(cx, cy, R, SK, BR0, BR1, Math.PI - 0.03, Math.PI * 2 + 0.03, alpha);
-      bhCore(cx, cy, R, alpha);
-      bhDiskK(cx, cy, R, SK, BR0, BR1, 0, Math.PI, alpha);
-      sp.filter((s) => s[2] >= 0).forEach((s) => lvSpike(s[0], s[1], 8, 1));
+      const glow = ctx.createRadialGradient(cx, cy, holeRadius, cx, cy, holeRadius * 4.2);
+      glow.addColorStop(0, "rgba(255,100,28,.24)");
+      glow.addColorStop(1, "rgba(255,100,28,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - holeRadius * 4.2, cy - holeRadius * 4.2, holeRadius * 8.4, holeRadius * 8.4);
+      bhDiskK(cx, cy, holeRadius, SK, BR0, BR1, Math.PI - 0.03, Math.PI * 2 + 0.03, alpha);
+      bhCore(cx, cy, holeRadius, alpha);
+      bhDiskK(cx, cy, holeRadius, SK, BR0, BR1, 0, Math.PI, alpha);
+      starPositions.filter((star) => star[2] >= 0).forEach((star) => drawSpikeStar(star[0], star[1], 8, 1));
     }
     ctx.restore();
     ctx.globalAlpha = 1;
   }
-  var LV_SCALE = [1, 0.9, 1.22, 0.95, 0.88, 1.12, 1.6, 1.02];
+  var LEVEL_SCALES = [1, 0.9, 1.22, 0.95, 0.88, 1.12, 1.6, 1.02];
   function drawLevelsBG() {
     if (!elLv || !elLv.querySelector) {
       return;
@@ -14628,45 +14725,70 @@ const CHEV_R =
     if (!track) {
       return;
     }
-    lvPrep();
-    const pos = track.scrollLeft / Math.max(1, track.clientWidth);
-    const ka = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(pos))), kb = Math.min(LEVELS.length - 1, ka + 1), mix = Math.min(1, Math.max(0, pos - ka));
-    const cen = (i) => {
-      const a = lvArts[i];
-      if (!a || !a.getBoundingClientRect) {
-        return [W / 2 - (i - pos) * 0, H * 0.3];
+    prepareLevelStars();
+    const scrollPos = track.scrollLeft / Math.max(1, track.clientWidth);
+    const leftIndex = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(scrollPos))), rightIndex = Math.min(LEVELS.length - 1, leftIndex + 1), mix = Math.min(1, Math.max(0, scrollPos - leftIndex));
+    const cardCenter = (i) => {
+      const artBox = lvArts[i];
+      if (!artBox || !artBox.getBoundingClientRect) {
+        return [W / 2 - (i - scrollPos) * 0, H * 0.3];
       }
-      const r = a.getBoundingClientRect();
-      return [r.left + r.width / 2, r.top + r.height / 2];
+      const rect = artBox.getBoundingClientRect();
+      return [rect.left + rect.width / 2, rect.top + rect.height / 2];
     };
-    const art = lvArts[ka], ar = art && art.getBoundingClientRect ? art.getBoundingClientRect() : null;
-    const sz = (ar ? Math.min(ar.width, ar.height) : Math.min(W, H) * 0.46) * 0.95;
-    const scl = (k) => Math.min(sz * (LV_SCALE[k] || 1), W * 0.92, (ar ? ar.height : H) * 1.25);
-    const zA = 1, zB = 1;
-    const A = cen(ka), B = cen(kb);
+    const art = lvArts[leftIndex], artRect = art && art.getBoundingClientRect ? art.getBoundingClientRect() : null;
+    const baseSize = (artRect ? Math.min(artRect.width, artRect.height) : Math.min(W, H) * 0.46) * 0.95;
+    const scaleFor = (index) => Math.min(
+      baseSize * (LEVEL_SCALES[index] || 1),
+      W * 0.92,
+      (artRect ? artRect.height : H) * 1.25
+    );
+    const zoomLeft = 1, zoomRight = 1;
+    const leftCenter = cardCenter(leftIndex), rightCenter = cardCenter(rightIndex);
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.fillStyle = "#05060c";
     ctx.fillRect(0, 0, W, H);
-    const soft = LVGL.soft(W, H, ka, kb, mix, A, B, scl(ka) * zA * (1 - mix) + scl(kb) * zB * mix);
-    if (soft) {
+    const softImage = levelsGL.soft(
+      W,
+      H,
+      leftIndex,
+      rightIndex,
+      mix,
+      leftCenter,
+      rightCenter,
+      scaleFor(leftIndex) * zoomLeft * (1 - mix) + scaleFor(rightIndex) * zoomRight * mix
+    );
+    if (softImage) {
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(soft, 0, 0, W, H);
+      ctx.drawImage(softImage, 0, 0, W, H);
     }
-    for (const s of lvStars) {
-      const x = ((s.x * W - time.t * (s.d < 0.5 ? 2 : 5) - pos * W * (0.05 + 0.22 * s.d)) % W + W) % W, y = s.y * H;
-      ctx.globalAlpha = (0.25 + 0.5 * s.d) * (0.65 + 0.35 * Math.sin(time.t * s.sp + s.tw));
-      ctx.fillStyle = s.c;
-      ctx.fillRect(x, y, s.s, s.s);
+    for (const star of levelStars) {
+      const x = ((star.x * W - time.t * (star.d < 0.5 ? 2 : 5) - scrollPos * W * (0.05 + 0.22 * star.d)) % W + W) % W, y = star.y * H;
+      ctx.globalAlpha = (0.25 + 0.5 * star.d) * (0.65 + 0.35 * Math.sin(time.t * star.sp + star.tw));
+      ctx.fillStyle = star.c;
+      ctx.fillRect(x, y, star.s, star.s);
     }
     if (mix < 0.999) {
-      lvCrisp(ka, A[0], A[1], scl(ka) * zA, 1 - mix);
+      drawCrispLayer(
+        leftIndex,
+        leftCenter[0],
+        leftCenter[1],
+        scaleFor(leftIndex) * zoomLeft,
+        1 - mix
+      );
     }
     if (mix > 1e-3) {
-      lvCrisp(kb, B[0], B[1], scl(kb) * zB, mix);
+      drawCrispLayer(
+        rightIndex,
+        rightCenter[0],
+        rightCenter[1],
+        scaleFor(rightIndex) * zoomRight,
+        mix
+      );
     }
     ctx.restore();
-    elLv.classList.toggle("live", !!soft);
+    elLv.classList.toggle("live", !!softImage);
   }
   function setLvArts(value) {
     lvArts = value;
@@ -15843,82 +15965,90 @@ const CHEV_R =
   var SPLASH_END = 10;
   var splashT = 0;
   var splashBus = null;
-  var sflared = false;
+  var hasFlared = false;
   function splashSounds() {
     if (!AC) {
       return;
     }
     try {
-      const n = AC.currentTime + 0.05;
+      const now = AC.currentTime + 0.05;
       splashBus = AC.createGain();
       splashBus.gain.value = 0.9;
       splashBus.connect(master);
-      const osc = (type, f0, f1, t0, dur, peak, att) => {
-        const o = AC.createOscillator(), g2 = AC.createGain();
-        o.type = type;
-        o.frequency.setValueAtTime(f0, t0);
-        if (f1) {
-          o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+      const playTone = (type, startFreq, endFreq, startTime, duration, peak, attack) => {
+        const oscillator = AC.createOscillator(), gain = AC.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(startFreq, startTime);
+        if (endFreq) {
+          oscillator.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
         }
-        g2.gain.setValueAtTime(1e-4, t0);
-        g2.gain.exponentialRampToValueAtTime(peak, t0 + att);
-        g2.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
-        o.connect(g2);
-        g2.connect(splashBus);
-        o.start(t0);
-        o.stop(t0 + dur + 0.05);
-        return o;
+        gain.gain.setValueAtTime(1e-4, startTime);
+        gain.gain.exponentialRampToValueAtTime(peak, startTime + attack);
+        gain.gain.exponentialRampToValueAtTime(1e-4, startTime + duration);
+        oscillator.connect(gain);
+        gain.connect(splashBus);
+        oscillator.start(startTime);
+        oscillator.stop(startTime + duration + 0.05);
+        return oscillator;
       };
-      osc("sine", 38, 58, n, 6, 0.35, 2.5);
-      const src = AC.createBufferSource();
-      src.buffer = NOISE;
-      const f = AC.createBiquadFilter();
-      f.type = "bandpass";
-      f.Q.value = 1.1;
-      f.frequency.setValueAtTime(200, n + 3);
-      f.frequency.exponentialRampToValueAtTime(6e3, n + 5.5);
-      const g = AC.createGain();
-      g.gain.setValueAtTime(1e-4, n + 3);
-      g.gain.exponentialRampToValueAtTime(0.28, n + 5.45);
-      g.gain.exponentialRampToValueAtTime(1e-4, n + 5.6);
-      src.connect(f);
-      f.connect(g);
-      g.connect(splashBus);
-      src.start(n + 3);
-      src.stop(n + 5.7);
+      playTone("sine", 38, 58, now, 6, 0.35, 2.5);
+      const noiseSource = AC.createBufferSource();
+      noiseSource.buffer = NOISE;
+      const filter = AC.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.Q.value = 1.1;
+      filter.frequency.setValueAtTime(200, now + 3);
+      filter.frequency.exponentialRampToValueAtTime(6e3, now + 5.5);
+      const noiseGain = AC.createGain();
+      noiseGain.gain.setValueAtTime(1e-4, now + 3);
+      noiseGain.gain.exponentialRampToValueAtTime(0.28, now + 5.45);
+      noiseGain.gain.exponentialRampToValueAtTime(1e-4, now + 5.6);
+      noiseSource.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(splashBus);
+      noiseSource.start(now + 3);
+      noiseSource.stop(now + 5.7);
       [0, 3, 5, 7, 10].forEach(
-        (s, i) => osc("triangle", ROOT * Math.pow(2, s / 12), 0, n + 4 + i * 0.22, 0.7, 0.12, 5e-3)
+        (semitone, i) => playTone(
+          "triangle",
+          ROOT * Math.pow(2, semitone / 12),
+          0,
+          now + 4 + i * 0.22,
+          0.7,
+          0.12,
+          5e-3
+        )
       );
-      osc("sine", ROOT * 2 * Math.pow(2, 7 / 12), 0, n + 5.3, 1.4, 0.1, 4e-3);
-      osc("sine", 72, 38, n + 5.5, 1.6, 0.9, 5e-3);
-      noiseHit(n + 5.5, 1.6, "highpass", 3e3, 0.35, splashBus);
-      for (const s of [0, 3, 7, 12]) {
-        for (const det of [-7, 7]) {
-          const o = AC.createOscillator(), gg = AC.createGain(), lp = AC.createBiquadFilter();
-          o.type = "sawtooth";
-          o.frequency.value = ROOT / 2 * Math.pow(2, s / 12);
-          o.detune.value = det;
-          lp.type = "lowpass";
-          lp.frequency.value = 1300;
-          gg.gain.setValueAtTime(1e-4, n + 5.5);
-          gg.gain.exponentialRampToValueAtTime(0.035, n + 5.6);
-          gg.gain.exponentialRampToValueAtTime(1e-4, n + 9.5);
-          o.connect(lp);
-          lp.connect(gg);
-          gg.connect(splashBus);
-          o.start(n + 5.5);
-          o.stop(n + 9.6);
+      playTone("sine", ROOT * 2 * Math.pow(2, 7 / 12), 0, now + 5.3, 1.4, 0.1, 4e-3);
+      playTone("sine", 72, 38, now + 5.5, 1.6, 0.9, 5e-3);
+      noiseHit(now + 5.5, 1.6, "highpass", 3e3, 0.35, splashBus);
+      for (const semitone of [0, 3, 7, 12]) {
+        for (const detune of [-7, 7]) {
+          const oscillator = AC.createOscillator(), voiceGain = AC.createGain(), lowpass = AC.createBiquadFilter();
+          oscillator.type = "sawtooth";
+          oscillator.frequency.value = ROOT / 2 * Math.pow(2, semitone / 12);
+          oscillator.detune.value = detune;
+          lowpass.type = "lowpass";
+          lowpass.frequency.value = 1300;
+          voiceGain.gain.setValueAtTime(1e-4, now + 5.5);
+          voiceGain.gain.exponentialRampToValueAtTime(0.035, now + 5.6);
+          voiceGain.gain.exponentialRampToValueAtTime(1e-4, now + 9.5);
+          oscillator.connect(lowpass);
+          lowpass.connect(voiceGain);
+          voiceGain.connect(splashBus);
+          oscillator.start(now + 5.5);
+          oscillator.stop(now + 9.6);
         }
       }
-      osc("sine", ROOT * 4, 0, n + 5.55, 2.8, 0.07, 5e-3);
-      osc("sine", ROOT * 4 * Math.pow(2, 7 / 12), 0, n + 5.6, 2.6, 0.05, 5e-3);
+      playTone("sine", ROOT * 4, 0, now + 5.55, 2.8, 0.07, 5e-3);
+      playTone("sine", ROOT * 4 * Math.pow(2, 7 / 12), 0, now + 5.6, 2.6, 0.05, 5e-3);
     } catch (e) {
     }
   }
   function startSplash() {
     setState("splash");
     splashT = 0;
-    sflared = false;
+    hasFlared = false;
     setSfl(0);
     elPanel.classList.add("hide");
     elHud.style.opacity = 0;
@@ -15927,10 +16057,10 @@ const CHEV_R =
   function skipSplash() {
     if (splashBus && AC) {
       try {
-        const n = AC.currentTime;
-        splashBus.gain.cancelScheduledValues(n);
-        splashBus.gain.setValueAtTime(splashBus.gain.value, n);
-        splashBus.gain.exponentialRampToValueAtTime(1e-4, n + 0.25);
+        const now = AC.currentTime;
+        splashBus.gain.cancelScheduledValues(now);
+        splashBus.gain.setValueAtTime(splashBus.gain.value, now);
+        splashBus.gain.exponentialRampToValueAtTime(1e-4, now + 0.25);
       } catch (e) {
       }
     }
@@ -15943,8 +16073,8 @@ const CHEV_R =
     }
     setFlash(Math.max(0, effects.flash - dt * 2));
     setSfl(Math.max(0, sfl - dt * 1.3));
-    if (state === "splash" && !sflared && splashT >= 5.5) {
-      sflared = true;
+    if (state === "splash" && !hasFlared && splashT >= 5.5) {
+      hasFlared = true;
       setFlash(0.35);
       setSfl(1);
       buzz([30, 40, 80]);
@@ -15954,63 +16084,63 @@ const CHEV_R =
     }
   }
   function renderSplash() {
-    const T = splashT;
+    const elapsed = splashT;
     ctx.save();
     ctx.fillStyle = "#05060c";
     ctx.fillRect(0, 0, W, H);
-    const sr = Math.max(W, H) * 0.62;
-    for (const s of stars) {
-      const x = CX + Math.cos(s.a + time.t * 4e-3) * s.r * sr, y = CY + Math.sin(s.a + time.t * 4e-3) * s.r * sr;
-      ctx.globalAlpha = 0.1 + 0.2 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + s.tw));
+    const skyRadius = Math.max(W, H) * 0.62;
+    for (const star of stars) {
+      const x = CX + Math.cos(star.a + time.t * 4e-3) * star.r * skyRadius, y = CY + Math.sin(star.a + time.t * 4e-3) * star.r * skyRadius;
+      ctx.globalAlpha = 0.1 + 0.2 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + star.tw));
       ctx.fillStyle = BONE;
-      ctx.fillRect(x, y, s.s * 0.8, s.s * 0.8);
+      ctx.fillRect(x, y, star.s * 0.8, star.s * 0.8);
     }
     ctx.globalAlpha = 1;
-    const fs = Math.min(54, W * 0.11), Rf = fs * LOGO.r, word = "RBITA", ls = fs * LOGO.track;
-    ctx.font = LOGO.weight + " " + fs + "px " + (splashFont ? "Unbounded" : "system-ui") + ", sans-serif";
-    const mw = (s) => {
-      const m = ctx.measureText(s);
-      return m && m.width || s.length * fs * 0.8;
+    const fontSize = Math.min(54, W * 0.11), finalRadius = fontSize * LOGO.r, word = "RBITA", letterSpacing = fontSize * LOGO.track;
+    ctx.font = LOGO.weight + " " + fontSize + "px " + (splashFont ? "Unbounded" : "system-ui") + ", sans-serif";
+    const measureWidth = (text) => {
+      const metrics = ctx.measureText(text);
+      return metrics && metrics.width || text.length * fontSize * 0.8;
     };
-    const tw = mw(word) + ls * (word.length - 1), total = Rf * LOGO.disk + Rf * LOGO.txt + tw, fx = (W - total) / 2 + Rf * LOGO.disk, fy = H * 0.45;
-    const Rs = Math.min(W, H) * 0.17, u = easeIO2(clamp((T - 3.3) / 2.2, 0, 1));
-    const R = Rs * (0.94 + 0.06 * clamp(T / 3.3, 0, 1)) + (Rf - Rs * (0.94 + 0.06 * clamp(T / 3.3, 0, 1))) * u;
-    const cx = W / 2 + (fx - W / 2) * u, cy = fy, a = 1, dim = state === "pretitle" ? 0.5 : 0.5 * (1 - clamp(T / 1.2, 0, 1));
-    const g = ctx.createRadialGradient(cx, cy, R, cx, cy, R * 4.5);
-    g.addColorStop(0, "rgba(255,100,28," + 0.2 * a + ")");
-    g.addColorStop(1, "rgba(255,100,28,0)");
-    ctx.fillStyle = g;
+    const wordWidth = measureWidth(word) + letterSpacing * (word.length - 1), totalWidth = finalRadius * LOGO.disk + finalRadius * LOGO.txt + wordWidth, finalX = (W - totalWidth) / 2 + finalRadius * LOGO.disk, finalY = H * 0.45;
+    const startRadius = Math.min(W, H) * 0.17, progress = easeIO2(clamp((elapsed - 3.3) / 2.2, 0, 1));
+    const radius = startRadius * (0.94 + 0.06 * clamp(elapsed / 3.3, 0, 1)) + (finalRadius - startRadius * (0.94 + 0.06 * clamp(elapsed / 3.3, 0, 1))) * progress;
+    const cx = W / 2 + (finalX - W / 2) * progress, cy = finalY, alpha = 1, dimAlpha = state === "pretitle" ? 0.5 : 0.5 * (1 - clamp(elapsed / 1.2, 0, 1));
+    const glow = ctx.createRadialGradient(cx, cy, radius, cx, cy, radius * 4.5);
+    glow.addColorStop(0, "rgba(255,100,28," + 0.2 * alpha + ")");
+    glow.addColorStop(1, "rgba(255,100,28,0)");
+    ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, H);
-    const df = BR1 + (LOGO.disk - BR1) * u;
-    bhDisk(cx, cy, R, Math.PI - 0.03, Math.PI * 2 + 0.03, a, df);
-    bhCore(cx, cy, R, a);
-    bhDisk(cx, cy, R, 0, Math.PI, a, df);
-    if (dim > 0) {
-      ctx.globalAlpha = dim;
+    const diskOuter = BR1 + (LOGO.disk - BR1) * progress;
+    bhDisk(cx, cy, radius, Math.PI - 0.03, Math.PI * 2 + 0.03, alpha, diskOuter);
+    bhCore(cx, cy, radius, alpha);
+    bhDisk(cx, cy, radius, 0, Math.PI, alpha, diskOuter);
+    if (dimAlpha > 0) {
+      ctx.globalAlpha = dimAlpha;
       ctx.fillStyle = "#05060c";
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
     }
-    const tx = cx + R * LOGO.txt, base = cy + fs * 0.36;
+    const textX = cx + radius * LOGO.txt, baseline = cy + fontSize * 0.36;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.lineJoin = "round";
     for (let i = 0; i < word.length; i++) {
-      const la = clamp((T - (4 + i * 0.22)) / 0.32, 0, 1);
-      if (la <= 0) {
+      const letterAlpha = clamp((elapsed - (4 + i * 0.22)) / 0.32, 0, 1);
+      if (letterAlpha <= 0) {
         continue;
       }
-      const lx = tx + mw(word.slice(0, i)) + ls * i, ly = base + (1 - easeIO2(la)) * 14;
-      ctx.globalAlpha = la;
+      const letterX = textX + measureWidth(word.slice(0, i)) + letterSpacing * i, letterY = baseline + (1 - easeIO2(letterAlpha)) * 14;
+      ctx.globalAlpha = letterAlpha;
       ctx.fillStyle = BONE;
-      ctx.fillText(word[i], lx, ly);
+      ctx.fillText(word[i], letterX, letterY);
     }
     ctx.globalAlpha = 1;
-    if (T > 4.95) {
-      const p = clamp((T - 4.95) / 0.45, 0, 1);
-      drawAccent(cx, cy, R, 1 - Math.pow(1 - p, 3));
+    if (elapsed > 4.95) {
+      const accentProgress = clamp((elapsed - 4.95) / 0.45, 0, 1);
+      drawAccent(cx, cy, radius, 1 - Math.pow(1 - accentProgress, 3));
     }
-    if (state === "splash" && T > 0.8 && T < 9) {
+    if (state === "splash" && elapsed > 0.8 && elapsed < 9) {
       ctx.globalAlpha = 0.35;
       ctx.fillStyle = BONE;
       ctx.font = "300 12px Unbounded, system-ui, sans-serif";
@@ -16018,8 +16148,8 @@ const CHEV_R =
       ctx.fillText("Toca para saltar", CX, H - 34);
       ctx.globalAlpha = 1;
     }
-    if (T > 9.2) {
-      ctx.globalAlpha = clamp((T - 9.2) / 0.8, 0, 1);
+    if (elapsed > 9.2) {
+      ctx.globalAlpha = clamp((elapsed - 9.2) / 0.8, 0, 1);
       ctx.fillStyle = "#05060c";
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
@@ -18798,10 +18928,10 @@ const CHEV_R =
           }
         }
       }
-      const hz2 = hazardsUpdate(d, px, py);
-      if (hz2 && ghostT <= 0 && shieldT <= 0) {
+      const hz = hazardsUpdate(d, px, py);
+      if (hz && ghostT <= 0 && shieldT <= 0) {
         if (!caronteSaves(px, py)) {
-          die(px, py, hz2);
+          die(px, py, hz);
           return;
         }
       }
@@ -22192,20 +22322,20 @@ void main(){
     if (bend.str < 0.01 || viewInside) {
       return;
     }
-    const [wx, wy] = bendW(), x = CX + wx * S, y = CY + wy * S, R = bendRad() * S * 0.92, cv = GLBG.canvas && GLBG.canvas();
+    const [worldX, worldY] = bendW(), x = CX + worldX * S, y = CY + worldY * S, radius = bendRad() * S * 0.92, skyCanvas = GLBG.canvas && GLBG.canvas();
     ctx.save();
     ctx.beginPath();
-    ctx.arc(x, y, R, 0, Math.PI * 2);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.clip();
-    if (cv && cv.width > 2) {
-      ctx.drawImage(cv, 0, 0, W, H);
+    if (skyCanvas && skyCanvas.width > 2) {
+      ctx.drawImage(skyCanvas, 0, 0, W, H);
     } else {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-      g.addColorStop(0, "#e9e4ff");
-      g.addColorStop(0.6, "#5b46c9");
-      g.addColorStop(1, "#0b0820");
-      ctx.fillStyle = g;
-      ctx.fillRect(x - R, y - R, 2 * R, 2 * R);
+      const fillGradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      fillGradient.addColorStop(0, "#e9e4ff");
+      fillGradient.addColorStop(0.6, "#5b46c9");
+      fillGradient.addColorStop(1, "#0b0820");
+      ctx.fillStyle = fillGradient;
+      ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
     }
     ctx.restore();
     ctx.save();
@@ -22214,15 +22344,15 @@ void main(){
     ctx.strokeStyle = "#eef0ff";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(x, y, R, 0, Math.PI * 2);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.stroke();
-    const g2 = ctx.createRadialGradient(x, y, R, x, y, R * 1.9);
-    g2.addColorStop(0, "rgba(200,205,255," + 0.28 * bend.str + ")");
-    g2.addColorStop(1, "rgba(200,205,255,0)");
+    const haloGradient = ctx.createRadialGradient(x, y, radius, x, y, radius * 1.9);
+    haloGradient.addColorStop(0, "rgba(200,205,255," + 0.28 * bend.str + ")");
+    haloGradient.addColorStop(1, "rgba(200,205,255,0)");
     ctx.globalAlpha = 1;
-    ctx.fillStyle = g2;
+    ctx.fillStyle = haloGradient;
     ctx.beginPath();
-    ctx.arc(x, y, R * 1.9, 0, Math.PI * 2);
+    ctx.arc(x, y, radius * 1.9, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -22958,16 +23088,16 @@ void main(){
 
   // src/js/loop.js
   function frame(now) {
-    const m0 = MEDIR ? performance.now() : 0;
+    const measureStart = MEDIR ? performance.now() : 0;
     const dt = Math.min((now - last) / 1e3, 0.05);
     setLast(now);
     requestAnimationFrame(frame);
     {
-      const pl = state === "play" || state === "dead";
-      if (pl !== frame.pl) {
-        frame.pl = pl;
+      const isPlaying = state === "play" || state === "dead";
+      if (isPlaying !== frame.pl) {
+        frame.pl = isPlaying;
         if (document.body && document.body.classList) {
-          document.body.classList.toggle("playing", pl);
+          document.body.classList.toggle("playing", isPlaying);
         }
       }
     }
@@ -23021,7 +23151,7 @@ void main(){
       console.error(e);
     }
     if (MEDIR) {
-      medFrame(now, m0);
+      medFrame(now, measureStart);
     }
   }
   function initMainLoop() {

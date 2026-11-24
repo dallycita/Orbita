@@ -2,7 +2,8 @@
  * Música sintetizada en vivo con Web Audio: instrumentos, estilos de cada galaxia y la alarma del
  * agujero negro. Todo va a 140 pulsos por minuto (para que la Respiración siga sincronizada) y
  * se suman capas a medida que se sube de anillo (`lv()`).
- * Cada `stepX(s, t0)` programa una semicorchea; el reproductor (05) las llama por adelantado.
+ * Cada `stepX(stepIndex, startTime)` programa una semicorchea; el reproductor (05) las llama
+ * por adelantado.
  */
 import { buzz, clamp, reduceMotion } from '../core/display.js';
 import { AC, NOISE, ROOT, musicBus, noiseHit, setShaper, shaper } from './engine.js';
@@ -20,7 +21,7 @@ let step = 0;
 let schedTimer = null;
 let kickQueue = [];
 let musicStart = -1;
-const BASS = {
+const PHONK_BASS = {
   0: [0, 0.42],
   6: [0, 0.28],
   10: [-2, 0.42],
@@ -31,236 +32,236 @@ const BASS = {
 /**
  * Bombo de phonk; anota su momento en `kickQueue` para que el juego reaccione al golpe.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  */
-function dKick(t0) {
-  const o = AC.createOscillator(),
-    g = AC.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(165, t0);
-  o.frequency.exponentialRampToValueAtTime(45, t0 + 0.12);
-  g.gain.setValueAtTime(0.95, t0);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-  o.connect(g);
-  g.connect(musicBus);
-  o.start(t0);
-  o.stop(t0 + 0.32);
-  kickQueue.push(t0);
+function dKick(startTime) {
+  const oscillator = AC.createOscillator(),
+    envelope = AC.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(165, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(45, startTime + 0.12);
+  envelope.gain.setValueAtTime(0.95, startTime);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.3);
+  oscillator.connect(envelope);
+  envelope.connect(musicBus);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + 0.32);
+  kickQueue.push(startTime);
 }
-function dClap(t0) {
+function playClap(startTime) {
   for (let i = 0; i < 3; i++) {
-    noiseHit(t0 + i * 0.011, i < 2 ? 0.03 : 0.17, 'bandpass', 1600, 0.55, musicBus);
+    noiseHit(startTime + i * 0.011, i < 2 ? 0.03 : 0.17, 'bandpass', 1600, 0.55, musicBus);
   }
 }
-function dHat(t0, open) {
-  noiseHit(t0, open ? 0.17 : 0.035, 'highpass', 8000, open ? 0.16 : 0.2, musicBus);
+function playHat(startTime, isOpen) {
+  noiseHit(startTime, isOpen ? 0.17 : 0.035, 'highpass', 8000, isOpen ? 0.16 : 0.2, musicBus);
 }
 /**
  * Bajo 808 saturado (con una curva tanh compartida en `shaper`).
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} semi Semitonos sobre la nota base.
- * @param {number} dur Duración, en segundos.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} semitone Semitonos sobre la nota base.
+ * @param {number} duration Duración, en segundos.
  */
-function d808(t0, semi, dur) {
-  const f = (ROOT / 8) * Math.pow(2, semi / 12);
+function play808(startTime, semitone, duration) {
+  const freq = (ROOT / 8) * Math.pow(2, semitone / 12);
   if (!shaper) {
     setShaper(AC.createWaveShaper());
-    const c = new Float32Array(256);
+    const curve = new Float32Array(256);
     for (let i = 0; i < 256; i++) {
       const x = i / 128 - 1;
-      c[i] = Math.tanh(x * 2.5);
+      curve[i] = Math.tanh(x * 2.5);
     }
-    shaper.curve = c;
-    const sg = AC.createGain();
-    sg.gain.value = 0.55;
-    shaper.connect(sg);
-    sg.connect(musicBus);
+    shaper.curve = curve;
+    const shaperGain = AC.createGain();
+    shaperGain.gain.value = 0.55;
+    shaper.connect(shaperGain);
+    shaperGain.connect(musicBus);
   }
-  const o = AC.createOscillator(),
-    g = AC.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(f * 1.5, t0);
-  o.frequency.exponentialRampToValueAtTime(f, t0 + 0.06);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.01);
-  g.gain.setValueAtTime(0.9, t0 + dur * 0.6);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g);
-  g.connect(shaper);
-  o.start(t0);
-  o.stop(t0 + dur + 0.02);
+  const oscillator = AC.createOscillator(),
+    envelope = AC.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(freq * 1.5, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(freq, startTime + 0.06);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(0.9, startTime + 0.01);
+  envelope.gain.setValueAtTime(0.9, startTime + duration * 0.6);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(envelope);
+  envelope.connect(shaper);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration + 0.02);
 }
 // Estilos de música, todos al mismo tempo de 140.
 // Anillo que decide cuántas capas suenan; en el menú se escucha completa.
 const lv = () => (state === 'play' ? run.level : 30);
 // Progresión en Sol# menor: i – VI – III – VII (Sol#m, Mi, Si, Fa#), dos compases cada acorde
-const PROG = [
+const PROGRESSION = [
   [0, [0, 3, 7]],
   [-4, [0, 4, 7]],
   [3, [0, 4, 7]],
   [-2, [0, 4, 7]],
 ];
-const hz = semi => (ROOT / 2) * Math.pow(2, semi / 12); // Sol#3 como referencia
-let echoIn = null;
+const noteFreq = semitone => (ROOT / 2) * Math.pow(2, semitone / 12); // Sol#3 como referencia
+let echoInput = null;
 /**
  * Eco compartido (retardo de tres cuartos de pulso con realimentación); se crea al primer uso.
  *
  * @returns {GainNode} Entrada del eco.
  */
 function echoBus() {
-  if (echoIn) {
-    return echoIn;
+  if (echoInput) {
+    return echoInput;
   }
-  echoIn = AC.createGain();
-  const dl = AC.createDelay(1),
-    fb = AC.createGain(),
+  echoInput = AC.createGain();
+  const delay = AC.createDelay(1),
+    feedback = AC.createGain(),
     wet = AC.createGain();
-  dl.delayTime.value = TB * 0.75;
-  fb.gain.value = 0.38;
+  delay.delayTime.value = TB * 0.75;
+  feedback.gain.value = 0.38;
   wet.gain.value = 0.35;
-  echoIn.connect(dl);
-  dl.connect(fb);
-  fb.connect(dl);
-  dl.connect(wet);
+  echoInput.connect(delay);
+  delay.connect(feedback);
+  feedback.connect(delay);
+  delay.connect(wet);
   wet.connect(musicBus);
-  return echoIn;
+  return echoInput;
 }
 /**
  * Envolvente exponencial de ataque y caída sobre la ganancia de un nodo.
  *
- * @param {GainNode} g Nodo de ganancia.
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} a Ataque, en segundos.
+ * @param {GainNode} gainNode Nodo de ganancia.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} attack Ataque, en segundos.
  * @param {number} peak Ganancia máxima.
- * @param {number} d Caída, en segundos.
+ * @param {number} decay Caída, en segundos.
  */
-function env(g, t0, a, peak, d) {
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(peak, t0 + a);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d);
+function env(gainNode, startTime, attack, peak, decay) {
+  gainNode.gain.setValueAtTime(0.0001, startTime);
+  gainNode.gain.exponentialRampToValueAtTime(peak, startTime + attack);
+  gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + attack + decay);
 }
 /**
  * Colchón de acorde con sierras desafinadas en ±6 centésimas y filtro pasa bajos.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  * @param {number[]} freqs Frecuencias del acorde, en Hz.
- * @param {number} dur Duración, en segundos.
+ * @param {number} duration Duración, en segundos.
  * @param {number} gain Ganancia máxima.
  * @param {number} cutoff Corte del filtro, en Hz.
  */
-function pad(t0, freqs, dur, gain, cutoff) {
-  const lp = AC.createBiquadFilter(),
-    g = AC.createGain();
-  lp.type = 'lowpass';
-  lp.frequency.value = cutoff;
-  lp.Q.value = 0.5;
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + dur * 0.35);
-  g.gain.setValueAtTime(gain, t0 + dur * 0.7);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.4);
-  lp.connect(g);
-  g.connect(musicBus);
-  for (const f of freqs) {
-    for (const det of [-6, 6]) {
-      const o = AC.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = f;
-      o.detune.value = det;
-      o.connect(lp);
-      o.start(t0);
-      o.stop(t0 + dur + 0.5);
+function pad(startTime, freqs, duration, gain, cutoff) {
+  const lowpass = AC.createBiquadFilter(),
+    envelope = AC.createGain();
+  lowpass.type = 'lowpass';
+  lowpass.frequency.value = cutoff;
+  lowpass.Q.value = 0.5;
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + duration * 0.35);
+  envelope.gain.setValueAtTime(gain, startTime + duration * 0.7);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.4);
+  lowpass.connect(envelope);
+  envelope.connect(musicBus);
+  for (const freq of freqs) {
+    for (const detune of [-6, 6]) {
+      const oscillator = AC.createOscillator();
+      oscillator.type = 'sawtooth';
+      oscillator.frequency.value = freq;
+      oscillator.detune.value = detune;
+      oscillator.connect(lowpass);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration + 0.5);
     }
   }
 }
 /**
  * Nota corta punteada.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} f Frecuencia, en Hz.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} freq Frecuencia, en Hz.
  * @param {number} gain Ganancia máxima.
  * @param {string} [type] Forma de onda; por defecto 'triangle'.
- * @param {boolean} [echo] true para mandarla también al eco.
+ * @param {boolean} [useEcho] true para mandarla también al eco.
  */
-function pluck(t0, f, gain, type, echo) {
-  const o = AC.createOscillator(),
-    g = AC.createGain(),
-    lp = AC.createBiquadFilter();
-  o.type = type || 'triangle';
-  o.frequency.value = f;
-  lp.type = 'lowpass';
-  lp.frequency.value = 2600;
-  env(g, t0, 0.005, gain, 0.28);
-  o.connect(lp);
-  lp.connect(g);
-  g.connect(musicBus);
-  if (echo) {
-    g.connect(echoBus());
+function playPluck(startTime, freq, gain, type, useEcho) {
+  const oscillator = AC.createOscillator(),
+    envelope = AC.createGain(),
+    lowpass = AC.createBiquadFilter();
+  oscillator.type = type || 'triangle';
+  oscillator.frequency.value = freq;
+  lowpass.type = 'lowpass';
+  lowpass.frequency.value = 2600;
+  env(envelope, startTime, 0.005, gain, 0.28);
+  oscillator.connect(lowpass);
+  lowpass.connect(envelope);
+  envelope.connect(musicBus);
+  if (useEcho) {
+    envelope.connect(echoBus());
   }
-  o.start(t0);
-  o.stop(t0 + 0.32);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + 0.32);
 }
 /**
  * Nota de bajo con filtro que se cierra hasta `cutoff`.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} f Frecuencia, en Hz.
- * @param {number} dur Duración, en segundos.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} freq Frecuencia, en Hz.
+ * @param {number} duration Duración, en segundos.
  * @param {number} gain Ganancia máxima.
  * @param {string} type Forma de onda.
  * @param {number} cutoff Corte final del filtro, en Hz.
  */
-function bassNote(t0, f, dur, gain, type, cutoff) {
-  const o = AC.createOscillator(),
-    g = AC.createGain(),
-    lp = AC.createBiquadFilter();
-  o.type = type;
-  o.frequency.value = f;
-  lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(cutoff * 2, t0);
-  lp.frequency.exponentialRampToValueAtTime(cutoff, t0 + dur * 0.6);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-  g.gain.setValueAtTime(gain, t0 + dur * 0.7);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(lp);
-  lp.connect(g);
-  g.connect(musicBus);
-  o.start(t0);
-  o.stop(t0 + dur + 0.02);
+function playBassNote(startTime, freq, duration, gain, type, cutoff) {
+  const oscillator = AC.createOscillator(),
+    envelope = AC.createGain(),
+    lowpass = AC.createBiquadFilter();
+  oscillator.type = type;
+  oscillator.frequency.value = freq;
+  lowpass.type = 'lowpass';
+  lowpass.frequency.setValueAtTime(cutoff * 2, startTime);
+  lowpass.frequency.exponentialRampToValueAtTime(cutoff, startTime + duration * 0.6);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.01);
+  envelope.gain.setValueAtTime(gain, startTime + duration * 0.7);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(lowpass);
+  lowpass.connect(envelope);
+  envelope.connect(musicBus);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration + 0.02);
 }
 /**
  * Bombo suave y grave; también se anota en `kickQueue`.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  * @param {number} gain Ganancia inicial.
  */
-function softKick(t0, gain) {
-  const o = AC.createOscillator(),
-    g = AC.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(110, t0);
-  o.frequency.exponentialRampToValueAtTime(38, t0 + 0.18);
-  g.gain.setValueAtTime(gain, t0);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
-  o.connect(g);
-  g.connect(musicBus);
-  o.start(t0);
-  o.stop(t0 + 0.5);
-  kickQueue.push(t0);
+function softKick(startTime, gain) {
+  const oscillator = AC.createOscillator(),
+    envelope = AC.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(110, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(38, startTime + 0.18);
+  envelope.gain.setValueAtTime(gain, startTime);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.45);
+  oscillator.connect(envelope);
+  envelope.connect(musicBus);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + 0.5);
+  kickQueue.push(startTime);
 }
-function snareSW(t0) {
-  noiseHit(t0, 0.32, 'bandpass', 1800, 0.45, musicBus);
-  const o = AC.createOscillator(),
-    g = AC.createGain();
-  o.type = 'triangle';
-  o.frequency.setValueAtTime(220, t0);
-  o.frequency.exponentialRampToValueAtTime(140, t0 + 0.08);
-  env(g, t0, 0.003, 0.25, 0.12);
-  o.connect(g);
-  g.connect(musicBus);
-  o.start(t0);
-  o.stop(t0 + 0.15);
+function playSynthSnare(startTime) {
+  noiseHit(startTime, 0.32, 'bandpass', 1800, 0.45, musicBus);
+  const oscillator = AC.createOscillator(),
+    envelope = AC.createGain();
+  oscillator.type = 'triangle';
+  oscillator.frequency.setValueAtTime(220, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(140, startTime + 0.08);
+  env(envelope, startTime, 0.003, 0.25, 0.12);
+  oscillator.connect(envelope);
+  envelope.connect(musicBus);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + 0.15);
 }
 /**
  * Qué tan cerca está el agujero negro del planeta, según la distancia en anillos.
@@ -271,69 +272,69 @@ function dangerNow() {
   return state === 'play' ? clamp((1.7 - (run.pLevel - hole.sunLevel)) / 1.3, 0, 1) : 0;
 }
 // Zumbido disonante que tiembla, sube de tono y se acelera con el peligro.
-let tens = null;
+let tension = null;
 let tensT = 0;
 /**
  * Enciende el zumbido de tensión, si no está sonando.
  */
 function tensionOn() {
-  if (!AC || tens) {
+  if (!AC || tension) {
     return;
   }
   try {
     const g = AC.createGain(),
-      trem = AC.createGain(),
+      tremolo = AC.createGain(),
       lfo = AC.createOscillator(),
-      lfoG = AC.createGain(),
+      lfoGain = AC.createGain(),
       bp = AC.createBiquadFilter();
     g.gain.value = 0.0001;
-    trem.gain.value = 0.5;
+    tremolo.gain.value = 0.5;
     lfo.frequency.value = 4;
-    lfoG.gain.value = 0.5;
+    lfoGain.gain.value = 0.5;
     bp.type = 'bandpass';
     bp.frequency.value = 700;
     bp.Q.value = 0.8;
     const o1 = AC.createOscillator(),
       o2 = AC.createOscillator();
     o1.type = o2.type = 'sawtooth';
-    o1.frequency.value = hz(12);
-    o2.frequency.value = hz(13); // segunda menor: inquietante
-    lfo.connect(lfoG);
-    lfoG.connect(trem.gain);
+    o1.frequency.value = noteFreq(12);
+    o2.frequency.value = noteFreq(13); // segunda menor: inquietante
+    lfo.connect(lfoGain);
+    lfoGain.connect(tremolo.gain);
     o1.connect(bp);
     o2.connect(bp);
-    bp.connect(trem);
-    trem.connect(g);
+    bp.connect(tremolo);
+    tremolo.connect(g);
     g.connect(musicBus);
     o1.start();
     o2.start();
     lfo.start();
-    tens = { g, lfo, o1, o2, bp };
+    tension = { g, lfo, o1, o2, bp };
   } catch (e) {}
 }
 /**
  * Ajusta el zumbido de tensión al peligro actual: volumen, temblor y tono suben con él.
  *
- * @param {number} d Peligro, de 0 a 1 (ver `dangerNow`).
+ * @param {number} danger Peligro, de 0 a 1 (ver `dangerNow`).
  */
-function tensionSet(d) {
-  if (!tens) {
+function tensionSet(danger) {
+  if (!tension) {
     return;
   }
   try {
-    const n = AC.currentTime,
-      up = Math.pow(2, (3 * d) / 12);
-    tens.g.gain.setTargetAtTime(0.0001 + 0.2 * Math.pow(d, 1.3), n, 0.15);
-    tens.lfo.frequency.setTargetAtTime(4 + 11 * d, n, 0.2);
-    tens.o1.frequency.setTargetAtTime(hz(12) * up, n, 0.3);
-    tens.o2.frequency.setTargetAtTime(hz(13) * up, n, 0.3);
-    tens.bp.frequency.setTargetAtTime(700 + 1600 * d, n, 0.2);
+    const now = AC.currentTime,
+      pitchFactor = Math.pow(2, (3 * danger) / 12);
+    tension.g.gain.setTargetAtTime(0.0001 + 0.2 * Math.pow(danger, 1.3), now, 0.15);
+    tension.lfo.frequency.setTargetAtTime(4 + 11 * danger, now, 0.2);
+    tension.o1.frequency.setTargetAtTime(noteFreq(12) * pitchFactor, now, 0.3);
+    tension.o2.frequency.setTargetAtTime(noteFreq(13) * pitchFactor, now, 0.3);
+    tension.bp.frequency.setTargetAtTime(700 + 1600 * danger, now, 0.2);
   } catch (e) {}
 }
 // Alarma del agujero negro: cuanto más cerca, más rápido y más fuerte late (golpe grave, sirena y
 // latido). dangerFlash es la intensidad del destello rojo en pantalla.
-let alarmT = 0;
-let alarmWas = 0;
+let alarmTimer = 0;
+let lastDanger = 0;
 let dangerFlash = 0;
 /**
  * Avanza la alarma cada cuadro: suena al entrar en peligro (más de 0,18) y luego se repite
@@ -343,242 +344,258 @@ let dangerFlash = 0;
  */
 function alarmTick(dt) {
   if (!AC || settings.muted || state !== 'play' || tutorialState.tutorial) {
-    alarmT = 0;
-    alarmWas = 0;
+    alarmTimer = 0;
+    lastDanger = 0;
     return;
   }
-  const d = dangerNow();
-  if (d > 0.18 && alarmWas <= 0.18) {
-    alarmHit(AC.currentTime + 0.01, d, true);
+  const danger = dangerNow();
+  if (danger > 0.18 && lastDanger <= 0.18) {
+    playAlarmHit(AC.currentTime + 0.01, danger, true);
   } // Aviso al entrar en peligro.
-  alarmWas = d;
-  if (d <= 0.18) {
-    alarmT = 0;
+  lastDanger = danger;
+  if (danger <= 0.18) {
+    alarmTimer = 0;
     return;
   }
-  alarmT -= dt;
-  if (alarmT <= 0) {
-    alarmT = 1.2 - 0.9 * Math.min(1, (d - 0.18) / 0.72);
-    alarmHit(AC.currentTime + 0.01, d, false);
+  alarmTimer -= dt;
+  if (alarmTimer <= 0) {
+    alarmTimer = 1.2 - 0.9 * Math.min(1, (danger - 0.18) / 0.72);
+    playAlarmHit(AC.currentTime + 0.01, danger, false);
   }
 }
 /**
  * Un golpe de alarma: golpe grave, segundo latido, sirena, succión, vibración y destello.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} d Peligro, de 0 a 1.
- * @param {boolean} first true en el aviso de entrada (vibración más larga).
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} danger Peligro, de 0 a 1.
+ * @param {boolean} isFirst true en el aviso de entrada (vibración más larga).
  */
-function alarmHit(t0, d, first) {
+function playAlarmHit(startTime, danger, isFirst) {
   try {
-    const k = Math.max(0, Math.min(1, (d - 0.18) / 0.72)),
+    const intensity = Math.max(0, Math.min(1, (danger - 0.18) / 0.72)),
       out = AC.createGain();
     out.gain.value = 0.9;
     out.connect(musicBus);
     // golpe grave que se siente en el pecho
-    const o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(70 + 30 * k, t0);
-    o.frequency.exponentialRampToValueAtTime(28, t0 + 0.35);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.55 + 0.35 * k, t0 + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
-    o.connect(g);
-    g.connect(out);
-    o.start(t0);
-    o.stop(t0 + 0.55);
+    const oscillator = AC.createOscillator(),
+      envelope = AC.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(70 + 30 * intensity, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(28, startTime + 0.35);
+    envelope.gain.setValueAtTime(0.0001, startTime);
+    envelope.gain.exponentialRampToValueAtTime(0.55 + 0.35 * intensity, startTime + 0.01);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.5);
+    oscillator.connect(envelope);
+    envelope.connect(out);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.55);
     // segundo latido, como un corazón acelerado
-    const o2 = AC.createOscillator(),
-      g2 = AC.createGain();
-    o2.type = 'sine';
-    o2.frequency.setValueAtTime(60 + 25 * k, t0 + 0.16);
-    o2.frequency.exponentialRampToValueAtTime(30, t0 + 0.4);
-    g2.gain.setValueAtTime(0.0001, t0 + 0.16);
-    g2.gain.exponentialRampToValueAtTime(0.3 + 0.25 * k, t0 + 0.17);
-    g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
-    o2.connect(g2);
-    g2.connect(out);
-    o2.start(t0 + 0.16);
-    o2.stop(t0 + 0.55);
+    const secondOsc = AC.createOscillator(),
+      secondGain = AC.createGain();
+    secondOsc.type = 'sine';
+    secondOsc.frequency.setValueAtTime(60 + 25 * intensity, startTime + 0.16);
+    secondOsc.frequency.exponentialRampToValueAtTime(30, startTime + 0.4);
+    secondGain.gain.setValueAtTime(0.0001, startTime + 0.16);
+    secondGain.gain.exponentialRampToValueAtTime(0.3 + 0.25 * intensity, startTime + 0.17);
+    secondGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.5);
+    secondOsc.connect(secondGain);
+    secondGain.connect(out);
+    secondOsc.start(startTime + 0.16);
+    secondOsc.stop(startTime + 0.55);
     // sirena: dos tonos disonantes que caen, más agudos y fuertes con el peligro
-    if (k > 0.15 || first) {
-      const f0 = 520 + 380 * k;
-      for (const [fr, dt0] of [
-        [f0, 0],
-        [f0 * 1.06, 0.015],
+    if (intensity > 0.15 || isFirst) {
+      const sirenFreq = 520 + 380 * intensity;
+      for (const [toneFreq, delay] of [
+        [sirenFreq, 0],
+        [sirenFreq * 1.06, 0.015],
       ]) {
-        const s1 = AC.createOscillator(),
-          sg = AC.createGain(),
-          bp = AC.createBiquadFilter();
-        s1.type = 'sawtooth';
-        s1.frequency.setValueAtTime(fr, t0 + dt0);
-        s1.frequency.exponentialRampToValueAtTime(fr * 0.62, t0 + 0.42);
-        bp.type = 'bandpass';
-        bp.frequency.value = 1400;
-        bp.Q.value = 1.2;
-        sg.gain.setValueAtTime(0.0001, t0 + dt0);
-        sg.gain.exponentialRampToValueAtTime(first ? 0.14 : 0.05 + 0.11 * k, t0 + dt0 + 0.02);
-        sg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
-        s1.connect(bp);
-        bp.connect(sg);
-        sg.connect(out);
-        s1.start(t0 + dt0);
-        s1.stop(t0 + 0.5);
+        const sirenOsc = AC.createOscillator(),
+          sirenGain = AC.createGain(),
+          bandpass = AC.createBiquadFilter();
+        sirenOsc.type = 'sawtooth';
+        sirenOsc.frequency.setValueAtTime(toneFreq, startTime + delay);
+        sirenOsc.frequency.exponentialRampToValueAtTime(toneFreq * 0.62, startTime + 0.42);
+        bandpass.type = 'bandpass';
+        bandpass.frequency.value = 1400;
+        bandpass.Q.value = 1.2;
+        sirenGain.gain.setValueAtTime(0.0001, startTime + delay);
+        sirenGain.gain.exponentialRampToValueAtTime(
+          isFirst ? 0.14 : 0.05 + 0.11 * intensity,
+          startTime + delay + 0.02,
+        );
+        sirenGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.45);
+        sirenOsc.connect(bandpass);
+        bandpass.connect(sirenGain);
+        sirenGain.connect(out);
+        sirenOsc.start(startTime + delay);
+        sirenOsc.stop(startTime + 0.5);
       }
     }
     // succión: ruido que sube, como aire que se escapa hacia el agujero
-    if (k > 0.45) {
-      const src = AC.createBufferSource();
-      src.buffer = NOISE;
-      const f = AC.createBiquadFilter(),
-        ng = AC.createGain();
-      f.type = 'bandpass';
-      f.Q.value = 2;
-      f.frequency.setValueAtTime(300, t0);
-      f.frequency.exponentialRampToValueAtTime(2500 + 2500 * k, t0 + 0.4);
-      ng.gain.setValueAtTime(0.0001, t0);
-      ng.gain.exponentialRampToValueAtTime(0.1 * k, t0 + 0.3);
-      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
-      src.connect(f);
-      f.connect(ng);
-      ng.connect(out);
-      src.start(t0);
-      src.stop(t0 + 0.5);
+    if (intensity > 0.45) {
+      const noiseSource = AC.createBufferSource();
+      noiseSource.buffer = NOISE;
+      const filter = AC.createBiquadFilter(),
+        noiseGain = AC.createGain();
+      filter.type = 'bandpass';
+      filter.Q.value = 2;
+      filter.frequency.setValueAtTime(300, startTime);
+      filter.frequency.exponentialRampToValueAtTime(2500 + 2500 * intensity, startTime + 0.4);
+      noiseGain.gain.setValueAtTime(0.0001, startTime);
+      noiseGain.gain.exponentialRampToValueAtTime(0.1 * intensity, startTime + 0.3);
+      noiseGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.45);
+      noiseSource.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(out);
+      noiseSource.start(startTime);
+      noiseSource.stop(startTime + 0.5);
     }
     // vibración y un destello rojo leve en pantalla al ritmo de la alarma
     if (!reduceMotion) {
-      setShake(Math.max(effects.shake, 1.5 + 4 * k));
+      setShake(Math.max(effects.shake, 1.5 + 4 * intensity));
     }
-    buzz(first ? [40, 40, 40] : 18);
-    dangerFlash = 0.25 + 0.45 * k;
+    buzz(isFirst ? [40, 40, 40] : 18);
+    dangerFlash = 0.25 + 0.45 * intensity;
   } catch (e) {}
 }
 /**
  * Estilo Espacial: oscuro y cinematográfico, en medio tiempo.
  *
- * @param {number} s Paso de la música, en semicorcheas desde el inicio.
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} stepIndex Paso de la música, en semicorcheas desde el inicio.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  */
-function stepEspacial(s, t0) {
-  const bar = Math.floor(s / 16),
-    [root, tones] = PROG[Math.floor(bar / 2) % 4],
-    b = s % 16,
-    L = lv();
-  const dz = dangerNow();
-  if (b === 0 || b === 8) {
-    softKick(t0, 0.8);
+function stepEspacial(stepIndex, startTime) {
+  const bar = Math.floor(stepIndex / 16),
+    [root, tones] = PROGRESSION[Math.floor(bar / 2) % 4],
+    beat = stepIndex % 16,
+    ringLevel = lv();
+  const danger = dangerNow();
+  if (beat === 0 || beat === 8) {
+    softKick(startTime, 0.8);
   }
-  if (b === 3 || b === 11) {
-    softKick(t0, 0.35);
+  if (beat === 3 || beat === 11) {
+    softKick(startTime, 0.35);
   } // latido doble
-  if (dz > 0.4) {
-    if (b === 4 || b === 12) {
-      softKick(t0, 0.7);
+  if (danger > 0.4) {
+    if (beat === 4 || beat === 12) {
+      softKick(startTime, 0.7);
     }
-    if (b === 7 || b === 15) {
-      softKick(t0, 0.3);
+    if (beat === 7 || beat === 15) {
+      softKick(startTime, 0.3);
     }
   } // el corazón se acelera
-  if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-    noiseHit(t0, 0.025, 'highpass', 7500, 0.04 + 0.1 * dz, musicBus);
+  if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+    noiseHit(startTime, 0.025, 'highpass', 7500, 0.04 + 0.1 * danger, musicBus);
   } // tic-tac
-  if (b % 4 === 0 && b !== 0 && b !== 8) {
-    noiseHit(t0, 0.05, 'highpass', 6000, 0.06, musicBus);
+  if (beat % 4 === 0 && beat !== 0 && beat !== 8) {
+    noiseHit(startTime, 0.05, 'highpass', 6000, 0.06, musicBus);
   }
-  if (s % 32 === 0) {
-    pad(t0, [hz(root - 12), ...tones.map(x => hz(root + x))], 32 * STEP, 0.045, 900);
+  if (stepIndex % 32 === 0) {
+    pad(
+      startTime,
+      [noteFreq(root - 12), ...tones.map(x => noteFreq(root + x))],
+      32 * STEP,
+      0.045,
+      900,
+    );
   }
-  if (L >= 12 && b % 16 === 0) {
-    bassNote(t0, hz(root - 24), 16 * STEP, 0.32, 'sine', 300);
+  if (ringLevel >= 12 && beat % 16 === 0) {
+    playBassNote(startTime, noteFreq(root - 24), 16 * STEP, 0.32, 'sine', 300);
   }
-  if (L >= 5 && b % 2 === 0) {
-    const seq = [0, 1, 2, 1, 0, 2, 1, 2],
-      tn = tones[seq[(b / 2) % 8] % tones.length];
-    pluck(t0, hz(root + tn + 12), 0.07, 'triangle', true);
+  if (ringLevel >= 5 && beat % 2 === 0) {
+    const arpeggio = [0, 1, 2, 1, 0, 2, 1, 2],
+      tone = tones[arpeggio[(beat / 2) % 8] % tones.length];
+    playPluck(startTime, noteFreq(root + tone + 12), 0.07, 'triangle', true);
   }
-  if (L >= 25 && b === 0 && bar % 2 === 0) {
-    pluck(t0, hz(root + tones[2] + 24), 0.09, 'sine', true);
+  if (ringLevel >= 25 && beat === 0 && bar % 2 === 0) {
+    playPluck(startTime, noteFreq(root + tones[2] + 24), 0.09, 'sine', true);
   }
-  if (L >= 25 && b % 2 === 1) {
-    noiseHit(t0, 0.03, 'highpass', 9000, 0.04, musicBus);
+  if (ringLevel >= 25 && beat % 2 === 1) {
+    noiseHit(startTime, 0.03, 'highpass', 9000, 0.04, musicBus);
   }
 }
 /**
  * Estilo Synthwave: retro, con energía de persecución.
  *
- * @param {number} s Paso de la música, en semicorcheas desde el inicio.
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} stepIndex Paso de la música, en semicorcheas desde el inicio.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  */
-function stepSynthwave(s, t0) {
-  const bar = Math.floor(s / 16),
-    [root, tones] = PROG[Math.floor(bar / 2) % 4],
-    b = s % 16,
-    L = lv();
-  if (b % 4 === 0) {
-    dKick(t0);
+function stepSynthwave(stepIndex, startTime) {
+  const bar = Math.floor(stepIndex / 16),
+    [root, tones] = PROGRESSION[Math.floor(bar / 2) % 4],
+    beat = stepIndex % 16,
+    ringLevel = lv();
+  if (beat % 4 === 0) {
+    dKick(startTime);
   }
-  const dz = dangerNow();
-  if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-    noiseHit(t0, 0.025, 'highpass', 7500, 0.04 + 0.1 * dz, musicBus);
+  const danger = dangerNow();
+  if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+    noiseHit(startTime, 0.025, 'highpass', 7500, 0.04 + 0.1 * danger, musicBus);
   } // tic-tac
-  if (b % 2 === 0) {
-    bassNote(t0, hz(root - 12 + (b % 4 === 2 ? 12 : 0)), STEP * 1.8, 0.22, 'sawtooth', 500);
+  if (beat % 2 === 0) {
+    playBassNote(
+      startTime,
+      noteFreq(root - 12 + (beat % 4 === 2 ? 12 : 0)),
+      STEP * 1.8,
+      0.22,
+      'sawtooth',
+      500,
+    );
   }
-  if (L >= 5) {
-    if (b === 4 || b === 12) {
-      snareSW(t0);
+  if (ringLevel >= 5) {
+    if (beat === 4 || beat === 12) {
+      playSynthSnare(startTime);
     }
-    if (b % 4 === 2) {
-      dHat(t0, false);
+    if (beat % 4 === 2) {
+      playHat(startTime, false);
     }
   }
-  if (L >= 5 && s % 128 >= 124) {
-    snareSW(t0);
+  if (ringLevel >= 5 && stepIndex % 128 >= 124) {
+    playSynthSnare(startTime);
   } // redoble cada 8 compases
-  if (L >= 12 && s % 32 === 0) {
+  if (ringLevel >= 12 && stepIndex % 32 === 0) {
     pad(
-      t0,
-      tones.map(x => hz(root + x + 12)),
+      startTime,
+      tones.map(x => noteFreq(root + x + 12)),
       32 * STEP,
       0.035,
       1800,
     );
   }
-  if (L >= 25) {
-    const up = [0, 1, 2, 3],
-      tn = up[b % 4] === 3 ? 12 : tones[up[b % 4]];
-    pluck(t0, hz(root + tn + 12), 0.055, 'square', true);
+  if (ringLevel >= 25) {
+    const upPattern = [0, 1, 2, 3],
+      tone = upPattern[beat % 4] === 3 ? 12 : tones[upPattern[beat % 4]];
+    playPluck(startTime, noteFreq(root + tone + 12), 0.055, 'square', true);
   }
 }
 /**
  * Estilo Phonk: bombo, palmas, platillos y bajo 808 en un ciclo de dos compases.
  *
- * @param {number} s Paso de la música, en semicorcheas desde el inicio.
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} stepIndex Paso de la música, en semicorcheas desde el inicio.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  */
-function stepPhonk(s, t0) {
-  s = s % 32;
-  const b = s % 16,
-    L = lv();
-  if (b === 0 || b === 6 || b === 10) {
-    dKick(t0);
+function stepPhonk(stepIndex, startTime) {
+  stepIndex = stepIndex % 32;
+  const beat = stepIndex % 16,
+    ringLevel = lv();
+  if (beat === 0 || beat === 6 || beat === 10) {
+    dKick(startTime);
   }
-  if (b % 2 === 0) {
-    dHat(t0, false);
+  if (beat % 2 === 0) {
+    playHat(startTime, false);
   }
-  if (L >= 5 && (b === 4 || b === 12)) {
-    dClap(t0);
+  if (ringLevel >= 5 && (beat === 4 || beat === 12)) {
+    playClap(startTime);
   }
-  if (L >= 12 && BASS[s]) {
-    d808(t0, BASS[s][0], BASS[s][1]);
+  if (ringLevel >= 12 && PHONK_BASS[stepIndex]) {
+    play808(startTime, PHONK_BASS[stepIndex][0], PHONK_BASS[stepIndex][1]);
   }
-  if (L >= 25) {
-    if (b === 2 || b === 14) {
-      dHat(t0, true);
+  if (ringLevel >= 25) {
+    if (beat === 2 || beat === 14) {
+      playHat(startTime, true);
     }
-    if (s === 30 || s === 31) {
-      dHat(t0 + STEP / 2, false);
+    if (stepIndex === 30 || stepIndex === 31) {
+      playHat(startTime + STEP / 2, false);
     }
   }
 }
@@ -588,347 +605,368 @@ let switchAt = 0;
 /**
  * Barrido de ruido que sube antes de un cambio de estilo.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} dur Duración, en segundos.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} duration Duración, en segundos.
  */
-function riser(t0, dur) {
-  const src = AC.createBufferSource();
-  src.buffer = NOISE;
-  const f = AC.createBiquadFilter();
-  f.type = 'bandpass';
-  f.Q.value = 1.2;
-  f.frequency.setValueAtTime(250, t0);
-  f.frequency.exponentialRampToValueAtTime(6000, t0 + dur);
-  const g = AC.createGain();
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(0.35, t0 + dur);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.05);
-  src.connect(f);
-  f.connect(g);
-  g.connect(musicBus);
-  src.start(t0);
-  src.stop(t0 + dur + 0.1);
+function riser(startTime, duration) {
+  const noiseSource = AC.createBufferSource();
+  noiseSource.buffer = NOISE;
+  const filter = AC.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = 1.2;
+  filter.frequency.setValueAtTime(250, startTime);
+  filter.frequency.exponentialRampToValueAtTime(6000, startTime + duration);
+  const envelope = AC.createGain();
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(0.35, startTime + duration);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.05);
+  noiseSource.connect(filter);
+  filter.connect(envelope);
+  envelope.connect(musicBus);
+  noiseSource.start(startTime);
+  noiseSource.stop(startTime + duration + 0.1);
 }
 /**
  * Golpe de llegada tras el barrido: ruido brillante y bombo.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  */
-function impact(t0) {
-  noiseHit(t0, 1.4, 'highpass', 2500, 0.5, musicBus);
-  dKick(t0);
+function impact(startTime) {
+  noiseHit(startTime, 1.4, 'highpass', 2500, 0.5, musicBus);
+  dKick(startTime);
 }
 // Música de Andrómeda: otra galaxia, otra escala.
 // Re# frigio (la 2ª menor le da un aire extraño y lejano), campanas metálicas, bajo ondulante y un
 // ritmo sincopado 3-3-4
 const ROOT_A = 311.13;
-const PROG_A = [
+const PROG_ANDROMEDA = [
   [0, [0, 3, 7]],
   [1, [0, 4, 7]],
   [0, [0, 3, 7]],
   [-2, [0, 4, 7]],
 ]; // i – bII – i – bVII
-const PHRY = [0, 1, 3, 7, 8, 10, 12, 13];
-const hzA = sm => (ROOT_A / 2) * Math.pow(2, sm / 12);
+const PHRYGIAN = [0, 1, 3, 7, 8, 10, 12, 13];
+const andromedaFreq = semitone => (ROOT_A / 2) * Math.pow(2, semitone / 12);
 let andFast = false;
 let switchMsg = '¡A toda velocidad!';
 /**
  * Campana metálica por modulación de frecuencia.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} f Frecuencia, en Hz.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} freq Frecuencia, en Hz.
  * @param {number} gain Ganancia máxima.
- * @param {number} dur Duración, en segundos.
+ * @param {number} duration Duración, en segundos.
  */
-function fmBell(t0, f, gain, dur) {
-  const c = AC.createOscillator(),
-    m = AC.createOscillator(),
-    mg = AC.createGain(),
-    g = AC.createGain();
-  c.type = 'sine';
-  m.type = 'sine';
-  c.frequency.value = f;
-  m.frequency.value = f * 3.5;
-  mg.gain.setValueAtTime(f * 2.2, t0);
-  mg.gain.exponentialRampToValueAtTime(f * 0.05, t0 + dur);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.004);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  m.connect(mg);
-  mg.connect(c.frequency);
-  c.connect(g);
-  g.connect(musicBus);
-  g.connect(echoBus());
-  c.start(t0);
-  m.start(t0);
-  c.stop(t0 + dur + 0.05);
-  m.stop(t0 + dur + 0.05);
+function playFmBell(startTime, freq, gain, duration) {
+  const carrier = AC.createOscillator(),
+    modulator = AC.createOscillator(),
+    modulatorGain = AC.createGain(),
+    envelope = AC.createGain();
+  carrier.type = 'sine';
+  modulator.type = 'sine';
+  carrier.frequency.value = freq;
+  modulator.frequency.value = freq * 3.5;
+  modulatorGain.gain.setValueAtTime(freq * 2.2, startTime);
+  modulatorGain.gain.exponentialRampToValueAtTime(freq * 0.05, startTime + duration);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.004);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  modulator.connect(modulatorGain);
+  modulatorGain.connect(carrier.frequency);
+  carrier.connect(envelope);
+  envelope.connect(musicBus);
+  envelope.connect(echoBus());
+  carrier.start(startTime);
+  modulator.start(startTime);
+  carrier.stop(startTime + duration + 0.05);
+  modulator.stop(startTime + duration + 0.05);
 }
 /**
  * Bajo «reese»: osciladores desafinados con un filtro que se abre y se cierra.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} f Frecuencia, en Hz.
- * @param {number} dur Duración, en segundos.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} freq Frecuencia, en Hz.
+ * @param {number} duration Duración, en segundos.
  * @param {number} gain Ganancia máxima.
  */
-function reese(t0, f, dur, gain) {
-  const lp = AC.createBiquadFilter(),
-    g = AC.createGain();
-  lp.type = 'lowpass';
-  lp.Q.value = 3;
-  lp.frequency.setValueAtTime(180, t0);
-  lp.frequency.linearRampToValueAtTime(520, t0 + dur * 0.5);
-  lp.frequency.linearRampToValueAtTime(200, t0 + dur);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.03);
-  g.gain.setValueAtTime(gain, t0 + dur * 0.8);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  lp.connect(g);
-  g.connect(musicBus);
-  for (const det of [-14, 14]) {
-    const o = AC.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.value = f;
-    o.detune.value = det;
-    o.connect(lp);
-    o.start(t0);
-    o.stop(t0 + dur + 0.05);
+function playReese(startTime, freq, duration, gain) {
+  const lowpass = AC.createBiquadFilter(),
+    envelope = AC.createGain();
+  lowpass.type = 'lowpass';
+  lowpass.Q.value = 3;
+  lowpass.frequency.setValueAtTime(180, startTime);
+  lowpass.frequency.linearRampToValueAtTime(520, startTime + duration * 0.5);
+  lowpass.frequency.linearRampToValueAtTime(200, startTime + duration);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.03);
+  envelope.gain.setValueAtTime(gain, startTime + duration * 0.8);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  lowpass.connect(envelope);
+  envelope.connect(musicBus);
+  for (const detune of [-14, 14]) {
+    const oscillator = AC.createOscillator();
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.value = freq;
+    oscillator.detune.value = detune;
+    oscillator.connect(lowpass);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.05);
   }
 }
 /**
  * Música de Andrómeda (Re# frigio). Con `andFast` todo va al doble en la recta final.
  *
- * @param {number} s Paso de la música, en semicorcheas desde el inicio.
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} stepIndex Paso de la música, en semicorcheas desde el inicio.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  */
-function stepAndromeda(s, t0) {
-  const bar = Math.floor(s / 16),
-    [root, tones] = PROG_A[Math.floor(bar / 2) % 4],
-    b = s % 16,
-    L = lv(),
-    fast = andFast || (state !== 'play' && L >= 31);
+function stepAndromeda(stepIndex, startTime) {
+  const bar = Math.floor(stepIndex / 16),
+    [root, tones] = PROG_ANDROMEDA[Math.floor(bar / 2) % 4],
+    beat = stepIndex % 16,
+    ringLevel = lv(),
+    isFast = andFast || (state !== 'play' && ringLevel >= 31);
   // el mismo carácter del final desde el principio, más suave, y creciendo
-  if (s % 32 === 0) {
-    pad(t0, [hzA(root - 12), ...tones.map(x => hzA(root + x))], 32 * STEP, 0.03, 700);
+  if (stepIndex % 32 === 0) {
+    pad(
+      startTime,
+      [andromedaFreq(root - 12), ...tones.map(x => andromedaFreq(root + x))],
+      32 * STEP,
+      0.03,
+      700,
+    );
   }
-  if (fast || b % 2 === 0) {
+  if (isFast || beat % 2 === 0) {
     // campanas corriendo en corcheas (al doble en el final)
-    const idx = (b + bar * 3) % PHRY.length;
-    fmBell(t0, hzA(root + PHRY[idx] + (fast ? 24 : 12)), fast ? 0.05 : 0.045, fast ? 0.45 : 0.55);
+    const noteIndex = (beat + bar * 3) % PHRYGIAN.length;
+    playFmBell(
+      startTime,
+      andromedaFreq(root + PHRYGIAN[noteIndex] + (isFast ? 24 : 12)),
+      isFast ? 0.05 : 0.045,
+      isFast ? 0.45 : 0.55,
+    );
   }
-  if (b === 0 || b === 8) {
-    reese(t0, hzA(root - 24), 8 * STEP, 0.18);
+  if (beat === 0 || beat === 8) {
+    playReese(startTime, andromedaFreq(root - 24), 8 * STEP, 0.18);
   } // bajo ondulante desde el inicio
-  if (b === 0 || b === 8) {
-    softKick(t0, 0.7);
+  if (beat === 0 || beat === 8) {
+    softKick(startTime, 0.7);
   } // pulso suave
-  if (b === 4 || b === 12) {
-    noiseHit(t0, 0.05, 'bandpass', 3500, 0.14, musicBus);
+  if (beat === 4 || beat === 12) {
+    noiseHit(startTime, 0.05, 'bandpass', 3500, 0.14, musicBus);
   } // golpe seco
-  if (L >= 15 && b % 2 === 0) {
-    dHat(t0, false);
+  if (ringLevel >= 15 && beat % 2 === 0) {
+    playHat(startTime, false);
   } // platillos
-  if (L >= 28) {
-    if (b % 4 === 0) {
-      dKick(t0);
+  if (ringLevel >= 28) {
+    if (beat % 4 === 0) {
+      dKick(startTime);
     }
-    if (b === 4 || b === 12) {
-      dClap(t0);
+    if (beat === 4 || beat === 12) {
+      playClap(startTime);
     }
   } // bombo constante
-  if (fast) {
-    dHat(t0, false);
-    if (b === 6 || b === 14) {
-      dKick(t0);
+  if (isFast) {
+    playHat(startTime, false);
+    if (beat === 6 || beat === 14) {
+      dKick(startTime);
     }
   } // recta final: todo al doble
-  const dz = dangerNow();
-  if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-    noiseHit(t0, 0.025, 'highpass', 7500, 0.04 + 0.1 * dz, musicBus);
+  const danger = dangerNow();
+  if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+    noiseHit(startTime, 0.025, 'highpass', 7500, 0.04 + 0.1 * danger, musicBus);
   }
 }
 
 // Música de las Nubes de Magallanes: luminosa y aireada.
 // Fa# lidio (la 4ª aumentada suena a asombro), notas de kalimba, un coro lejano y un bajo saltarín
 // a contratiempo
-const ROOT_M = 369.99;
-const PROG_M = [
+const ROOT_MAGELLAN = 369.99;
+const PROG_MAGELLAN = [
   [0, [0, 4, 7]],
   [2, [0, 4, 7]],
   [-3, [0, 3, 7]],
   [-5, [0, 4, 7]],
 ]; // I – II – vi – V
-const LYD = [0, 2, 4, 6, 7, 9, 11, 12];
-const hzM = sm => (ROOT_M / 2) * Math.pow(2, sm / 12);
+const LYDIAN = [0, 2, 4, 6, 7, 9, 11, 12];
+const magellanFreq = semitone => (ROOT_MAGELLAN / 2) * Math.pow(2, semitone / 12);
 /**
  * Nota de kalimba.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} f Frecuencia, en Hz.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} freq Frecuencia, en Hz.
  * @param {number} gain Ganancia máxima.
- * @param {number} dur Duración, en segundos.
+ * @param {number} duration Duración, en segundos.
  */
-function kalimba(t0, f, gain, dur) {
-  const o = AC.createOscillator(),
-    o2 = AC.createOscillator(),
-    g = AC.createGain();
-  o.type = 'triangle';
-  o.frequency.setValueAtTime(f * 1.02, t0);
-  o.frequency.exponentialRampToValueAtTime(f, t0 + 0.03);
-  o2.type = 'sine';
-  o2.frequency.value = f * 4.02;
-  const g2 = AC.createGain();
-  g2.gain.setValueAtTime(gain * 0.25, t0);
-  g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.004);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g);
-  o2.connect(g2);
-  g2.connect(g);
-  g.connect(musicBus);
-  g.connect(echoBus());
-  o.start(t0);
-  o2.start(t0);
-  o.stop(t0 + dur + 0.05);
-  o2.stop(t0 + 0.15);
+function playKalimba(startTime, freq, gain, duration) {
+  const oscillator = AC.createOscillator(),
+    overtone = AC.createOscillator(),
+    envelope = AC.createGain();
+  oscillator.type = 'triangle';
+  oscillator.frequency.setValueAtTime(freq * 1.02, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(freq, startTime + 0.03);
+  overtone.type = 'sine';
+  overtone.frequency.value = freq * 4.02;
+  const overtoneGain = AC.createGain();
+  overtoneGain.gain.setValueAtTime(gain * 0.25, startTime);
+  overtoneGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.12);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.004);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(envelope);
+  overtone.connect(overtoneGain);
+  overtoneGain.connect(envelope);
+  envelope.connect(musicBus);
+  envelope.connect(echoBus());
+  oscillator.start(startTime);
+  overtone.start(startTime);
+  oscillator.stop(startTime + duration + 0.05);
+  overtone.stop(startTime + 0.15);
 }
 /**
  * Coro lejano: el acorde pasa por dos filtros de formante de vocal.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  * @param {number[]} freqs Frecuencias del acorde, en Hz.
- * @param {number} dur Duración, en segundos.
+ * @param {number} duration Duración, en segundos.
  * @param {number} gain Ganancia máxima.
  */
-function choir(t0, freqs, dur, gain) {
-  const f1 = AC.createBiquadFilter(),
-    f2 = AC.createBiquadFilter(),
-    g = AC.createGain();
-  f1.type = 'bandpass';
-  f1.frequency.value = 730;
-  f1.Q.value = 6;
-  f2.type = 'bandpass';
-  f2.frequency.value = 1090;
-  f2.Q.value = 8;
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + dur * 0.4);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.3);
-  f1.connect(g);
-  f2.connect(g);
-  g.connect(musicBus);
-  for (const f of freqs) {
-    const o = AC.createOscillator(),
-      v = AC.createOscillator(),
-      vg = AC.createGain();
-    o.type = 'sawtooth';
-    o.frequency.value = f;
-    v.frequency.value = 5.2;
-    vg.gain.value = f * 0.006;
-    v.connect(vg);
-    vg.connect(o.frequency);
-    o.connect(f1);
-    o.connect(f2);
-    o.start(t0);
-    v.start(t0);
-    o.stop(t0 + dur + 0.35);
-    v.stop(t0 + dur + 0.35);
+function playChoir(startTime, freqs, duration, gain) {
+  const formant1 = AC.createBiquadFilter(),
+    formant2 = AC.createBiquadFilter(),
+    envelope = AC.createGain();
+  formant1.type = 'bandpass';
+  formant1.frequency.value = 730;
+  formant1.Q.value = 6;
+  formant2.type = 'bandpass';
+  formant2.frequency.value = 1090;
+  formant2.Q.value = 8;
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + duration * 0.4);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.3);
+  formant1.connect(envelope);
+  formant2.connect(envelope);
+  envelope.connect(musicBus);
+  for (const freq of freqs) {
+    const oscillator = AC.createOscillator(),
+      vibrato = AC.createOscillator(),
+      vibratoGain = AC.createGain();
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.value = freq;
+    vibrato.frequency.value = 5.2;
+    vibratoGain.gain.value = freq * 0.006;
+    vibrato.connect(vibratoGain);
+    vibratoGain.connect(oscillator.frequency);
+    oscillator.connect(formant1);
+    oscillator.connect(formant2);
+    oscillator.start(startTime);
+    vibrato.start(startTime);
+    oscillator.stop(startTime + duration + 0.35);
+    vibrato.stop(startTime + duration + 0.35);
   }
 }
 /**
  * Bajo saltarín corto.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} f Frecuencia, en Hz.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} freq Frecuencia, en Hz.
  * @param {number} gain Ganancia máxima.
  */
-function bounceBass(t0, f, gain) {
-  const o = AC.createOscillator(),
-    g = AC.createGain(),
-    lp = AC.createBiquadFilter();
-  o.type = 'sawtooth';
-  o.frequency.value = f;
-  lp.type = 'lowpass';
-  lp.Q.value = 4;
-  lp.frequency.setValueAtTime(900, t0);
-  lp.frequency.exponentialRampToValueAtTime(160, t0 + 0.18);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
-  o.connect(lp);
-  lp.connect(g);
-  g.connect(musicBus);
-  o.start(t0);
-  o.stop(t0 + 0.25);
-  const s = AC.createOscillator(),
-    sg = AC.createGain();
-  s.type = 'sine';
-  s.frequency.value = f / 2;
-  sg.gain.setValueAtTime(0.0001, t0);
-  sg.gain.exponentialRampToValueAtTime(gain * 1.2, t0 + 0.01);
-  sg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
-  s.connect(sg);
-  sg.connect(musicBus);
-  s.start(t0);
-  s.stop(t0 + 0.28);
+function playBounceBass(startTime, freq, gain) {
+  const oscillator = AC.createOscillator(),
+    envelope = AC.createGain(),
+    lowpass = AC.createBiquadFilter();
+  oscillator.type = 'sawtooth';
+  oscillator.frequency.value = freq;
+  lowpass.type = 'lowpass';
+  lowpass.Q.value = 4;
+  lowpass.frequency.setValueAtTime(900, startTime);
+  lowpass.frequency.exponentialRampToValueAtTime(160, startTime + 0.18);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.01);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.22);
+  oscillator.connect(lowpass);
+  lowpass.connect(envelope);
+  envelope.connect(musicBus);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + 0.25);
+  const subOsc = AC.createOscillator(),
+    subGain = AC.createGain();
+  subOsc.type = 'sine';
+  subOsc.frequency.value = freq / 2;
+  subGain.gain.setValueAtTime(0.0001, startTime);
+  subGain.gain.exponentialRampToValueAtTime(gain * 1.2, startTime + 0.01);
+  subGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.25);
+  subOsc.connect(subGain);
+  subGain.connect(musicBus);
+  subOsc.start(startTime);
+  subOsc.stop(startTime + 0.28);
 }
 /**
  * Música de las Nubes de Magallanes (Fa# lidio).
  *
- * @param {number} s Paso de la música, en semicorcheas desde el inicio.
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} stepIndex Paso de la música, en semicorcheas desde el inicio.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  */
-function stepMagallanes(s, t0) {
-  const bar = Math.floor(s / 16),
-    [root, tones] = PROG_M[Math.floor(bar / 2) % 4],
-    b = s % 16,
-    L = lv(),
-    fast = andFast || (state !== 'play' && L >= 31);
-  if (s % 32 === 0) {
-    choir(t0, [hzM(root - 12), ...tones.map(x => hzM(root + x))], 32 * STEP, 0.05);
+function stepMagallanes(stepIndex, startTime) {
+  const bar = Math.floor(stepIndex / 16),
+    [root, tones] = PROG_MAGELLAN[Math.floor(bar / 2) % 4],
+    beat = stepIndex % 16,
+    ringLevel = lv(),
+    isFast = andFast || (state !== 'play' && ringLevel >= 31);
+  if (stepIndex % 32 === 0) {
+    playChoir(
+      startTime,
+      [magellanFreq(root - 12), ...tones.map(x => magellanFreq(root + x))],
+      32 * STEP,
+      0.05,
+    );
   } // coro lejano
-  if (fast || b % 2 === 0) {
+  if (isFast || beat % 2 === 0) {
     // kalimba en corcheas (al doble en el final)
-    const pat = [0, 2, 4, 7, 5, 4, 2, 1],
-      idx = (pat[((b / (fast ? 1 : 2)) | 0) % 8] + bar) % LYD.length;
-    kalimba(t0, hzM(root + LYD[idx] + (fast ? 24 : 12)), fast ? 0.07 : 0.08, fast ? 0.3 : 0.5);
+    const pattern = [0, 2, 4, 7, 5, 4, 2, 1],
+      noteIndex = (pattern[((beat / (isFast ? 1 : 2)) | 0) % 8] + bar) % LYDIAN.length;
+    playKalimba(
+      startTime,
+      magellanFreq(root + LYDIAN[noteIndex] + (isFast ? 24 : 12)),
+      isFast ? 0.07 : 0.08,
+      isFast ? 0.3 : 0.5,
+    );
   }
-  if (b % 4 === 2) {
-    bounceBass(t0, hzM(root - 12), 0.16);
+  if (beat % 4 === 2) {
+    playBounceBass(startTime, magellanFreq(root - 12), 0.16);
   } // bajo saltarín a contratiempo
-  if (b === 0 || b === 8) {
-    softKick(t0, 0.7);
+  if (beat === 0 || beat === 8) {
+    softKick(startTime, 0.7);
   }
-  if (b % 2 === 1) {
-    noiseHit(t0, 0.035, 'bandpass', 6500, 0.05, musicBus);
+  if (beat % 2 === 1) {
+    noiseHit(startTime, 0.035, 'bandpass', 6500, 0.05, musicBus);
   } // shaker
-  if (b === 4 || b === 12) {
-    noiseHit(t0, 0.05, 'bandpass', 2800, 0.14, musicBus);
+  if (beat === 4 || beat === 12) {
+    noiseHit(startTime, 0.05, 'bandpass', 2800, 0.14, musicBus);
   }
-  if (L >= 15 && b % 2 === 0) {
-    dHat(t0, false);
+  if (ringLevel >= 15 && beat % 2 === 0) {
+    playHat(startTime, false);
   }
-  if (L >= 28) {
-    if (b % 4 === 0) {
-      dKick(t0);
+  if (ringLevel >= 28) {
+    if (beat % 4 === 0) {
+      dKick(startTime);
     }
-    if (b === 4 || b === 12) {
-      dClap(t0);
-    }
-  }
-  if (fast) {
-    dHat(t0, false);
-    if (b === 6 || b === 14) {
-      dKick(t0);
-    }
-    if (b === 2 || b === 10) {
-      bounceBass(t0, hzM(root), 0.12);
+    if (beat === 4 || beat === 12) {
+      playClap(startTime);
     }
   }
-  const dz = dangerNow();
-  if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-    noiseHit(t0, 0.025, 'highpass', 7500, 0.04 + 0.1 * dz, musicBus);
+  if (isFast) {
+    playHat(startTime, false);
+    if (beat === 6 || beat === 14) {
+      dKick(startTime);
+    }
+    if (beat === 2 || beat === 10) {
+      playBounceBass(startTime, magellanFreq(root), 0.12);
+    }
+  }
+  const danger = dangerNow();
+  if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+    noiseHit(startTime, 0.025, 'highpass', 7500, 0.04 + 0.1 * danger, musicBus);
   }
 }
 
@@ -1014,207 +1052,207 @@ const GAL_CFG = {
 /**
  * Nota punteada de sierra filtrada.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} f Frecuencia, en Hz.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} freq Frecuencia, en Hz.
  * @param {number} gain Ganancia máxima.
- * @param {number} dur Duración, en segundos.
+ * @param {number} duration Duración, en segundos.
  */
-function pluckSaw(t0, f, gain, dur) {
-  const o = AC.createOscillator(),
-    lp = AC.createBiquadFilter(),
-    g = AC.createGain();
-  o.type = 'sawtooth';
-  o.frequency.value = f;
-  lp.type = 'lowpass';
-  lp.Q.value = 5;
-  lp.frequency.setValueAtTime(2600, t0);
-  lp.frequency.exponentialRampToValueAtTime(320, t0 + dur);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.005);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(lp);
-  lp.connect(g);
-  g.connect(musicBus);
-  g.connect(echoBus());
-  o.start(t0);
-  o.stop(t0 + dur + 0.05);
+function playPluckSaw(startTime, freq, gain, duration) {
+  const oscillator = AC.createOscillator(),
+    lowpass = AC.createBiquadFilter(),
+    envelope = AC.createGain();
+  oscillator.type = 'sawtooth';
+  oscillator.frequency.value = freq;
+  lowpass.type = 'lowpass';
+  lowpass.Q.value = 5;
+  lowpass.frequency.setValueAtTime(2600, startTime);
+  lowpass.frequency.exponentialRampToValueAtTime(320, startTime + duration);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.005);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(lowpass);
+  lowpass.connect(envelope);
+  envelope.connect(musicBus);
+  envelope.connect(echoBus());
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration + 0.05);
 }
 /**
- * Tambor tom: baja rápido de tono hasta `f`.
+ * Tambor tom: baja rápido de tono hasta `freq`.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} f Frecuencia final, en Hz.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} freq Frecuencia final, en Hz.
  * @param {number} gain Ganancia máxima.
  */
-function tom(t0, f, gain) {
-  const o = AC.createOscillator(),
-    g = AC.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(f * 1.7, t0);
-  o.frequency.exponentialRampToValueAtTime(f, t0 + 0.12);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.005);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
-  o.connect(g);
-  g.connect(musicBus);
-  o.start(t0);
-  o.stop(t0 + 0.35);
+function playTom(startTime, freq, gain) {
+  const oscillator = AC.createOscillator(),
+    envelope = AC.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(freq * 1.7, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(freq, startTime + 0.12);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.005);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.32);
+  oscillator.connect(envelope);
+  envelope.connect(musicBus);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + 0.35);
 }
 /**
  * Pulso sub grave.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {number} f Frecuencia, en Hz.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} freq Frecuencia, en Hz.
  * @param {number} gain Ganancia máxima.
  */
-function subPulse(t0, f, gain) {
-  const o = AC.createOscillator(),
-    g = AC.createGain();
-  o.type = 'sine';
-  o.frequency.value = f;
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-  o.connect(g);
-  g.connect(musicBus);
-  o.start(t0);
-  o.stop(t0 + 0.32);
+function playSubPulse(startTime, freq, gain) {
+  const oscillator = AC.createOscillator(),
+    envelope = AC.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.value = freq;
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + 0.01);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.3);
+  oscillator.connect(envelope);
+  envelope.connect(musicBus);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + 0.32);
 }
 /**
  * Música genérica de los niveles 4 a 8, según su configuración en `GAL_CFG`.
  *
- * @param {number} s Paso de la música, en semicorcheas desde el inicio.
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
- * @param {object} c Configuración del nivel (de `GAL_CFG`).
+ * @param {number} stepIndex Paso de la música, en semicorcheas desde el inicio.
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {object} config Configuración del nivel (de `GAL_CFG`).
  */
-function stepGalaxy(s, t0, c) {
-  const bar = Math.floor(s / 16),
-    [root, tones] = c.prog[Math.floor(bar / 2) % 4],
-    b = s % 16,
-    L = lv(),
-    fast = andFast || (state !== 'play' && L >= 31);
-  const hz = sm => (c.root / 2) * Math.pow(2, sm / 12);
-  if (s % 32 === 0) {
-    const ch = [hz(root - 12), ...tones.map(x => hz(root + x))];
-    if (c.pad === 'choir') {
-      choir(t0, ch, 32 * STEP, 0.045);
+function stepGalaxy(stepIndex, startTime, config) {
+  const bar = Math.floor(stepIndex / 16),
+    [root, tones] = config.prog[Math.floor(bar / 2) % 4],
+    beat = stepIndex % 16,
+    ringLevel = lv(),
+    isFast = andFast || (state !== 'play' && ringLevel >= 31);
+  const galaxyFreq = semitone => (config.root / 2) * Math.pow(2, semitone / 12);
+  if (stepIndex % 32 === 0) {
+    const chord = [galaxyFreq(root - 12), ...tones.map(x => galaxyFreq(root + x))];
+    if (config.pad === 'choir') {
+      playChoir(startTime, chord, 32 * STEP, 0.045);
     } else {
-      pad(t0, ch, 32 * STEP, 0.03, 700);
+      pad(startTime, chord, 32 * STEP, 0.03, 700);
     }
   }
-  if (fast || c.pat.includes(b)) {
-    const idx = ((fast ? b : c.pat.indexOf(b)) + bar * 2) % c.scale.length,
-      f = hz(root + c.scale[idx] + (fast ? 24 : 12));
-    if (c.lead === 'bell') {
-      fmBell(t0, f, fast ? 0.045 : 0.06, fast ? 0.4 : 0.8);
-    } else if (c.lead === 'kal') {
-      kalimba(t0, f, fast ? 0.07 : 0.08, fast ? 0.3 : 0.5);
+  if (isFast || config.pat.includes(beat)) {
+    const noteIndex = ((isFast ? beat : config.pat.indexOf(beat)) + bar * 2) % config.scale.length,
+      freq = galaxyFreq(root + config.scale[noteIndex] + (isFast ? 24 : 12));
+    if (config.lead === 'bell') {
+      playFmBell(startTime, freq, isFast ? 0.045 : 0.06, isFast ? 0.4 : 0.8);
+    } else if (config.lead === 'kal') {
+      playKalimba(startTime, freq, isFast ? 0.07 : 0.08, isFast ? 0.3 : 0.5);
     } else {
-      pluckSaw(t0, f, fast ? 0.045 : 0.06, fast ? 0.18 : 0.3);
+      playPluckSaw(startTime, freq, isFast ? 0.045 : 0.06, isFast ? 0.18 : 0.3);
     }
   }
-  if (c.bass === 'reese' && (b === 0 || b === 8)) {
-    reese(t0, hz(root - 24), 8 * STEP, 0.18);
+  if (config.bass === 'reese' && (beat === 0 || beat === 8)) {
+    playReese(startTime, galaxyFreq(root - 24), 8 * STEP, 0.18);
   }
-  if (c.bass === 'bounce' && b % 4 === 2) {
-    bounceBass(t0, hz(root - 12), 0.16);
+  if (config.bass === 'bounce' && beat % 4 === 2) {
+    playBounceBass(startTime, galaxyFreq(root - 12), 0.16);
   }
-  if (c.bass === 'sub' && (b === 0 || b === 6 || b === 10)) {
-    subPulse(t0, hz(root - 24), 0.3);
+  if (config.bass === 'sub' && (beat === 0 || beat === 6 || beat === 10)) {
+    playSubPulse(startTime, galaxyFreq(root - 24), 0.3);
   }
-  if (b === 0 || b === 8) {
-    softKick(t0, 0.7);
+  if (beat === 0 || beat === 8) {
+    softKick(startTime, 0.7);
   }
-  if (c.perc === 'tribal') {
-    if (b === 4 || b === 12) {
-      tom(t0, 110, 0.3);
+  if (config.perc === 'tribal') {
+    if (beat === 4 || beat === 12) {
+      playTom(startTime, 110, 0.3);
     }
-    if (b === 14) {
-      tom(t0, 150, 0.22);
+    if (beat === 14) {
+      playTom(startTime, 150, 0.22);
     }
-  } else if (c.perc === 'shaker') {
-    if (b % 2 === 1) {
-      noiseHit(t0, 0.035, 'bandpass', 6500, 0.05, musicBus);
+  } else if (config.perc === 'shaker') {
+    if (beat % 2 === 1) {
+      noiseHit(startTime, 0.035, 'bandpass', 6500, 0.05, musicBus);
     }
-    if (b === 4 || b === 12) {
-      noiseHit(t0, 0.05, 'bandpass', 2800, 0.14, musicBus);
+    if (beat === 4 || beat === 12) {
+      noiseHit(startTime, 0.05, 'bandpass', 2800, 0.14, musicBus);
     }
-  } else if (b === 4 || b === 12) {
-    dClap(t0);
+  } else if (beat === 4 || beat === 12) {
+    playClap(startTime);
   }
-  if (L >= 15 && b % 2 === 0) {
-    dHat(t0, false);
+  if (ringLevel >= 15 && beat % 2 === 0) {
+    playHat(startTime, false);
   }
-  if (L >= 28) {
-    if (b % 4 === 0) {
-      dKick(t0);
+  if (ringLevel >= 28) {
+    if (beat % 4 === 0) {
+      dKick(startTime);
     }
-    if ((b === 4 || b === 12) && c.perc !== 'club') {
-      dClap(t0);
-    }
-  }
-  if (fast) {
-    dHat(t0, false);
-    if (b === 6 || b === 14) {
-      dKick(t0);
+    if ((beat === 4 || beat === 12) && config.perc !== 'club') {
+      playClap(startTime);
     }
   }
-  const dz = dangerNow();
-  if (dz > 0.45 && (dz > 0.75 || b % 2 === 0)) {
-    noiseHit(t0, 0.025, 'highpass', 7500, 0.04 + 0.1 * dz, musicBus);
+  if (isFast) {
+    playHat(startTime, false);
+    if (beat === 6 || beat === 14) {
+      dKick(startTime);
+    }
+  }
+  const danger = dangerNow();
+  if (danger > 0.45 && (danger > 0.75 || beat % 2 === 0)) {
+    noiseHit(startTime, 0.025, 'highpass', 7500, 0.04 + 0.1 * danger, musicBus);
   }
 }
 
 /**
  * Órgano de tubos con trémolo y eco.
  *
- * @param {number} t0 Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
+ * @param {number} startTime Momento de inicio, en segundos del reloj de audio (`AC.currentTime`).
  * @param {number[]} freqs Frecuencias del acorde, en Hz.
- * @param {number} dur Duración, en segundos.
+ * @param {number} duration Duración, en segundos.
  * @param {number} gain Ganancia máxima.
- * @param {number} [bright] Brillo del filtro, de 0 a 1.
+ * @param {number} [brightness] Brillo del filtro, de 0 a 1.
  */
-function organ(t0, freqs, dur, gain, bright) {
-  const lp = AC.createBiquadFilter(),
-    g = AC.createGain(),
-    trem = AC.createOscillator(),
-    tg = AC.createGain();
-  lp.type = 'lowpass';
-  lp.frequency.value = 900 + 2600 * (bright || 0);
-  lp.Q.value = 0.4;
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(1.2, dur * 0.3));
-  g.gain.setValueAtTime(gain, t0 + dur * 0.8);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.6);
-  trem.frequency.value = 5.6;
-  tg.gain.value = gain * 0.06;
-  trem.connect(tg);
-  tg.connect(g.gain);
-  lp.connect(g);
-  g.connect(musicBus);
-  g.connect(echoBus());
+function organ(startTime, freqs, duration, gain, brightness) {
+  const lowpass = AC.createBiquadFilter(),
+    envelope = AC.createGain(),
+    tremolo = AC.createOscillator(),
+    tremoloGain = AC.createGain();
+  lowpass.type = 'lowpass';
+  lowpass.frequency.value = 900 + 2600 * (brightness || 0);
+  lowpass.Q.value = 0.4;
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(gain, startTime + Math.min(1.2, duration * 0.3));
+  envelope.gain.setValueAtTime(gain, startTime + duration * 0.8);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.6);
+  tremolo.frequency.value = 5.6;
+  tremoloGain.gain.value = gain * 0.06;
+  tremolo.connect(tremoloGain);
+  tremoloGain.connect(envelope.gain);
+  lowpass.connect(envelope);
+  envelope.connect(musicBus);
+  envelope.connect(echoBus());
   // tubos del órgano: fundamental y armónicos (8', 4', 2 2/3', 2')
-  for (const f of freqs) {
-    for (const [m, a] of [
+  for (const freq of freqs) {
+    for (const [harmonic, level] of [
       [1, 1],
       [2, 0.5],
       [3, 0.22],
       [4, 0.18],
       [0.5, 0.55],
     ]) {
-      const o = AC.createOscillator(),
-        og = AC.createGain();
-      o.type = 'sine';
-      o.frequency.value = f * m;
-      og.gain.value = a;
-      o.connect(og);
-      og.connect(lp);
-      o.start(t0);
-      o.stop(t0 + dur + 0.7);
+      const oscillator = AC.createOscillator(),
+        harmonicGain = AC.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = freq * harmonic;
+      harmonicGain.gain.value = level;
+      oscillator.connect(harmonicGain);
+      harmonicGain.connect(lowpass);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration + 0.7);
     }
   }
-  trem.start(t0);
-  trem.stop(t0 + dur + 0.7);
+  tremolo.start(startTime);
+  tremolo.stop(startTime + duration + 0.7);
 }
 
 /**

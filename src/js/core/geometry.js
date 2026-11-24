@@ -7,9 +7,9 @@ import { camera } from './state.js';
 /**
  * Radio de un anillo visto desde la cámara.
  *
- * @param {number} k Nivel de anillo (puede tener decimales).
+ * @param {number} level Nivel de anillo (puede tener decimales).
  * @returns {number} Radio, en unidades del juego.
  */
-const rr = k => R0 + (k - camera.camLevel) * GAP;
+const rr = level => R0 + (level - camera.camLevel) * GAP;
 
 export { rr };

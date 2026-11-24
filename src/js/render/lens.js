@@ -11,26 +11,26 @@ function drawBendSphere() {
   if (bend.str < 0.01 || viewInside) {
     return;
   }
-  const [wx, wy] = bendW(),
-    x = CX + wx * S,
-    y = CY + wy * S,
-    R = bendRad() * S * 0.92,
-    cv = GLBG.canvas && GLBG.canvas();
+  const [worldX, worldY] = bendW(),
+    x = CX + worldX * S,
+    y = CY + worldY * S,
+    radius = bendRad() * S * 0.92,
+    skyCanvas = GLBG.canvas && GLBG.canvas();
   ctx.save();
   // la esfera tapa los anillos que pasan detrás: dentro se ve el otro lado (el mismo cielo
   // calculado en la GPU)
   ctx.beginPath();
-  ctx.arc(x, y, R, 0, Math.PI * 2);
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.clip();
-  if (cv && cv.width > 2) {
-    ctx.drawImage(cv, 0, 0, W, H);
+  if (skyCanvas && skyCanvas.width > 2) {
+    ctx.drawImage(skyCanvas, 0, 0, W, H);
   } else {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-    g.addColorStop(0, '#e9e4ff');
-    g.addColorStop(0.6, '#5b46c9');
-    g.addColorStop(1, '#0b0820');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - R, y - R, 2 * R, 2 * R);
+    const fillGradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    fillGradient.addColorStop(0, '#e9e4ff');
+    fillGradient.addColorStop(0.6, '#5b46c9');
+    fillGradient.addColorStop(1, '#0b0820');
+    ctx.fillStyle = fillGradient;
+    ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
   }
   ctx.restore();
   ctx.save();
@@ -39,15 +39,15 @@ function drawBendSphere() {
   ctx.strokeStyle = '#eef0ff';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(x, y, R, 0, Math.PI * 2);
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.stroke();
-  const g2 = ctx.createRadialGradient(x, y, R, x, y, R * 1.9);
-  g2.addColorStop(0, 'rgba(200,205,255,' + 0.28 * bend.str + ')');
-  g2.addColorStop(1, 'rgba(200,205,255,0)');
+  const haloGradient = ctx.createRadialGradient(x, y, radius, x, y, radius * 1.9);
+  haloGradient.addColorStop(0, 'rgba(200,205,255,' + 0.28 * bend.str + ')');
+  haloGradient.addColorStop(1, 'rgba(200,205,255,0)');
   ctx.globalAlpha = 1;
-  ctx.fillStyle = g2;
+  ctx.fillStyle = haloGradient;
   ctx.beginPath();
-  ctx.arc(x, y, R * 1.9, 0, Math.PI * 2);
+  ctx.arc(x, y, radius * 1.9, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

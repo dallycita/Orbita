@@ -247,37 +247,44 @@ function start() {
  * Distancia libre entre el planeta y el asteroide más cercano de un anillo; sirve para decidir si
  * un aterrizaje fue perfecto.
  *
- * @param {number} k Nivel de anillo.
+ * @param {number} ringLevel Nivel de anillo.
  * @param {boolean} onlyApproaching Si es true, solo cuenta los asteroides que vienen hacia él.
  * @returns {number} Distancia entre bordes, en unidades del juego (999 si no hay ninguno).
  */
-function clearance(k, onlyApproaching) {
-  const ring = run.rings.get(k);
+function getClearance(ringLevel, onlyApproaching) {
+  const ring = run.rings.get(ringLevel);
   if (!ring) {
     return 999;
   }
-  const R = rr(k),
-    px = Math.cos(run.pAng) * R,
-    py = Math.sin(run.pAng) * R;
-  let m = 999;
-  for (const o of ring.obs) {
-    if (o.gone) {
+  const radius = rr(ringLevel),
+    planetX = Math.cos(run.pAng) * radius,
+    planetY = Math.sin(run.pAng) * radius;
+  let minGap = 999;
+  for (const obstacle of ring.obs) {
+    if (obstacle.gone) {
       continue;
     }
-    const oa = obsAng(ring, o);
+    const obstacleAngle = obsAng(ring, obstacle);
     if (onlyApproaching) {
-      const diff = Math.atan2(Math.sin(oa - run.pAng), Math.cos(oa - run.pAng));
-      if (diff * (o.dir || 1) * ring.w * (ring.sgn || 1) >= 0) {
+      const angleDiff = Math.atan2(
+        Math.sin(obstacleAngle - run.pAng),
+        Math.cos(obstacleAngle - run.pAng),
+      );
+      if (angleDiff * (obstacle.dir || 1) * ring.w * (ring.sgn || 1) >= 0) {
         continue;
       }
     }
-    const Rs = R * stretchAt(ring, oa);
-    m = Math.min(
-      m,
-      Math.hypot(px - Math.cos(oa) * Rs, py - Math.sin(oa) * Rs) - (PR + obsRad(ring, o)),
+    const stretchedRadius = radius * stretchAt(ring, obstacleAngle);
+    minGap = Math.min(
+      minGap,
+      Math.hypot(
+        planetX - Math.cos(obstacleAngle) * stretchedRadius,
+        planetY - Math.sin(obstacleAngle) * stretchedRadius,
+      ) -
+        (PR + obsRad(ring, obstacle)),
     );
   }
-  return m;
+  return minGap;
 }
 /**
  * Convierte en pleno vuelo un salto simple en doble, si hay carga. Con otro planeta que no sea la
@@ -302,11 +309,11 @@ function upgradeToDouble() {
   }
   // Busca el punto del salto doble con la misma altura que el simple (la curva es
   // 1 - (1 - p)^3 y el doble recorre dos anillos), para que el planeta no dé un brinco.
-  const p1 = Math.min(run.jumpT / jumpDur(), 1),
-    e1 = 1 - Math.pow(1 - p1, 3);
-  const p2 = 1 - Math.cbrt(1 - e1 / 2);
+  const singleProgress = Math.min(run.jumpT / jumpDur(), 1),
+    singleHeight = 1 - Math.pow(1 - singleProgress, 3);
+  const doubleProgress = 1 - Math.cbrt(1 - singleHeight / 2);
   setJumpTarget(2);
-  setJumpT(p2 * 0.24);
+  setJumpT(doubleProgress * 0.24);
   setCrossed(false);
   setCharge(0);
   setShowHint(false);
@@ -326,7 +333,7 @@ function win() {
     emit('tutorialWin');
     return;
   }
-  const before = unlockedIds();
+  const unlockedBefore = unlockedIds();
   misWin(run.lvl, curPlanet, sesTries);
   setState('win');
   setWinT(0);
@@ -344,7 +351,7 @@ function win() {
       localStorage.setItem('orbita_p1_pluton', '1');
     } catch (e) {}
   }
-  const rescued = rescuedPlanets(before).length > 0;
+  const rescued = rescuedPlanets(unlockedBefore).length > 0;
   if (run.score > records.best) {
     setBest(run.score);
     saveBest();
@@ -354,17 +361,17 @@ function win() {
   buzz([40, 60, 40, 60, 120]);
   elHud.style.opacity = 0;
   setTimeout(() => {
-    const cr = COIN_RINGS[run.lvl] ? [...COIN_RINGS[run.lvl]] : [],
-      gotR = lvStarsGot(run.lvl),
-      nSt = cr.filter(k => gotR.includes(k)).length,
-      nx = LEVELS[run.lvl + 1];
+    const coinRings = COIN_RINGS[run.lvl] ? [...COIN_RINGS[run.lvl]] : [],
+      gotRings = lvStarsGot(run.lvl),
+      starsGot = coinRings.filter(ring => gotRings.includes(ring)).length,
+      nextLevel = LEVELS[run.lvl + 1];
     elPanel.classList.remove('top');
     elPanel.classList.add('wscr');
-    const ICO_RE =
+    const ICON_RETRY =
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const ICO_LV =
+    const ICON_LEVELS =
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="currentColor"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="9.6" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/></svg>';
-    const ICO_PLAY =
+    const ICON_PLAY =
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
     const tries = attemptsOf(run.lvl);
     elPanel.innerHTML =
@@ -373,19 +380,19 @@ function win() {
       tries +
       (tries === 1 ? ' intento' : ' intentos') +
       '</div>' +
-      (cr.length
+      (coinRings.length
         ? '<div class="wstars" aria-label="Estrellas: ' +
-          nSt +
+          starsGot +
           ' de ' +
-          cr.length +
+          coinRings.length +
           '">' +
-          cr
+          coinRings
             .map(
-              (_, k) =>
+              (_, index) =>
                 '<span class="' +
-                (k < nSt ? 'on' : '') +
+                (index < starsGot ? 'on' : '') +
                 '" style="animation-delay:' +
-                (0.35 + k * 0.09).toFixed(2) +
+                (0.35 + index * 0.09).toFixed(2) +
                 's">' +
                 '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>' +
                 '</span>',
@@ -394,19 +401,19 @@ function win() {
           '</div>'
         : '') +
       '<div class="wact"><button type="button" class="wico" data-act="again" aria-label="Repetir">' +
-      ICO_RE +
+      ICON_RETRY +
       '</button>' +
-      (nx
+      (nextLevel
         ? '<button type="button" class="wgo" data-act="next" aria-label="Siguiente: ' +
-          nx.name +
+          nextLevel.name +
           '">' +
-          ICO_PLAY +
+          ICON_PLAY +
           '</button>'
         : '<button type="button" class="wgo" data-act="levels" aria-label="Galaxias">' +
-          ICO_LV +
+          ICON_LEVELS +
           '</button>') +
       '<button type="button" class="wico" data-act="levels" aria-label="Niveles">' +
-      ICO_LV +
+      ICON_LEVELS +
       '</button></div>';
     if (rescued) {
       markNewPlanets();
@@ -472,8 +479,9 @@ function jump() {
  * @param {boolean} isDouble true si se llegó con un salto doble.
  */
 function onLand(isDouble) {
-  const z = zoneOf(run.level);
-  const perfect = !isDouble && Math.min(outcome.jumpClear, clearance(run.level, false)) < PERFECT;
+  const zone = zoneOf(run.level);
+  const perfect =
+    !isDouble && Math.min(outcome.jumpClear, getClearance(run.level, false)) < PERFECT;
   let gain = isDouble ? Math.max(2, lastJT) : 1;
   if (perfect) {
     setStreak(Math.min(outcome.streak + 1, 5));
@@ -493,22 +501,22 @@ function onLand(isDouble) {
       y: -R0 - 26,
       life: 1,
       size: 16,
-      col: z.s2,
+      col: zone.s2,
     });
   }
   if (lastJT === 3) {
     pfx.push({ k: 'crater', t: 0, a: run.pAng });
-    const pr = rr(run.level),
-      x0 = Math.cos(run.pAng) * pr,
-      y0 = Math.sin(run.pAng) * pr;
+    const ringRadius = rr(run.level),
+      craterX = Math.cos(run.pAng) * ringRadius,
+      craterY = Math.sin(run.pAng) * ringRadius;
     for (let i = 0; i < 40; i++) {
-      const a = run.pAng + (Math.PI / 2) * (i % 2 ? 1 : -1) + (Math.random() - 0.5) * 0.7,
-        v = 50 + Math.random() * 140;
+      const angle = run.pAng + (Math.PI / 2) * (i % 2 ? 1 : -1) + (Math.random() - 0.5) * 0.7,
+        speed = 50 + Math.random() * 140;
       effects.particles.push({
-        x: x0,
-        y: y0,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
+        x: craterX,
+        y: craterY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
         life: 0.7 + Math.random() * 0.6,
         col: ['#c8573a', '#e0866a', '#8f3a24', '#f0b090'][i % 4],
         s: 2 + Math.random() * 3,
@@ -593,7 +601,7 @@ function onLand(isDouble) {
       y: -R0 - 26,
       life: 1,
       size: 16,
-      col: z.s2,
+      col: zone.s2,
     });
     setTimeScale(0.4);
     setSlowTimer(0.1);
@@ -615,18 +623,18 @@ function onLand(isDouble) {
     buzz(20);
   }
   ensureRings();
-  const nt = ringType(run.level + 1);
-  if (nt !== ringType(run.level) && TYPE_INFO[nt] && (seenTypes[nt] || 0) < 3) {
-    seenTypes[nt] = (seenTypes[nt] || 0) + 1;
+  const nextType = ringType(run.level + 1);
+  if (nextType !== ringType(run.level) && TYPE_INFO[nextType] && (seenTypes[nextType] || 0) < 3) {
+    seenTypes[nextType] = (seenTypes[nextType] || 0) + 1;
     try {
       localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
     } catch (e) {}
     // Sin texto: el anillo de tipo distinto destella para avisar que algo cambia (se aprende
     // jugando, como en Geometry Dash).
     {
-      const nr = run.rings.get(run.level + 1);
-      if (nr) {
-        nr.flash = 1;
+      const nextRing = run.rings.get(run.level + 1);
+      if (nextRing) {
+        nextRing.flash = 1;
       }
     }
     buzz(12);
@@ -647,22 +655,22 @@ function onLand(isDouble) {
   }
   hazardsOnLand();
   {
-    const nr2 = run.rings.get(run.level + 1);
-    if (nr2 && nr2.type === 'orbita') {
-      nr2.phase = 0;
+    const nextRing = run.rings.get(run.level + 1);
+    if (nextRing && nextRing.type === 'orbita') {
+      nextRing.phase = 0;
     }
   } // el hueco del siguiente empieza a girar desde que llegas
-  const sr0 = run.rings.get(run.level);
-  const near = it => {
-    const sa = it.a + sr0.phase - (sr0.poff || 0),
-      dd = Math.atan2(Math.sin(sa - run.pAng), Math.cos(sa - run.pAng));
-    return Math.abs(dd) * rr(run.level) < 22;
+  const landedRing = run.rings.get(run.level);
+  const isNear = item => {
+    const itemAngle = item.a + landedRing.phase - (landedRing.poff || 0),
+      angleDiff = Math.atan2(Math.sin(itemAngle - run.pAng), Math.cos(itemAngle - run.pAng));
+    return Math.abs(angleDiff) * rr(run.level) < 22;
   };
-  const px0 = Math.cos(run.pAng) * rr(run.level),
-    py0 = Math.sin(run.pAng) * rr(run.level);
+  const planetX = Math.cos(run.pAng) * rr(run.level),
+    planetY = Math.sin(run.pAng) * rr(run.level);
   // estrella (moneda)
-  if (sr0 && sr0.coin && !sr0.coin.got && near(sr0.coin)) {
-    sr0.coin.got = true;
+  if (landedRing && landedRing.coin && !landedRing.coin.got && isNear(landedRing.coin)) {
+    landedRing.coin.got = true;
     setWallet(wallet + 1);
     setRunCoins(runCoins + 1);
     if (!tutorialState.tutorial) {
@@ -672,13 +680,13 @@ function onLand(isDouble) {
       localStorage.setItem('orbita_estrellas', String(wallet));
     } catch (e) {}
     if (!tutorialState.tutorial) {
-      const set = lvStarsGot(run.lvl);
-      if (!set.includes(run.level)) {
-        set.push(run.level);
+      const starRings = lvStarsGot(run.lvl);
+      if (!starRings.includes(run.level)) {
+        starRings.push(run.level);
         try {
-          const all = JSON.parse(localStorage.getItem('orbita_lvstars') || '{}');
-          all[run.lvl] = set;
-          localStorage.setItem('orbita_lvstars', JSON.stringify(all));
+          const allStars = JSON.parse(localStorage.getItem('orbita_lvstars') || '{}');
+          allStars[run.lvl] = starRings;
+          localStorage.setItem('orbita_lvstars', JSON.stringify(allStars));
         } catch (e) {}
       }
     }
@@ -687,13 +695,13 @@ function onLand(isDouble) {
     buzz(15);
     effects.texts.push({ txt: '+1 ★', x: 0, y: -R0 - 48, life: 1.2, size: 16, col: '#ffd36b' });
     for (let i = 0; i < 18; i++) {
-      const a = Math.random() * Math.PI * 2,
-        v = 40 + Math.random() * 100;
+      const angle = Math.random() * Math.PI * 2,
+        speed = 40 + Math.random() * 100;
       effects.particles.push({
-        x: px0,
-        y: py0,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
+        x: planetX,
+        y: planetY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
         life: 0.6 + Math.random() * 0.4,
         col: i % 2 ? '#fff6e0' : '#ffd36b',
         s: 1.5 + Math.random() * 2,
@@ -716,24 +724,24 @@ function onLand(isDouble) {
     }
   }
   // nebulosa o púlsar
-  if (sr0 && sr0.obj && !sr0.obj.got && near(sr0.obj)) {
-    sr0.obj.got = true;
+  if (landedRing && landedRing.obj && !landedRing.obj.got && isNear(landedRing.obj)) {
+    landedRing.obj.got = true;
     setPulse(1);
-    const pul = sr0.obj.kind === 'pulsar';
+    const isPulsar = landedRing.obj.kind === 'pulsar';
     for (let i = 0; i < 24; i++) {
-      const a = Math.random() * Math.PI * 2,
-        v = 40 + Math.random() * 120;
+      const angle = Math.random() * Math.PI * 2,
+        speed = 40 + Math.random() * 120;
       effects.particles.push({
-        x: px0,
-        y: py0,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
+        x: planetX,
+        y: planetY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
         life: 0.6 + Math.random() * 0.5,
-        col: i % 2 ? '#fff6e0' : pul ? '#9cc8ff' : '#ff9cc6',
+        col: i % 2 ? '#fff6e0' : isPulsar ? '#9cc8ff' : '#ff9cc6',
         s: 1.5 + Math.random() * 2,
       });
     }
-    if (pul) {
+    if (isPulsar) {
       effects.texts.push({
         txt: 'Radiación de púlsar: −1 anillo',
         x: 0,
@@ -769,31 +777,31 @@ function onLand(isDouble) {
     }
   }
   // presentar cada cosa nueva la primera vez que aparece
-  const nx = run.rings.get(run.level + 1);
-  if (nx && nx.coin && !seenTypes.monedaVista) {
+  const upcomingRing = run.rings.get(run.level + 1);
+  if (upcomingRing && upcomingRing.coin && !seenTypes.monedaVista) {
     seenTypes.monedaVista = 1;
     try {
       localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
     } catch (e) {}
     {
-      const nr = run.rings.get(run.level + 1);
-      if (nr) {
-        nr.flash = 1;
+      const nextRing = run.rings.get(run.level + 1);
+      if (nextRing) {
+        nextRing.flash = 1;
       }
     }
     buzz(12);
   }
-  if (nx && nx.obj && !nx.obj.got) {
-    const kk = nx.obj.kind === 'pulsar' ? 'pulsar' : 'nebulosa';
-    if (!seenTypes[kk]) {
-      seenTypes[kk] = 1;
+  if (upcomingRing && upcomingRing.obj && !upcomingRing.obj.got) {
+    const objectKind = upcomingRing.obj.kind === 'pulsar' ? 'pulsar' : 'nebulosa';
+    if (!seenTypes[objectKind]) {
+      seenTypes[objectKind] = 1;
       try {
         localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
       } catch (e) {}
       {
-        const nr = run.rings.get(run.level + 1);
-        if (nr) {
-          nr.flash = 1;
+        const nextRing = run.rings.get(run.level + 1);
+        if (nextRing) {
+          nextRing.flash = 1;
         }
       }
       buzz(12);
@@ -826,9 +834,9 @@ function eatRings() {
  * @param {number} x Posición horizontal del planeta, en unidades del juego desde el centro.
  * @param {number} y Posición vertical del planeta, en unidades del juego desde el centro.
  * @param {string} cause Causa: 'sun', 'nova', 'onda', 'comet', 'beam', 'sstar', choque…
- * @param {object} [who] Objeto culpable, que se resalta un momento.
+ * @param {object} [culprit] Objeto culpable, que se resalta un momento.
  */
-function die(x, y, cause, who) {
+function die(x, y, cause, culprit) {
   if (tutorialState.tutorial) {
     emit('tutorialRespawn', x, y);
     return;
@@ -836,8 +844,8 @@ function die(x, y, cause, who) {
   setState('dead');
   setDeadT(0);
   setCanRestart(false);
-  setCulprit(who || null);
-  setCulpritT(who ? 1.4 : 0);
+  setCulprit(culprit || null);
+  setCulpritT(culprit ? 1.4 : 0);
   if (cause === 'sun') {
     const r0 = Math.hypot(x, y);
     setSwallow({ p: 0, a: Math.atan2(y, x), r: r0, r0, done: false });
@@ -855,13 +863,13 @@ function die(x, y, cause, who) {
     setTimeScale(0.03);
     setSlowTimer(0.28);
     for (let i = 0; i < 80; i++) {
-      const a = Math.random() * Math.PI * 2,
-        v = 50 + Math.random() * 260;
+      const angle = Math.random() * Math.PI * 2,
+        speed = 50 + Math.random() * 260;
       effects.particles.push({
         x,
         y,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
         life: 1 + Math.random() * 1.2,
         col: ['#2b63c9', '#4fa35a', '#ffffff', '#8fd0ff'][i % 4],
         s: 2 + Math.random() * 3.5,
@@ -872,9 +880,9 @@ function die(x, y, cause, who) {
     sub();
     buzz([40, 30, 90]);
   }
-  const prevRing = bestOf(run.lvl),
+  const previousBest = bestOf(run.lvl),
     reached = run.level,
-    before = unlockedIds();
+    unlockedBefore = unlockedIds();
   if (run.score > records.best) {
     setBest(run.score);
     saveBest();
@@ -883,8 +891,8 @@ function die(x, y, cause, who) {
     setBestOf(run.lvl, reached);
   }
   saveRunStats();
-  const rescued = rescuedPlanets(before).length > 0;
-  const rec = reached > prevRing;
+  const rescued = rescuedPlanets(unlockedBefore).length > 0;
+  const isRecord = reached > previousBest;
   if (rescued) {
     markNewPlanets();
   }
@@ -896,7 +904,7 @@ function die(x, y, cause, who) {
       }
       start();
       sesTries++;
-      showTry(rec ? reached : 0);
+      showTry(isRecord ? reached : 0);
     },
     cause === 'sun' ? 2400 : 850,
   );
@@ -905,20 +913,21 @@ let sesTries = 1; // intentos de esta sesión en el nivel; vuelve a 1 al entrar 
 /**
  * Muestra "Intento N" grande y tenue, que se desvanece; si fue récord, lo celebra en dorado.
  *
- * @param {number} recRing Anillo del récord recién logrado, o 0 si no hubo récord.
+ * @param {number} recordRing Anillo del récord recién logrado, o 0 si no hubo récord.
  */
-function showTry(recRing) {
-  let el = document.getElementById('tryn');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'tryn';
-    el.setAttribute('aria-live', 'polite');
-    document.body.appendChild(el);
+function showTry(recordRing) {
+  let label = document.getElementById('tryn');
+  if (!label) {
+    label = document.createElement('div');
+    label.id = 'tryn';
+    label.setAttribute('aria-live', 'polite');
+    document.body.appendChild(label);
   }
-  el.innerHTML = 'Intento ' + sesTries + (recRing ? '<b>Récord · anillo ' + recRing + '</b>' : '');
-  el.classList.remove('go');
-  void el.offsetWidth;
-  el.classList.add('go');
+  label.innerHTML =
+    'Intento ' + sesTries + (recordRing ? '<b>Récord · anillo ' + recordRing + '</b>' : '');
+  label.classList.remove('go');
+  void label.offsetWidth;
+  label.classList.add('go');
 }
 
 /** Lo que este módulo hace al cargar el juego; main.js lo llama en orden. */
