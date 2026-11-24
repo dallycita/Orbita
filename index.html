@@ -7487,14 +7487,14 @@ const CHEV_R =
   var allPlanets = false;
   var shieldLeft = 0;
   var usedDouble = false;
-  var planetOk = (P) => allPlanets || P.ok();
-  var curP = () => PLANETS_P.find((P) => P.id === curPlanet) || PLANETS_P[3];
+  var planetOk = (planet) => allPlanets || planet.ok();
+  var curP = () => PLANETS_P.find((planet) => planet.id === curPlanet) || PLANETS_P[3];
   var pst = () => curP().st;
   var chargeMax = () => pst().charge;
   var sizeK = () => 1 + pst().size / 100 * 0.7;
   var jumpDur = () => Math.max(0.09, JUMP_DUR * (1 - pst().vel / 100 * 0.75));
   var catchMargin = () => 0.18 - pst().res / 100 * 0.6;
-  var unlockedIds = () => PLANETS_P.filter(planetOk).map((P) => P.id);
+  var unlockedIds = () => PLANETS_P.filter(planetOk).map((planet) => planet.id);
   function markNewPlanets() {
     try {
       localStorage.setItem("orbita_pl_nuevo", "1");
@@ -7518,7 +7518,7 @@ const CHEV_R =
       allPlanets = localStorage.getItem("orbita_p1_todos") === "1";
     } catch (e) {
     }
-    if (!PLANETS_P.some((P) => P.id === curPlanet)) {
+    if (!PLANETS_P.some((planet) => planet.id === curPlanet)) {
       curPlanet = "tierra";
     }
   }
@@ -7747,9 +7747,11 @@ const CHEV_R =
       ]
     }
   ];
-  function rescuedPlanets(before) {
-    const now = unlockedIds();
-    return PLANETS_P.filter((P) => now.includes(P.id) && !before.includes(P.id));
+  function rescuedPlanets(unlockedBefore) {
+    const unlockedNow = unlockedIds();
+    return PLANETS_P.filter(
+      (planet) => unlockedNow.includes(planet.id) && !unlockedBefore.includes(planet.id)
+    );
   }
 
   // src/js/game/progress.js
