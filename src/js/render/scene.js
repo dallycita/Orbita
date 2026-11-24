@@ -520,7 +520,7 @@ function renderScene() {
   }
   ctx.globalAlpha = 1;
 
-  // la salida del sistema isSolarLevel
+  // la salida del sistema solar
   if (state === 'play' && curGoal() > run.level) {
     const exitRadius = rr(curGoal()),
       visibility = clamp((262 - exitRadius) / 44, 0, 1);
