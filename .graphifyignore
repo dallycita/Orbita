@@ -1,0 +1,6 @@
+# Lo que Graphify no incluye en el mapa del proyecto
+# imágenes de diseño y muestras de música: no son código del juego
+material/
+# el juego armado (lo genera build.mjs a partir de src/): repetiría todo el código
+index.html
+graphify-out/
