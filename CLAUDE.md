@@ -9,11 +9,34 @@
 
 ## graphify
 
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+Hay un mapa del código en `graphify-out/` (grafo de conocimiento). Cuando existe `graphify-out/graph.json`, consultá el mapa antes de tu primer grep, búsqueda o lectura de un archivo fuente para una pregunta sobre el código.
 
-Rules:
-- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
-- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+### Cómo buscar en el código (ahorrar tokens sin perder calidad)
+
+1. Pregunta sobre una función o pieza concreta: primero `graphify explain "<nombre>"`, sin `--all` salvo que hagan falta todas las conexiones.
+2. Relación entre dos piezas: `graphify path "<A>" "<B>" --undirected`. El mapa no registra bien el estado compartido (variables que una pieza escribe y otra lee), así que revisá también qué setters de `core/` usan las dos.
+3. Pregunta general sobre un área (audio, pantallas, peligros…): `ls` de la carpeta más `graphify explain` sobre su archivo principal. No uses `graphify query` para esto.
+4. `graphify query` solo si nada de lo anterior sirve, y siempre con `--budget 800`.
+5. Cuando la respuesta está bajo un encabezado Markdown, `graphify section "<encabezado>"` imprime ese texto, así no hace falta abrir el .md.
+- No repitas una consulta que ya respondió. No leas `GRAPH_REPORT.md` salvo para una revisión de arquitectura completa.
+
+### Cómo leer el código
+
+6. Leé solo las líneas que el mapa o una búsqueda ya ubicaron (con `offset` y `limit`), no archivos enteros.
+7. Distinguí siempre la línea donde una función está definida de la línea donde se llama.
+8. Las conexiones `EXTRACTED` son confiables. Las `INFERRED` y `AMBIGUOUS` hay que confirmarlas en el código antes de afirmarlas.
+
+### Antes de cambiar algo
+
+9. Confirmá los llamadores con una sola búsqueda (`grep -rn "nombre(" src/js`), porque el mapa puede omitir alguno.
+10. Si el cambio toca la jugabilidad, corré la huella antes y después, como dice este CLAUDE.md.
+
+### Después de cambiar algo
+
+11. Corré `graphify update .` para mantener el mapa al día (solo AST, sin costo de API).
+
+### Agentes
+
+- Incluí estas reglas en el pedido de cualquier subagente que explore código.
+
+Un `graphify-out/graph.json` versionado se reescribe entero en cada build, así que un diff grande en él dentro de un pull request es esperable. No lo marques como ruido ni sugieras saltarte la reconstrucción del grafo ni sus hooks.
