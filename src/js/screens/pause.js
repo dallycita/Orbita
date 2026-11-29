@@ -322,6 +322,7 @@ function pausePress(e) {
     setChannelVolume(volumeDrag.k, ((e.clientX - rect.left) / rect.width) * 100, row);
   }
 }
+/** Fin del arrastre de volumen: suelta la fila y da una vibración corta. */
 const endVolumeDrag = () => {
   if (volumeDrag) {
     volumeDrag.row.classList.remove('drag');

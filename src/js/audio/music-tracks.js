@@ -48,11 +48,13 @@ function dKick(startTime) {
   oscillator.stop(startTime + 0.32);
   kickQueue.push(startTime);
 }
+/** Palmas: tres golpes muy seguidos de ruido de banda (~1600 Hz). */
 function playClap(startTime) {
   for (let i = 0; i < 3; i++) {
     noiseHit(startTime + i * 0.011, i < 2 ? 0.03 : 0.17, 'bandpass', 1600, 0.55, musicBus);
   }
 }
+/** Charles (hi-hat): ruido agudo, corto (cerrado) o largo (abierto). */
 function playHat(startTime, isOpen) {
   noiseHit(startTime, isOpen ? 0.17 : 0.035, 'highpass', 8000, isOpen ? 0.16 : 0.2, musicBus);
 }
@@ -250,6 +252,7 @@ function softKick(startTime, gain) {
   oscillator.stop(startTime + 0.5);
   kickQueue.push(startTime);
 }
+/** Caja sintetizada: un golpe de ruido de banda más un tono que cae. */
 function playSynthSnare(startTime) {
   noiseHit(startTime, 0.32, 'bandpass', 1800, 0.45, musicBus);
   const oscillator = AC.createOscillator(),
@@ -646,7 +649,7 @@ const PROG_ANDROMEDA = [
   [-2, [0, 4, 7]],
 ]; // i – bII – i – bVII
 const PHRYGIAN = [0, 1, 3, 7, 8, 10, 12, 13];
-const andromedaFreq = semitone => (ROOT_A / 2) * Math.pow(2, semitone / 12);
+const andromedaFreq = semitone => (ROOT_A / 2) * Math.pow(2, semitone / 12); // tónica de Andrómeda (ROOT_A), una octava abajo
 let andFast = false;
 let switchMsg = '¡A toda velocidad!';
 /**
@@ -788,7 +791,7 @@ const PROG_MAGELLAN = [
   [-5, [0, 4, 7]],
 ]; // I – II – vi – V
 const LYDIAN = [0, 2, 4, 6, 7, 9, 11, 12];
-const magellanFreq = semitone => (ROOT_MAGELLAN / 2) * Math.pow(2, semitone / 12);
+const magellanFreq = semitone => (ROOT_MAGELLAN / 2) * Math.pow(2, semitone / 12); // tónica de Magallanes (ROOT_MAGELLAN), una octava abajo
 /**
  * Nota de kalimba.
  *

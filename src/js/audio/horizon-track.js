@@ -445,6 +445,7 @@ function hzCrash(t0, gain) {
   src.start(t0);
   src.stop(t0 + 2.3);
 }
+/** Caja del Horizonte: un golpe corto de ruido de banda (~1900 Hz). */
 function hzSnare(t0, gain) {
   noiseHit(t0, 0.09, 'bandpass', 1900, gain, hzBus());
 }
@@ -455,6 +456,7 @@ const HZ_ACC = new Set([0, 3, 6, 8, 11, 14]);
 // Escala de Sol# menor en grados (0 = Sol#). El motivo se "secuencia" sobre los acordes: misma
 // forma, otra altura.
 const HZ_SC = [0, 2, 3, 5, 7, 8, 10];
+// Grado de la escala (`HZ_SC`) a semitonos sobre Sol#, con octavas.
 const hzDeg = d => {
   const o = Math.floor(d / 7),
     k = ((d % 7) + 7) % 7;

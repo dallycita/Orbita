@@ -41,6 +41,7 @@ let pScan = false;
 let pScanT = 0;
 let pSK = 0;
 let pUse = 0;
+/** Geometría del carrusel de planetas: radio base y centro, según el tamaño de pantalla. */
 const pGeom = () => ({ R0: Math.min(W * 0.2, H * 0.15), cx0: W / 2, cy0: H * 0.3 });
 
 /**

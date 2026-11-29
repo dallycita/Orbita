@@ -199,6 +199,7 @@ function press(e) {
     }
   }
 }
+/** Fin del gesto táctil: si el dedo que termina es el del gesto activo, lo cierra. */
 const endGest = e => {
   if (input.gest && e.pointerId === input.gest.id) {
     setGest(null);

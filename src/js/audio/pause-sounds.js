@@ -212,6 +212,7 @@ function pzSnd(kind, v) {
   } catch (e) {}
 }
 
+/** Tic de la cuenta atrás: envoltorio de `pzSnd('count', i)`. */
 function pzTick(i) {
   pzSnd('count', i);
 }

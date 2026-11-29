@@ -77,6 +77,7 @@ function strainNow() {
     nearness = clamp((1.5 - (run.pLevel - hole.sunLevel - catchMargin())) / 1.1, 0, 1);
   return nearness * (0.25 + 0.75 * fragility);
 }
+/** Nombre del poder del planeta actual, o '' si no tiene. */
 function getPowerName() {
   const planet = curP();
   return planet && planet.power ? planet.power[0] : '';

@@ -294,8 +294,10 @@ function typeSignal(levelIndex) {
   signalTimer = setTimeout(typeNextLetter, 420);
 }
 
+/** Indica si los niveles están desbloqueados; por ahora siempre `true`. */
 const areLevelsUnlocked = () =>
-  true; /** Al terminar la pantalla de presentación, abre el inicio. */
+  true;
+/** Al terminar la pantalla de presentación, abre el inicio. */
 function afterSplash() {
   openScreen('home', true);
 }

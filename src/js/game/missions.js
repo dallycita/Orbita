@@ -69,6 +69,7 @@ function misLoad() {
   return MIS;
 }
 
+/** Guarda el estado de las misiones (`MIS`) en el navegador. */
 function misSave() {
   try {
     localStorage.setItem('orbita_mis', JSON.stringify(MIS));
@@ -97,6 +98,7 @@ function misRoll() {
   misSave();
 }
 
+/** Busca la definición de una misión por su id. */
 const misDef = id => MIS_DAILY.find(mission => mission.id === id);
 
 /**

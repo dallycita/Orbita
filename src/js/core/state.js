@@ -13,11 +13,13 @@ const records = {
   attempts3: 0,
   attempts: 0,
 };
+/** Guarda el récord de puntos (`best`) en el navegador. */
 const saveBest = () => {
   try {
     localStorage.setItem('orbita_best_v2', String(records.best));
   } catch (e) {}
 };
+/** Guarda el mejor anillo alcanzado (`bestRing`) en el navegador. */
 const saveBestRing = () => {
   try {
     localStorage.setItem('orbita_p1_anillo', String(records.bestRing));

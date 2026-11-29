@@ -156,6 +156,7 @@ function misWhoosh(isOpening) {
     );
   } catch (e) {}
 }
+/** Cierra la pantalla de misiones y detiene su cuenta atrás. */
 function closeMissions() {
   if (!misOpen) {
     return;
