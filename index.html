@@ -8607,7 +8607,6 @@ const CHEV_R =
     } catch (e) {
     }
     elWallet = document.getElementById("wallet");
-    updateWallet(false);
     for (const levelIndex in LATE_LEVEL_COURSES) {
       const course = ["clasico"];
       for (const [count, type] of LATE_LEVEL_COURSES[levelIndex]) {
@@ -10258,7 +10257,7 @@ const CHEV_R =
         if (wave.learn && !wave.safe && !wave.hitDone && state === "play") {
           const orbitRadius = rr(run.pLevel) * S, dirX = Math.cos(run.pAng), dirY = Math.sin(run.pAng), perpX = -dirY, perpY = dirX;
           for (let j = 0; j < 2; j++) {
-            const phase = frac(time.t * 1.6 + j * 0.5), arrowDistance = orbitRadius + (18 + phase * (limitRadius - orbitRadius - 26)) * 1, arrowX = CX + dirX * arrowDistance, arrowY = CY + dirY * arrowDistance;
+            const phase = frac(time.t * 1.6 + j * 0.5), arrowDistance = orbitRadius + (18 + phase * (limitRadius - orbitRadius - 26)), arrowX = CX + dirX * arrowDistance, arrowY = CY + dirY * arrowDistance;
             ctx.globalAlpha = Math.sin(Math.PI * phase) * 0.95;
             ctx.strokeStyle = "#ffd36b";
             ctx.lineWidth = 3 * S;
@@ -13250,7 +13249,6 @@ const CHEV_R =
       float night = smoothstep(.1, -.2, dn);
       c += vec3(1., .72, .38)*cl.g*night*(1. - cl.r)*.9;
     }
-    if (uSpec > 0. && uK != 0){ }
     // atmósfera: borde azulado que crece hacia el contorno del lado iluminado
     float rim = pow(1. - n.z, 2.6);
     float rl = smoothstep(-.3, .6, dn);
@@ -14909,7 +14907,7 @@ const CHEV_R =
     const cardCenter = (i) => {
       const artBox = lvArts[i];
       if (!artBox || !artBox.getBoundingClientRect) {
-        return [W / 2 - (i - scrollPos) * 0, H * 0.3];
+        return [W / 2, H * 0.3];
       }
       const rect = artBox.getBoundingClientRect();
       return [rect.left + rect.width / 2, rect.top + rect.height / 2];
@@ -16089,7 +16087,7 @@ const CHEV_R =
       for (let ring = 1; ring < 5; ring++) {
         ctx.globalAlpha = zoomProgress * ringAlphas[ring];
         ctx.strokeStyle = BONE;
-        ctx.lineWidth = ring === 0 ? 2 : 1;
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(CX, CY, rr(ring) * S, 0, Math.PI * 2);
         ctx.stroke();
@@ -17473,7 +17471,6 @@ const CHEV_R =
   var openAchievement = null;
   var activeTab = "diarias";
   var countdownTimer = null;
-  var panelFx = 0;
   var misOpen = false;
   var tabSwitchDirection = 0;
   function showMissionPing() {
@@ -17514,7 +17511,6 @@ const CHEV_R =
   function openMissions() {
     misLoad();
     misOpen = true;
-    panelFx = 0;
     counterAnimation.v = null;
     misWhoosh(true);
     if (elMis) {
@@ -18132,7 +18128,7 @@ const CHEV_R =
         if (rowEl) {
           rowEl.classList.add("flash");
         }
-        playClaimBurst(fromRect, amount, isBig);
+        playClaimBurst(fromRect, isBig);
       })
     );
   }
@@ -18146,7 +18142,7 @@ const CHEV_R =
     return '<div class="mdet" style="--hc:' + color + '"><div class="mdbg"></div><div class="mdcard" data-r="a' + openAchievement + '"><div class="mgrab"></div><button type="button" class="mdx" aria-label="Cerrar">×</button><canvas class="mplanet mbig" data-kind="' + achievement.id + '" data-big="1" aria-hidden="true"></canvas><div class="mdt">' + achievement.t + '</div><div class="mdd">' + tintGalaxyNames(achievement.d || description) + "</div>" + right + (MIS_FACT[achievement.id] ? '<div class="mdf"><div class="mdk">Dato real</div><p>' + MIS_FACT[achievement.id] + "</p></div>" : "") + "</div></div>";
   }
   var counterAnimation = { v: null, raf: 0 };
-  function playClaimBurst(fromRect, amount, isBig) {
+  function playClaimBurst(fromRect, isBig) {
     const counterEl = elMis.querySelector && elMis.querySelector(".mwal .c");
     if (!fromRect || !counterEl || !counterEl.getBoundingClientRect) {
       counterAnimation.v = null;

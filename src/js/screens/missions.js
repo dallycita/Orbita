@@ -40,7 +40,6 @@ function buildCrystalIcon() {
 var openAchievement = null;
 var activeTab = 'diarias';
 var countdownTimer = null;
-var panelFx = 0;
 var misOpen = false;
 var tabSwitchDirection = 0;
 /**
@@ -106,7 +105,6 @@ let elMis;
 function openMissions() {
   misLoad();
   misOpen = true;
-  panelFx = 0;
   counterAnimation.v = null;
   misWhoosh(true);
   if (elMis) {
@@ -178,7 +176,8 @@ function closeMissions() {
   }
 }
 /**
- * Arpegio de cobrar un premio.
+ * Arpegio de cobrar un premio. Hoy el juego no lo llama (el mismo arpegio está dentro de
+ * `playClaimBurst`); se conserva porque la prueba de audio lo ejerce. Ver docs/pendientes.
  *
  * @param {boolean} isBig true para el arpegio largo (logros y premio del día).
  */
@@ -942,7 +941,7 @@ function renderMissions() {
       if (rowEl) {
         rowEl.classList.add('flash');
       }
-      playClaimBurst(fromRect, amount, isBig);
+      playClaimBurst(fromRect, isBig);
     }),
   );
 }
@@ -1010,10 +1009,9 @@ var counterAnimation = { v: null, raf: 0 };
  * uno en uno con una escala de cristal.
  *
  * @param {Element} fromRect Elemento desde donde salen los cristales.
- * @param {number} amount Polvo estelar ganado.
  * @param {boolean} isBig true para premios grandes (más cristales).
  */
-function playClaimBurst(fromRect, amount, isBig) {
+function playClaimBurst(fromRect, isBig) {
   const counterEl = elMis.querySelector && elMis.querySelector('.mwal .c');
   if (!fromRect || !counterEl || !counterEl.getBoundingClientRect) {
     counterAnimation.v = null;

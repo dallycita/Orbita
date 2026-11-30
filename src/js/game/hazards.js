@@ -873,7 +873,7 @@ function drawWave(wave) {
           perpY = dirX;
         for (let j = 0; j < 2; j++) {
           const phase = frac(time.t * 1.6 + j * 0.5),
-            arrowDistance = orbitRadius + (18 + phase * (limitRadius - orbitRadius - 26)) * 1,
+            arrowDistance = orbitRadius + (18 + phase * (limitRadius - orbitRadius - 26)),
             arrowX = CX + dirX * arrowDistance,
             arrowY = CY + dirY * arrowDistance;
           ctx.globalAlpha = Math.sin(Math.PI * phase) * 0.95;

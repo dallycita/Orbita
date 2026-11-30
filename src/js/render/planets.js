@@ -313,7 +313,6 @@ const PLGL = (() => {
       float night = smoothstep(.1, -.2, dn);
       c += vec3(1., .72, .38)*cl.g*night*(1. - cl.r)*.9;
     }
-    if (uSpec > 0. && uK != 0){ }
     // atmósfera: borde azulado que crece hacia el contorno del lado iluminado
     float rim = pow(1. - n.z, 2.6);
     float rl = smoothstep(-.3, .6, dn);

@@ -668,7 +668,7 @@ function drawLevelsBG() {
   const cardCenter = i => {
     const artBox = lvArts[i];
     if (!artBox || !artBox.getBoundingClientRect) {
-      return [W / 2 - (i - scrollPos) * 0, H * 0.3];
+      return [W / 2, H * 0.3];
     }
     const rect = artBox.getBoundingClientRect();
     return [rect.left + rect.width / 2, rect.top + rect.height / 2];

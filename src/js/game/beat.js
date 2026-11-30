@@ -514,7 +514,6 @@ export function initBeatObjects() {
     wallet = parseInt(localStorage.getItem('orbita_estrellas') || '0', 10) || 0;
   } catch (e) {}
   elWallet = document.getElementById('wallet');
-  updateWallet(false);
   for (const levelIndex in LATE_LEVEL_COURSES) {
     const course = ['clasico'];
     for (const [count, type] of LATE_LEVEL_COURSES[levelIndex]) {

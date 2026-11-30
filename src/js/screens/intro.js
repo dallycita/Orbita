@@ -599,7 +599,7 @@ function renderIntro() {
     for (let ring = 1; ring < 5; ring++) {
       ctx.globalAlpha = zoomProgress * ringAlphas[ring];
       ctx.strokeStyle = BONE;
-      ctx.lineWidth = ring === 0 ? 2 : 1;
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(CX, CY, rr(ring) * S, 0, Math.PI * 2);
       ctx.stroke();
