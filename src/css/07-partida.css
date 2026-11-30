@@ -1,20 +1,17 @@
 /* durante la partida: marcador, estrellas, botón de pausa, "Intento N" */
-#wallet {
-  position: absolute;
-  font-weight: 500;
-  font-size: 14px;
-  pointer-events: none;
-  transition: opacity 0.3s;
-}
-#wallet.pop {
-  animation: wpop 0.45s ease-out;
-}
 #hud {
   left: 0;
   right: 0;
   text-align: center;
   pointer-events: none;
   transition: opacity 0.3s;
+  top: max(3vh, 18px);
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
 }
 #score small {
   font-size: 0.38em;
@@ -72,13 +69,36 @@
     stroke-dashoffset 0.25s ease-out,
     stroke 0.2s;
 }
-/* contador de estrellas: sin caja, estrella dentro de un anillo de progreso (como los anillos del juego) */
+/* contador de estrellas: anillo de progreso con la estrella dentro, en la fila de pausa */
 #wallet {
+  position: absolute;
+  font-weight: 500;
+  font-size: 14px;
+  pointer-events: none;
+  transition: opacity 0.3s;
   display: flex;
   font:
     500 14px 'Unbounded',
     system-ui,
     sans-serif;
+  color: var(--fg);
+  z-index: 7;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  letter-spacing: 0.04em;
+  gap: 6px;
+  text-shadow: none;
+  align-items: center;
+  top: max(3vh, 18px);
+  height: 48px;
+  line-height: 1;
+  box-sizing: border-box;
+  right: max(22px, env(safe-area-inset-right));
+}
+#wallet.pop {
+  animation: wpop 0.45s ease-out;
 }
 #wallet .wb {
   fill: none;
@@ -99,13 +119,6 @@
   fill: var(--gold);
   filter: drop-shadow(0 0 4px rgba(255, 211, 107, 0.6));
 }
-#wallet i {
-  font-style: normal;
-}
-/* contador de estrellas: texto limpio */
-#wallet {
-  color: var(--fg);
-}
 #wallet .wst {
   width: 15px;
   height: 15px;
@@ -118,6 +131,7 @@
   font-size: 14px;
 }
 #wallet i {
+  font-style: normal;
   text-shadow: none;
   font-size: 12px;
   color: rgba(236, 230, 216, 0.4);
@@ -128,24 +142,7 @@
 #wallet.pop .wst {
   animation: wstar 0.5s ease-out;
 }
-/* misma fila exacta que el botón de volver y el título: caja de 48px centrada */
-#wallet {
-  z-index: 7;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  letter-spacing: 0.04em;
-  gap: 6px;
-  text-shadow: none;
-  align-items: center;
-  top: max(3vh, 18px);
-  height: 48px;
-  line-height: 1;
-  box-sizing: border-box;
-  right: max(22px, env(safe-area-inset-right));
-}
-/* reinicio instantáneo: "Intento N" en el espacio */
+/* "Intento N": arriba, bajo el marcador, con la tipografía de las transmisiones */
 #tryn {
   position: absolute;
   left: 0;
@@ -154,6 +151,16 @@
   text-align: center;
   pointer-events: none;
   opacity: 0;
+  font:
+    400 13px 'Space Mono',
+    ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgba(236, 230, 216, 0.88);
+  text-shadow: 0 0 12px rgba(5, 7, 13, 0.9);
+  top: calc(max(3vh, 18px) + 62px);
 }
 #tryn b {
   display: block;
@@ -162,6 +169,17 @@
   text-transform: uppercase;
   color: var(--gold);
   text-shadow: 0 0 14px rgba(255, 211, 107, 0.6);
+  margin-top: 6px;
+  font:
+    400 10px 'Space Mono',
+    ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: 0.28em;
+}
+#tryn.go {
+  animation: tryn 1.6s ease-out both;
+  animation-duration: 1.8s;
 }
 /* pausa: salir a los niveles */
 #quit {
@@ -191,46 +209,19 @@ body.playing #quit {
 #quit:hover {
   opacity: 1;
 }
-/* "Intento N" más discreto: arriba, bajo el marcador, con la letra de las transmisiones */
-#tryn {
-  font:
-    400 13px 'Space Mono',
-    ui-monospace,
-    Menlo,
-    monospace;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: rgba(236, 230, 216, 0.88);
-  text-shadow: 0 0 12px rgba(5, 7, 13, 0.9);
-}
-#tryn b {
-  margin-top: 6px;
-  font:
-    400 10px 'Space Mono',
-    ui-monospace,
-    Menlo,
-    monospace;
-  letter-spacing: 0.28em;
-}
-#tryn.go {
-  animation: tryn 1.6s ease-out both;
-  animation-duration: 1.8s;
-}
-/* marcador de juego: barra fina arriba en lugar del número grande */
+/* marcador grande y récord ocultos: la partida usa la barra fina de arriba.
+   El !important gana a #scorewrap (display: grid) para mantenerlos fuera. */
 #scorewrap,
 #best {
   display: none !important;
 }
-#hud {
-  top: max(3vh, 18px);
-  height: 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
+/* la barra de progreso también queda oculta; se muestra el número (#pnum) en su lugar.
+   El !important mantiene #pbar fuera pese a su propia regla de display. */
 #pbar {
   width: min(44vw, 300px);
+  align-items: center;
+  gap: 7px;
+  display: none !important;
 }
 #pbar .bh {
   flex: 0 0 auto;
@@ -311,16 +302,6 @@ body.playing #quit {
 #pbar.beat .ln u {
   opacity: 0.35;
 }
-/* la barra en la misma línea que pausa y estrellas; el número cuelga debajo sin moverla */
-#hud {
-  position: absolute;
-}
-/* vuelve el conteo de anillos, pero discreto: en la línea de pausa y estrellas, sin robar la atención */
-#pbar {
-  align-items: center;
-  gap: 7px;
-  display: none !important;
-}
 #pnum {
   margin-top: 0;
   text-align: center;
@@ -352,9 +333,6 @@ body.playing #quit {
 #pnum.beat {
   color: #ffe7a8;
   text-shadow: 0 0 16px rgba(255, 211, 107, 0.45);
-}
-#tryn {
-  top: calc(max(3vh, 18px) + 62px);
 }
 #pnum,
 #tryn,
