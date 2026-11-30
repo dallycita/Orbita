@@ -2599,6 +2599,7 @@ canvas {
   max-width: 440px;
   margin: 0 auto;
   padding: 22px 28px 56px;
+  padding-top: 18px;
 }
 #missions .mtabs {
   display: flex;
@@ -2913,6 +2914,7 @@ canvas {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: rgba(236, 230, 216, 0.5);
+  margin-top: 24px;
 }
 #missions .mhead em {
   font-style: normal;
@@ -2960,13 +2962,27 @@ canvas {
   place-items: center;
   border: 1px solid rgba(143, 208, 255, 0.18);
   overflow: hidden;
+  --mc: #8fd0ff;
+  border-color: color-mix(in srgb, var(--mc) 22%, transparent);
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--mc) 10%, transparent),
+    rgba(5, 6, 12, 0.35)
+  );
 }
 #missions .mic svg {
   width: 22px;
   height: 22px;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: color-mix(in srgb, var(--mc) 70%, var(--white));
 }
 #missions .mic img {
   object-fit: contain;
+  width: 44px;
+  height: 44px;
 }
 #missions .mc .mbar {
   margin-top: 9px;
@@ -3076,6 +3092,9 @@ canvas {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: rgba(236, 230, 216, 0.5);
+  margin-top: 22px;
+  padding: 0 2px;
+  gap: 12px;
 }
 #missions .mstreak b {
   font-weight: 400;
@@ -3084,11 +3103,16 @@ canvas {
 #missions .mstreak .days {
   display: flex;
   gap: 6px;
+  flex: 1;
+  justify-content: center;
 }
 #missions .mstreak .days b {
   height: 4px;
   border-radius: 3px;
   background: rgba(236, 230, 216, 0.12);
+  width: auto;
+  flex: 1;
+  max-width: 22px;
 }
 #missions .mstreak .days b.on {
   background: var(--orange);
@@ -3096,9 +3120,6 @@ canvas {
 }
 #missions .mc.flash {
   animation: misFlash 0.9s ease-out;
-}
-#missions .mwrap {
-  padding-top: 18px;
 }
 /* Misiones · rediseño: tarjeta de vidrio destacada (pequeña) + tarjetas */
 #missions .mhero {
@@ -3255,30 +3276,6 @@ canvas {
 #missions .mhero.flash {
   animation: misFlash 0.9s ease-out;
 }
-#missions .mhead {
-  margin-top: 24px;
-}
-#missions .mic svg {
-  fill: none;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke: color-mix(in srgb, var(--mc) 70%, var(--white));
-}
-#missions .mstreak {
-  margin-top: 22px;
-  padding: 0 2px;
-  gap: 12px;
-}
-#missions .mstreak .days {
-  flex: 1;
-  justify-content: center;
-}
-#missions .mstreak .days b {
-  width: auto;
-  flex: 1;
-  max-width: 22px;
-}
 #missions .mstreak .sev {
   display: flex;
   align-items: center;
@@ -3302,19 +3299,6 @@ canvas {
   #missions .mhero .ha {
     font-size: 22px;
   }
-}
-#missions .mic img {
-  width: 44px;
-  height: 44px;
-}
-#missions .mic {
-  --mc: #8fd0ff;
-  border-color: color-mix(in srgb, var(--mc) 22%, transparent);
-  background: radial-gradient(
-    circle at 50% 45%,
-    color-mix(in srgb, var(--mc) 10%, transparent),
-    rgba(5, 6, 12, 0.35)
-  );
 }
 /* al cambiar de pestaña: el panel no se mueve, solo el contenido cambia con un fundido corto */
 #missions.still .mpanel,
