@@ -23,10 +23,10 @@ original citaba los nombres de archivo de antes de modularizar):
 
 - 🔲 **El tutorial nunca se ofrece al empezar** (`core/run-state.js:48`: `tutorialDone: true`). Solo se llega a él
   desde "Repetir tutorial". Confirmar si es intencional ("se aprende jugando").
-- ⏳ **Shader de la esfera de los planetas** (`render/planets.js`): hay un bloque vacío
-  `if (uSpec > 0. && uK != 0){ }` (L316) y el uniform `uLay` se declara (L251) y se pasa a `0` desde JS (L565)
-  pero el GLSL nunca lo lee. En los cráteres, `c4` (L147) es un `vec2(0.)` que no se usa (⚠️ `c3` en L147-149
-  **sí** se usa: la nota vieja era imprecisa).
+- ✅/⏳ **Shader de la esfera de los planetas** (`render/planets.js`): el bloque vacío
+  `if (uSpec > 0. && uK != 0){ }` ya se quitó (commit `fc04d01`) ✅. Queda ⏳: el uniform `uLay` se declara y se
+  pasa a `0` desde JS pero el GLSL nunca lo lee, y `c4` es un `vec2(0.)` sin uso en los cráteres (⚠️ `c3` **sí**
+  se usa). Tocar uniforms del shader es más delicado; se deja para una revisión aparte.
 - ✅ **Comentario viejo de la lente gravitacional** (`game/gravitational-lens.js:15-17`): ya corregido; el
   comentario describe `BEND_AT = { 3: [26, 28] }` y no queda rastro del viejo "anillos 27–33".
 - ⏳ **Pantalla que nunca existe** (`screens/controls.js:93`, antes `19-controles.js` `press()`): la condición
@@ -34,9 +34,8 @@ original citaba los nombres de archivo de antes de modularizar):
   `misOpen`, no con `state`). Esa parte del `OR` nunca se cumple.
 - ✅ **Parámetro sin uso** (`render/sprites.js:102`, antes `21-dibujo.js`): `drawCharge(px, py, zoom)` no usa el
   tercer parámetro; ya está documentado así en su JSDoc ("Zoom de la escena (no se usa)"). Se mantiene por la firma.
-- ⏳/✅ **Cálculos que no hacen nada** (`screens/level-cards.js`, antes `33-tarjetas-niveles.js`, `drawLevelsBG`):
-  `zA`/`zB` (que valían siempre 1) ya se eliminaron ✅; queda `W / 2 - (i - scrollPos) * 0` (L671), el `* 0` que
-  no hace nada ⏳.
+- ✅ **Cálculos que no hacen nada** (`screens/level-cards.js`, `drawLevelsBG`): `zA`/`zB` ya se habían
+  eliminado, y el `W / 2 - (i - scrollPos) * 0` se quitó en el commit `fc04d01`.
 - ℹ️ **Números de nivel mezclados:** en comentarios y shaders los niveles van del 1 al 8 (Magallanes es el 2); en
   el código `lvl` empieza en 0 (`lvl === 1` es Magallanes).
 - ℹ️ **Evento con número** (`data/missions.js`, `game/run.js:492`, antes `34-misiones.js`): la misión `streak3` usa
@@ -52,8 +51,11 @@ original citaba los nombres de archivo de antes de modularizar):
 
 ## Pendiente de la limpieza misma (para la Fase 7)
 
-- **CSS:** quedan 96 selectores repetidos que no se pudieron juntar sin riesgo de cambiar la cascada, 39
-  `!important` y el orden por componente. Se resuelven al partir el CSS por componente, regla por regla.
+- **CSS (Fase 5, en curso):** ya se juntaron las reglas repetidas de `02-navegacion`, `07-partida` y `08-panel`
+  (completos) y subsets seguros de `05-planetas` y `06-misiones`. Falta `04-niveles` (40+ selectores repetidos,
+  15 `!important`, con una sola escena de huella — diferido por riesgo) y las cadenas de override con `!important`
+  de `.back`/`.arrow` en `05-planetas`. Para hacerlas con seguridad conviene agregar escenas de huella de los
+  estados `:hover`/`:active`/`.done`/`.nuevo` primero.
 - **Ternarios anidados (55):** se parten al rehacer cada función (fases 9 y 12), para no tocarlas dos veces.
 
 ## Pedido de la dueña para después de la limpieza
@@ -65,10 +67,12 @@ original citaba los nombres de archivo de antes de modularizar):
   tarjetas de "Rescatado/Rescatados" con su miniatura, pero solo se usaba para saber si hubo planetas nuevos; nunca
   entraba al panel. En la limpieza se reemplazó por `rescuedPlanets()`, que da lo mismo sin armar el HTML.
   Decidir si las tarjetas deben aparecer en el panel de victoria.
-- ⏳ **Llamada repetida** (`game/beat.js`, `initBeatObjects`): llama dos veces a `updateWallet(false)` (L517 y L535).
-- ⏳ **Multiplicación por 1** (`game/hazards.js`, dibujo de la onda): un `* 1` que no hace nada (L876).
-- ⏳ **Restos en misiones** (`screens/missions.js`): `panelFx` se asigna (L43/L109) y nunca se lee; `misClaimSound`
-  está definido (L185) pero el juego no lo llama (su arpegio está repetido dentro de `playClaimBurst`, que además
-  recibe `amount` —L1016— sin usarlo).
-- ⏳ **Anillo grueso que nunca se dibuja** (`screens/intro.js`, anillos del acercamiento): el bucle empieza en
-  `ring = 1` (L599) y el trazo grueso es para `ring === 0` (L602), así que nunca se usa.
+- ✅ **Llamada repetida** (`game/beat.js`, `initBeatObjects`): se quitó la llamada repetida a `updateWallet(false)`
+  (queda una) en el commit `fc04d01`.
+- ✅ **Multiplicación por 1** (`game/hazards.js`, dibujo de la onda): el `* 1` se quitó en el commit `fc04d01`.
+- ✅/ℹ️ **Restos en misiones** (`screens/missions.js`): en el commit `fc04d01` se quitó `panelFx` (nunca leído) y
+  el parámetro `amount` sin uso de `playClaimBurst`. `misClaimSound` se **conservó** y se documentó como no usada
+  (su arpegio está duplicado en `playClaimBurst`): borrarla obligaba a tocar la prueba de audio `pruebas/audio.mjs`,
+  que la ejerce; queda para esa revisión.
+- ✅ **Anillo grueso que nunca se dibuja** (`screens/intro.js`, anillos del acercamiento): se simplificó
+  `ctx.lineWidth` a `1` (el trazo grueso de `ring === 0` nunca se usaba) en el commit `fc04d01`.
