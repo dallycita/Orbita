@@ -10610,6 +10610,12 @@ const CHEV_R =
     if (novaSrc.length) {
       drawNovaShells();
     }
+    drawSpeedStars();
+    drawBeams();
+    drawComets();
+    ctx.globalAlpha = 1;
+  }
+  function drawSpeedStars() {
     for (const star of sstars) {
       if (run.level < star.from) {
         continue;
@@ -10649,6 +10655,8 @@ const CHEV_R =
         ctx.fill();
       }
     }
+  }
+  function drawBeams() {
     for (const beam of beams) {
       const beamRadius = rr(beam.k) * S;
       if (beamRadius < 4) {
@@ -10674,6 +10682,8 @@ const CHEV_R =
         ctx.stroke();
       }
     }
+  }
+  function drawComets() {
     for (const comet of comets) {
       const cometRadius = rr(comet.k) * S;
       if (cometRadius < 6) {
@@ -10754,7 +10764,6 @@ const CHEV_R =
       ctx.arc(headX, headY, 5.5 * S * (0.5 + 0.5 * appear), 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
   }
   function drawFlare() {
     if (flareT <= 0) {

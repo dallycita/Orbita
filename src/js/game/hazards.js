@@ -1363,6 +1363,16 @@ function drawHazards() {
   if (novaSrc.length) {
     drawNovaShells();
   }
+  drawSpeedStars();
+  drawBeams();
+  drawComets();
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Dibuja las estrellas veloces de M87: su órbita de Kepler punteada, su estela y su brillo.
+ */
+function drawSpeedStars() {
   // órbitas y estrellas veloces
   for (const star of sstars) {
     if (run.level < star.from) {
@@ -1411,6 +1421,12 @@ function drawHazards() {
       ctx.fill();
     }
   }
+}
+
+/**
+ * Dibuja los rayos de energía: el anillo de aviso que parpadea y luego el disparo que se desvanece.
+ */
+function drawBeams() {
   // rayos de energía
   for (const beam of beams) {
     const beamRadius = rr(beam.k) * S;
@@ -1437,6 +1453,12 @@ function drawHazards() {
       ctx.stroke();
     }
   }
+}
+
+/**
+ * Dibuja los cometas rasantes: el camino iluminado sobre tu anillo, las colas de gas y polvo y la cabeza.
+ */
+function drawComets() {
   // cometas rasantes: el camino se ilumina y luego avanza por tu anillo
   for (const comet of comets) {
     const cometRadius = rr(comet.k) * S;
@@ -1539,7 +1561,6 @@ function drawHazards() {
     ctx.arc(headX, headY, 5.5 * S * (0.5 + 0.5 * appear), 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.globalAlpha = 1;
 }
 /** Dibuja el destello blanco de la llamarada del agujero negro sobre toda la pantalla. */
 function drawFlare() {
