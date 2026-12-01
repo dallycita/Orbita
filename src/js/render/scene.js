@@ -90,49 +90,8 @@ function renderScene() {
   drawSky();
 
   // agujero negro: crece desde el centro y se traga los anillos
-  const holeRadius = Math.max(rr(hole.sunLevel), SUN),
-    // bhWob: el empujón de Júpiter lo hace temblar
-    holeScreenRadius =
-      (holeRadius + effects.pulse * 2) * S * (1 + 0.07 * Math.sin(time.t * 38) * bhWob);
-  const holeGlow = ctx.createRadialGradient(
-    CX,
-    CY,
-    holeScreenRadius * 0.9,
-    CX,
-    CY,
-    holeScreenRadius * 2.5,
-  );
-  holeGlow.addColorStop(0, 'rgba(255,90,31,.32)');
-  holeGlow.addColorStop(0.35, 'rgba(255,90,31,.08)');
-  holeGlow.addColorStop(1, 'rgba(255,90,31,0)');
-  ctx.fillStyle = holeGlow;
-  ctx.beginPath();
-  ctx.arc(CX, CY, holeScreenRadius * 2.5, 0, Math.PI * 2);
-  ctx.fill();
-  // restos cayendo en espiral
-  for (const piece of effects.debris) {
-    ctx.globalAlpha = 0.22 * clamp((piece.r - holeRadius) / 40, 0, 1);
-    ctx.fillStyle = BONE;
-    ctx.fillRect(
-      CX + Math.cos(piece.a) * piece.r * S - 0.8,
-      CY + Math.sin(piece.a) * piece.r * S - 0.8,
-      1.6,
-      1.6,
-    );
-  }
-  ctx.globalAlpha = 1;
-  brandHole(CX, CY, holeScreenRadius, 1, effects.pulse * 0.35 + effects.holeFlare);
-  // anillos que el agujero negro acaba de tragarse: se estiran y caen dentro
-  for (const burn of effects.burns) {
-    const burnRadius = holeRadius * S * (1 + 0.3 * burn.life);
-    ctx.globalAlpha = burn.life * 0.8;
-    ctx.strokeStyle = zone.s1;
-    ctx.lineWidth = 5 * burn.life + 1;
-    ctx.beginPath();
-    ctx.arc(CX, CY, burnRadius, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
+  const holeRadius = Math.max(rr(hole.sunLevel), SUN);
+  drawBlackHole(holeRadius, zone);
 
   const kick = state === 'play' || state === 'menu' ? beatKick() : 0,
     breath = state === 'play' ? bassBreath() : 0;
@@ -433,98 +392,7 @@ function renderScene() {
   }
   ctx.globalAlpha = 1;
 
-  // la salida del sistema solar
-  if (state === 'play' && curGoal() > run.level) {
-    const exitRadius = rr(curGoal()),
-      visibility = clamp((262 - exitRadius) / 44, 0, 1);
-    if (visibility > 0.01) {
-      const exitScreenRadius = exitRadius * S,
-        blink = 0.5 + 0.5 * Math.sin(time.t * 5);
-      ctx.globalAlpha = visibility * (0.6 + 0.35 * blink);
-      ctx.strokeStyle = zone.s2;
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([10, 6]);
-      ctx.beginPath();
-      ctx.arc(CX, CY, exitScreenRadius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const labelAngle = -Math.PI / 2 + 0.45;
-      ctx.globalAlpha = visibility;
-      ctx.fillStyle = zone.s2;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '700 12px Unbounded, system-ui, sans-serif';
-      const ringsLeft = curGoal() - run.level,
-        label = tutorialState.tutorial ? 'Meta' : 'Salida';
-      ctx.fillText(
-        ringsLeft === 1 ? label + ' · ¡el último!' : label + ' · faltan ' + ringsLeft,
-        CX + Math.cos(labelAngle) * (exitScreenRadius + 16),
-        CY + Math.sin(labelAngle) * (exitScreenRadius + 16),
-      );
-      ctx.globalAlpha = 1;
-    }
-  }
-  // tu récord (donde caíste la última vez) marcado en el recorrido, en azul como la Tierra
-  if (state === 'play' && run.runRecord > run.level && run.runRecord < GOAL) {
-    const recordRadius = rr(run.runRecord),
-      visibility = clamp((250 - recordRadius) / 40, 0, 1);
-    if (visibility > 0.01 && recordRadius > holeRadius + 2) {
-      const recordScreenRadius = recordRadius * S,
-        blink = 0.5 + 0.5 * Math.sin(time.t * 4);
-      ctx.globalAlpha = visibility * (0.5 + 0.3 * blink);
-      ctx.strokeStyle = '#8fd0ff';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([3, 6]);
-      ctx.beginPath();
-      ctx.arc(CX, CY, recordScreenRadius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const labelAngle = -Math.PI / 2 - 0.45;
-      ctx.globalAlpha = visibility;
-      ctx.fillStyle = '#8fd0ff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '700 12px Unbounded, system-ui, sans-serif';
-      ctx.fillText(
-        'Tu récord',
-        CX + Math.cos(labelAngle) * (recordScreenRadius + 16),
-        CY + Math.sin(labelAngle) * (recordScreenRadius + 16),
-      );
-      ctx.globalAlpha = 1;
-    }
-  }
-  // marca de dónde vas a caer: justo encima de ti
-  if (state === 'play' && !run.jumping) {
-    const nextRingRadius = rr(run.level + 1) * S;
-    ctx.strokeStyle = BONE;
-    ctx.globalAlpha = 0.85;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(CX, CY, nextRingRadius, run.pAng - 0.07, run.pAng + 0.07);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-  // el asteroide que te mató, señalado
-  if (outcome.culprit && outcome.culpritT > 0) {
-    const culpritRing = run.rings.get(outcome.culprit.k);
-    if (culpritRing) {
-      const culpritAngle = obsAng(culpritRing, outcome.culprit.o),
-        culpritRadius = rr(outcome.culprit.k) * S;
-      ctx.globalAlpha = Math.min(1, outcome.culpritT);
-      ctx.strokeStyle = zone.s2;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(
-        CX + Math.cos(culpritAngle) * culpritRadius,
-        CY + Math.sin(culpritAngle) * culpritRadius,
-        Math.max(1, (outcome.culprit.o.r + 7) * S),
-        0,
-        Math.PI * 2,
-      );
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-  }
+  drawRouteMarkers(holeRadius, zone);
 
   drawBendSphere(); // la boca tapa lo que pasa detrás de ella
   if (state === 'play' || state === 'dead') {
@@ -665,6 +533,154 @@ function renderScene() {
   ctx.restore();
 
   drawOverlays();
+}
+
+/**
+ * Dibuja el agujero negro y su halo naranja, los restos que caen en espiral y los anillos
+ * que acaba de tragarse (se estiran hacia dentro).
+ */
+function drawBlackHole(holeRadius, zone) {
+  // bhWob: el empujón de Júpiter lo hace temblar
+  const holeScreenRadius =
+    (holeRadius + effects.pulse * 2) * S * (1 + 0.07 * Math.sin(time.t * 38) * bhWob);
+  const holeGlow = ctx.createRadialGradient(
+    CX,
+    CY,
+    holeScreenRadius * 0.9,
+    CX,
+    CY,
+    holeScreenRadius * 2.5,
+  );
+  holeGlow.addColorStop(0, 'rgba(255,90,31,.32)');
+  holeGlow.addColorStop(0.35, 'rgba(255,90,31,.08)');
+  holeGlow.addColorStop(1, 'rgba(255,90,31,0)');
+  ctx.fillStyle = holeGlow;
+  ctx.beginPath();
+  ctx.arc(CX, CY, holeScreenRadius * 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  // restos cayendo en espiral
+  for (const piece of effects.debris) {
+    ctx.globalAlpha = 0.22 * clamp((piece.r - holeRadius) / 40, 0, 1);
+    ctx.fillStyle = BONE;
+    ctx.fillRect(
+      CX + Math.cos(piece.a) * piece.r * S - 0.8,
+      CY + Math.sin(piece.a) * piece.r * S - 0.8,
+      1.6,
+      1.6,
+    );
+  }
+  ctx.globalAlpha = 1;
+  brandHole(CX, CY, holeScreenRadius, 1, effects.pulse * 0.35 + effects.holeFlare);
+  // anillos que el agujero negro acaba de tragarse: se estiran y caen dentro
+  for (const burn of effects.burns) {
+    const burnRadius = holeRadius * S * (1 + 0.3 * burn.life);
+    ctx.globalAlpha = burn.life * 0.8;
+    ctx.strokeStyle = zone.s1;
+    ctx.lineWidth = 5 * burn.life + 1;
+    ctx.beginPath();
+    ctx.arc(CX, CY, burnRadius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Dibuja las marcas del recorrido: la salida (o meta), tu récord anterior, dónde vas a caer
+ * y el asteroide que te mató.
+ */
+function drawRouteMarkers(holeRadius, zone) {
+  // la salida del sistema solar
+  if (state === 'play' && curGoal() > run.level) {
+    const exitRadius = rr(curGoal()),
+      visibility = clamp((262 - exitRadius) / 44, 0, 1);
+    if (visibility > 0.01) {
+      const exitScreenRadius = exitRadius * S,
+        blink = 0.5 + 0.5 * Math.sin(time.t * 5);
+      ctx.globalAlpha = visibility * (0.6 + 0.35 * blink);
+      ctx.strokeStyle = zone.s2;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.arc(CX, CY, exitScreenRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const labelAngle = -Math.PI / 2 + 0.45;
+      ctx.globalAlpha = visibility;
+      ctx.fillStyle = zone.s2;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 12px Unbounded, system-ui, sans-serif';
+      const ringsLeft = curGoal() - run.level,
+        label = tutorialState.tutorial ? 'Meta' : 'Salida';
+      ctx.fillText(
+        ringsLeft === 1 ? label + ' · ¡el último!' : label + ' · faltan ' + ringsLeft,
+        CX + Math.cos(labelAngle) * (exitScreenRadius + 16),
+        CY + Math.sin(labelAngle) * (exitScreenRadius + 16),
+      );
+      ctx.globalAlpha = 1;
+    }
+  }
+  // tu récord (donde caíste la última vez) marcado en el recorrido, en azul como la Tierra
+  if (state === 'play' && run.runRecord > run.level && run.runRecord < GOAL) {
+    const recordRadius = rr(run.runRecord),
+      visibility = clamp((250 - recordRadius) / 40, 0, 1);
+    if (visibility > 0.01 && recordRadius > holeRadius + 2) {
+      const recordScreenRadius = recordRadius * S,
+        blink = 0.5 + 0.5 * Math.sin(time.t * 4);
+      ctx.globalAlpha = visibility * (0.5 + 0.3 * blink);
+      ctx.strokeStyle = '#8fd0ff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 6]);
+      ctx.beginPath();
+      ctx.arc(CX, CY, recordScreenRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const labelAngle = -Math.PI / 2 - 0.45;
+      ctx.globalAlpha = visibility;
+      ctx.fillStyle = '#8fd0ff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 12px Unbounded, system-ui, sans-serif';
+      ctx.fillText(
+        'Tu récord',
+        CX + Math.cos(labelAngle) * (recordScreenRadius + 16),
+        CY + Math.sin(labelAngle) * (recordScreenRadius + 16),
+      );
+      ctx.globalAlpha = 1;
+    }
+  }
+  // marca de dónde vas a caer: justo encima de ti
+  if (state === 'play' && !run.jumping) {
+    const nextRingRadius = rr(run.level + 1) * S;
+    ctx.strokeStyle = BONE;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(CX, CY, nextRingRadius, run.pAng - 0.07, run.pAng + 0.07);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // el asteroide que te mató, señalado
+  if (outcome.culprit && outcome.culpritT > 0) {
+    const culpritRing = run.rings.get(outcome.culprit.k);
+    if (culpritRing) {
+      const culpritAngle = obsAng(culpritRing, outcome.culprit.o),
+        culpritRadius = rr(outcome.culprit.k) * S;
+      ctx.globalAlpha = Math.min(1, outcome.culpritT);
+      ctx.strokeStyle = zone.s2;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(
+        CX + Math.cos(culpritAngle) * culpritRadius,
+        CY + Math.sin(culpritAngle) * culpritRadius,
+        Math.max(1, (outcome.culprit.o.r + 7) * S),
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
 }
 
 /**
