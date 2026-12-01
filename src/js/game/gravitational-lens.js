@@ -30,36 +30,43 @@ const bendRad = () => BEND_R * bend.str * (bend.grow || 1);
 /**
  * Enciende, apaga y mueve la lente según el anillo en que va el jugador.
  *
- * @param {number} d Tiempo desde el cuadro anterior, en segundos.
+ * @param {number} dt Tiempo desde el cuadro anterior, en segundos.
  */
-function bendUpdate(d) {
+function bendUpdate(dt) {
   // durante la entrada y la salida la mueve el portal
   if (bend.fixed) {
     return;
   }
-  const z = BEND_AT[run.lvl],
-    want =
-      !tutorialState.tutorial && z && run.level >= z[0] && run.level <= z[1] && state === 'play'
+  const levelRange = BEND_AT[run.lvl],
+    targetStrength =
+      !tutorialState.tutorial &&
+      levelRange &&
+      run.level >= levelRange[0] &&
+      run.level <= levelRange[1] &&
+      state === 'play'
         ? 1
         : 0;
-  if (want && !bend.on) {
+  if (targetStrength && !bend.on) {
     bend.on = true;
     bend.L = run.level + 1.5;
     bend.a = -Math.PI / 2 + 0.9;
     hazardTip('whVisto', 'Agujero de gusano', 'Salta dentro: es un portal', WORM_COL);
   }
-  if (!want && bend.on && bend.str < 0.02) {
+  if (!targetStrength && bend.on && bend.str < 0.02) {
     bend.on = false;
   }
-  bend.str += (want - bend.str) * Math.min(1, d * (want ? 1.2 : 2.2));
-  const lock = want && run.level === WH_K - 1; // en el último anillo se pone justo en tu camino
+  bend.str += (targetStrength - bend.str) * Math.min(1, dt * (targetStrength ? 1.2 : 2.2));
+  // en el último anillo se pone justo en tu camino
+  const isLocked = targetStrength && run.level === WH_K - 1;
   bend.L +=
-    ((want ? run.level + (lock ? 0.8 : 1.55) : run.level + 4) - bend.L) * Math.min(1, d * 2.5);
-  const aT = lock
+    ((targetStrength ? run.level + (isLocked ? 0.8 : 1.55) : run.level + 4) - bend.L) *
+    Math.min(1, dt * 2.5);
+  const targetAngle = isLocked
     ? -Math.PI / 2
     : -Math.PI / 2 + 0.8 * Math.sin(time.t * 0.42) + 0.2 * Math.sin(time.t * 1.1);
   bend.a +=
-    Math.atan2(Math.sin(aT - bend.a), Math.cos(aT - bend.a)) * Math.min(1, d * (lock ? 4 : 2));
+    Math.atan2(Math.sin(targetAngle - bend.a), Math.cos(targetAngle - bend.a)) *
+    Math.min(1, dt * (isLocked ? 4 : 2));
 }
 /**
  * Posición del centro de la lente respecto al agujero negro.
@@ -67,8 +74,8 @@ function bendUpdate(d) {
  * @returns {number[]} [x, y], en unidades del mundo.
  */
 function bendW() {
-  const R = rr(bend.L);
-  return [Math.cos(bend.a) * R, Math.sin(bend.a) * R];
+  const radius = rr(bend.L);
+  return [Math.cos(bend.a) * radius, Math.sin(bend.a) * radius];
 }
 /**
  * Dónde se ve un punto a través de la lente (y de la onda gravitacional, si la hay). Con lente
@@ -84,25 +91,25 @@ function lensP(x, y) {
     // onda gravitacional: estira y encoge el espacio al pasar
     const dx = x - whRip.x,
       dy = y - whRip.y,
-      d = Math.hypot(dx, dy) || 0.001,
-      u = d - 300 * whRip.t,
-      A = 7 * (1 - whRip.t / 1.1) * Math.exp((-u * u) / (2 * 38 * 38));
-    if (A > 0.05) {
-      const k = 1 + (A * Math.sin(u / 11)) / d;
-      x = whRip.x + dx * k;
-      y = whRip.y + dy * k;
+      distance = Math.hypot(dx, dy) || 0.001,
+      waveOffset = distance - 300 * whRip.t,
+      amplitude = 7 * (1 - whRip.t / 1.1) * Math.exp((-waveOffset * waveOffset) / (2 * 38 * 38));
+    if (amplitude > 0.05) {
+      const stretch = 1 + (amplitude * Math.sin(waveOffset / 11)) / distance;
+      x = whRip.x + dx * stretch;
+      y = whRip.y + dy * stretch;
     }
   }
   if (bend.str < 0.01 || viewInside) {
     return [x, y];
   }
-  const [wx, wy] = bendW(),
-    dx = x - wx,
-    dy = y - wy,
+  const [lensX, lensY] = bendW(),
+    dx = x - lensX,
+    dy = y - lensY,
     r = Math.hypot(dx, dy) || 0.001,
-    te = bendRad(),
-    r2 = (r + Math.sqrt(r * r + 4 * te * te)) / 2;
-  return [wx + (dx * r2) / r, wy + (dy * r2) / r];
+    einsteinRadius = bendRad(),
+    seenRadius = (r + Math.sqrt(r * r + 4 * einsteinRadius * einsteinRadius)) / 2;
+  return [lensX + (dx * seenRadius) / r, lensY + (dy * seenRadius) / r];
 }
 /**
  * Cuánto estira la lente un objeto en un punto, para deformar su dibujo.
@@ -116,13 +123,13 @@ function lensJ(x, y) {
   if (bend.str < 0.01 || viewInside) {
     return [1, 1, 0];
   }
-  const [wx, wy] = bendW(),
-    dx = x - wx,
-    dy = y - wy,
+  const [lensX, lensY] = bendW(),
+    dx = x - lensX,
+    dy = y - lensY,
     r = Math.hypot(dx, dy) || 0.001,
-    te = bendRad(),
-    q = Math.sqrt(r * r + 4 * te * te);
-  return [(r + q) / (2 * r), 0.5 * (1 + r / q), Math.atan2(dy, dx)];
+    einsteinRadius = bendRad(),
+    rootTerm = Math.sqrt(r * r + 4 * einsteinRadius * einsteinRadius);
+  return [(r + rootTerm) / (2 * r), 0.5 * (1 + r / rootTerm), Math.atan2(dy, dx)];
 }
 
 /**

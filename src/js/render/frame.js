@@ -16,38 +16,41 @@ import { setHideEarth, setViewInside } from '../core/screen.js';
 // quieta durante el salto y arranca de golpe al aterrizar. Para dibujar se usa una cámara "de
 // resorte" que sube junto con el salto, acelera y frena sin saltos y llega al mismo lugar en el
 // mismo tiempo. Quieta, es idéntica a camLevel.
-let camView = 0;
-let camVel = 0;
-let camT = 0;
+let springCamLevel = 0;
+let springCamVelocity = 0;
+let lastSpringTime = 0;
 /**
  * Avanza la cámara de resorte un cuadro (resorte con amortiguación crítica, frecuencia 9 por
  * segundo). Fuera de la partida, o tras una pausa larga, se iguala a camLevel.
  */
-function camViewStep() {
-  const dt = time.t - camT;
-  camT = time.t;
-  const live =
+function stepSpringCamera() {
+  const dt = time.t - lastSpringTime;
+  lastSpringTime = time.t;
+  const isFollowing =
     (state === 'play' || state === 'dead') &&
     !wh &&
     dt >= 0 &&
     dt < 0.1 &&
-    Math.abs(camView - camera.camLevel) < 1.5;
-  if (!live) {
-    camView = camera.camLevel;
-    camVel = 0;
+    Math.abs(springCamLevel - camera.camLevel) < 1.5;
+  if (!isFollowing) {
+    springCamLevel = camera.camLevel;
+    springCamVelocity = 0;
     return;
   }
-  const W0 = 9,
-    goal = run.jumping ? run.pLevel : run.level;
-  camVel += (W0 * W0 * (goal - camView) - 2 * W0 * camVel) * dt;
-  camView += camVel * dt;
+  const SPRING_RATE = 9,
+    targetLevel = run.jumping ? run.pLevel : run.level;
+  springCamVelocity +=
+    (SPRING_RATE * SPRING_RATE * (targetLevel - springCamLevel) -
+      2 * SPRING_RATE * springCamVelocity) *
+    dt;
+  springCamLevel += springCamVelocity * dt;
   if (
     !run.jumping &&
     Math.abs(run.level - camera.camLevel) < 0.002 &&
-    Math.abs(camView - camera.camLevel) < 0.002
+    Math.abs(springCamLevel - camera.camLevel) < 0.002
   ) {
-    camView = camera.camLevel;
-    camVel = 0;
+    springCamLevel = camera.camLevel;
+    springCamVelocity = 0;
   }
 }
 /**
@@ -55,13 +58,13 @@ function camViewStep() {
  * aunque el dibujo falle.
  */
 function render() {
-  camViewStep();
-  const camL = camera.camLevel;
-  setCamLevel(camView);
+  stepSpringCamera();
+  const savedCamLevel = camera.camLevel;
+  setCamLevel(springCamLevel);
   try {
     renderFrame();
   } finally {
-    setCamLevel(camL);
+    setCamLevel(savedCamLevel);
   }
 }
 /** Elige qué dibujar: fuera, entrando, dentro o saliendo del agujero de gusano (y su onda). */
@@ -83,23 +86,23 @@ function renderFrame() {
     return;
   }
   if (wh.ph === 'in') {
-    const p = clamp(wh.t / WH_IN, 0, 1),
-      z = 1 + 0.18 * p * p,
-      cx = CX + wh.wx * S,
-      cy = CY + wh.wy * S;
-    setHideEarth(p > 0.62);
+    const progress = clamp(wh.t / WH_IN, 0, 1),
+      zoom = 1 + 0.18 * progress * progress,
+      centerX = CX + wh.wx * S,
+      centerY = CY + wh.wy * S;
+    setHideEarth(progress > 0.62);
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(0.12 * p * p);
-    ctx.scale(z, z);
-    ctx.translate(-cx, -cy);
+    ctx.translate(centerX, centerY);
+    ctx.rotate(0.12 * progress * progress);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-centerX, -centerY);
     renderScene();
     ctx.restore();
     setHideEarth(false);
     // ya adentro: el mismo cielo a través de la garganta
-    if (p > 0.8) {
+    if (progress > 0.8) {
       ctx.save();
-      ctx.globalAlpha = (p - 0.8) / 0.2;
+      ctx.globalAlpha = (progress - 0.8) / 0.2;
       setViewInside(true);
       setHideEarth(true);
       renderScene();
@@ -111,31 +114,38 @@ function renderFrame() {
     return;
   }
   // salida
-  const p = clamp(wh.t / WH_OUT, 0, 1);
+  const progress = clamp(wh.t / WH_OUT, 0, 1);
   renderScene();
-  if (p < 0.3) {
+  if (progress < 0.3) {
     ctx.save();
-    ctx.globalAlpha = 1 - p / 0.3;
+    ctx.globalAlpha = 1 - progress / 0.3;
     drawInside(1);
     ctx.restore();
   }
 }
 /** Dibuja la onda de choque violeta que se expande al salir del agujero de gusano. */
 function drawShock() {
-  const s = whShock;
-  if (!s) {
+  const shock = whShock;
+  if (!shock) {
     return;
   }
-  const u = clamp(s.t / 1.1, 0, 1),
-    R = 300 * s.t * S;
+  const fade = clamp(shock.t / 1.1, 0, 1),
+    radius = 300 * shock.t * S;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(s.cx, s.cy, Math.max(0, R - 40 * S), s.cx, s.cy, R + 40 * S);
-  if (g && g.addColorStop) {
-    g.addColorStop(0, 'rgba(200,190,255,0)');
-    g.addColorStop(0.5, 'rgba(200,190,255,' + 0.16 * (1 - u) + ')');
-    g.addColorStop(1, 'rgba(200,190,255,0)');
-    ctx.fillStyle = g;
+  const gradient = ctx.createRadialGradient(
+    shock.cx,
+    shock.cy,
+    Math.max(0, radius - 40 * S),
+    shock.cx,
+    shock.cy,
+    radius + 40 * S,
+  );
+  if (gradient && gradient.addColorStop) {
+    gradient.addColorStop(0, 'rgba(200,190,255,0)');
+    gradient.addColorStop(0.5, 'rgba(200,190,255,' + 0.16 * (1 - fade) + ')');
+    gradient.addColorStop(1, 'rgba(200,190,255,0)');
+    ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, W, H);
   }
   ctx.restore();

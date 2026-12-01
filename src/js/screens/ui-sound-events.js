@@ -9,45 +9,47 @@ import { uiClick, uiGlass, uiHover } from '../audio/ui-sounds.js';
 import { paused } from '../core/screen.js';
 import { pzSnd } from '../audio/pause-sounds.js';
 
-let lastHover = null;
+let lastHoveredButton = null;
 
 /** Lo que este módulo hace al cargar el juego; main.js lo llama en orden. */
 export function initUiSounds() {
-  window.addEventListener('pointerover', e => {
-    if (e.pointerType && e.pointerType !== 'mouse') {
+  window.addEventListener('pointerover', event => {
+    if (event.pointerType && event.pointerType !== 'mouse') {
       return;
     }
-    const b = e.target && e.target.closest ? e.target.closest('button') : null;
-    if (b && !b.disabled && b !== lastHover) {
-      lastHover = b;
+    const button = event.target && event.target.closest ? event.target.closest('button') : null;
+    if (button && !button.disabled && button !== lastHoveredButton) {
+      lastHoveredButton = button;
       if (paused) {
         pzSnd('hover');
       } else {
         uiHover();
       }
     }
-    if (!b) {
-      lastHover = null;
+    if (!button) {
+      lastHoveredButton = null;
     }
   });
   window.addEventListener(
     'click',
-    e => {
-      const b = e.target && e.target.closest ? e.target.closest('button') : null;
-      if (!b || b.disabled) {
+    event => {
+      const button = event.target && event.target.closest ? event.target.closest('button') : null;
+      if (!button || button.disabled) {
         return;
       }
-      if (b.id === 'quit' || paused || (b.closest && b.closest('.pzp'))) {
+      if (button.id === 'quit' || paused || (button.closest && button.closest('.pzp'))) {
         return;
       } // La pausa tiene sus propios sonidos.
-      if (b.classList.contains('glass') || b.classList.contains('arrow')) {
-        uiGlass(b.classList.contains('l') ? -1 : 1);
+      if (button.classList.contains('glass') || button.classList.contains('arrow')) {
+        uiGlass(button.classList.contains('l') ? -1 : 1);
         return;
       }
-      if (b.classList.contains('scanbtn')) {
+      if (button.classList.contains('scanbtn')) {
         return;
       }
-      uiClick(b.classList.contains('bigplay') || b.classList.contains('play') ? 'play' : 'soft');
+      uiClick(
+        button.classList.contains('bigplay') || button.classList.contains('play') ? 'play' : 'soft',
+      );
     },
     true,
   );

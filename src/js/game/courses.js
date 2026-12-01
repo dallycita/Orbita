@@ -24,15 +24,16 @@ function rng() {
   return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
 }
 /**
- * Tipo del anillo `k` en el nivel actual (o en el tutorial); la salida (`GOAL`) es una muralla.
+ * Tipo del anillo `ringIndex` en el nivel actual (o en el tutorial); la salida (`GOAL`) es
+ * una muralla.
  *
- * @param {number} k Nivel de anillo.
+ * @param {number} ringIndex Nivel de anillo.
  * @returns {string} Tipo de anillo.
  */
-const ringType = k =>
+const ringType = ringIndex =>
   tutorialState.tutorial
-    ? TUT_TYPES[k] || 'vacio'
-    : k === GOAL
+    ? TUT_TYPES[ringIndex] || 'vacio'
+    : ringIndex === GOAL
       ? 'muralla'
       : (run.lvl >= 3
           ? courseMaps[run.lvl]
@@ -40,32 +41,32 @@ const ringType = k =>
             ? courseMap3
             : run.lvl === 1
               ? courseMap2
-              : courseMap)[Math.min(k, 59)];
+              : courseMap)[Math.min(ringIndex, 59)];
 // Tipos de anillo ya presentados al jugador, guardados en `orbita_p1_vistos`.
 let seenTypes = {};
 
 /** Lo que este módulo hace al cargar el juego; main.js lo llama en orden. */
 export function initCourses() {
-  for (const [n, ty] of COURSE3) {
-    for (let i = 0; i < n; i++) {
-      courseMap3.push(ty);
+  for (const [count, type] of COURSE3) {
+    for (let i = 0; i < count; i++) {
+      courseMap3.push(type);
     }
   }
   while (courseMap3.length < 60) {
     courseMap3.push('clasico');
   }
-  for (const [n, ty] of COURSE2) {
-    for (let i = 0; i < n; i++) {
-      courseMap2.push(ty);
+  for (const [count, type] of COURSE2) {
+    for (let i = 0; i < count; i++) {
+      courseMap2.push(type);
     }
   }
   while (courseMap2.length < 60) {
     courseMap2.push('clasico');
   }
   (function buildCourse() {
-    for (const [n, ty] of COURSE) {
-      for (let i = 0; i < n; i++) {
-        courseMap.push(ty);
+    for (const [count, type] of COURSE) {
+      for (let i = 0; i < count; i++) {
+        courseMap.push(type);
       }
     }
     while (courseMap.length < 60) {
@@ -74,7 +75,7 @@ export function initCourses() {
   })();
   try {
     seenTypes = JSON.parse(localStorage.getItem('orbita_p1_vistos') || '{}') || {};
-  } catch (e) {
+  } catch (error) {
     seenTypes = {};
   }
 }

@@ -61,16 +61,16 @@ import { elHome, elLv } from '../core/dom.js';
  * Atiende un toque o la tecla de acción según la pantalla actual: pausa, botones de los paneles,
  * opciones de música y modo, saltar pantallas, empezar la partida o saltar.
  *
- * @param {PointerEvent} [e] Evento del toque; sin evento, viene del teclado.
+ * @param {PointerEvent} [event] Evento del toque; sin evento, viene del teclado.
  */
-function press(e) {
+function handlePress(event) {
   if (paused) {
-    pausePress(e);
+    pausePress(event);
     return;
   }
-  if (e && e.target && e.target.closest && e.target.closest('#quit')) {
-    if (e.cancelable) {
-      e.preventDefault();
+  if (event && event.target && event.target.closest && event.target.closest('#quit')) {
+    if (event.cancelable) {
+      event.preventDefault();
     }
     if (state === 'play') {
       pauseGame();
@@ -93,33 +93,34 @@ function press(e) {
   if (state === 'levels' || state === 'home' || state === 'planets' || state === 'missions') {
     return;
   }
-  const act = e && e.target && e.target.closest ? e.target.closest('[data-act]') : null;
-  if (act && (state === 'dead' || state === 'win')) {
-    if (e.cancelable) {
-      e.preventDefault();
+  const actionButton =
+    event && event.target && event.target.closest ? event.target.closest('[data-act]') : null;
+  if (actionButton && (state === 'dead' || state === 'win')) {
+    if (event.cancelable) {
+      event.preventDefault();
     }
     if (elPanel.classList) {
       elPanel.classList.remove('wscr');
     }
-    const A = act.dataset.act;
-    if (A === 'levels') {
+    const action = actionButton.dataset.act;
+    if (action === 'levels') {
       openLevels();
-    } else if (A === 'lvl1') {
+    } else if (action === 'lvl1') {
       startLevel(0);
-    } else if (A === 'next' && LEVELS[run.lvl + 1]) {
+    } else if (action === 'next' && LEVELS[run.lvl + 1]) {
       setLvIndex(run.lvl + 1);
       startLevel(run.lvl + 1);
-    } else if (A === 'again' && outcome.canRestart) {
+    } else if (action === 'again' && outcome.canRestart) {
       start();
       setSesTries(sesTries + 1);
       showTry(0);
     }
     return;
   }
-  const chip = e && e.target && e.target.closest ? e.target.closest('.chip') : null;
+  const chip = event && event.target && event.target.closest ? event.target.closest('.chip') : null;
   if (chip && state !== 'play') {
-    if (e.cancelable) {
-      e.preventDefault();
+    if (event.cancelable) {
+      event.preventDefault();
     }
     initAudio();
     if (AC && AC.state === 'suspended') {
@@ -141,8 +142,8 @@ function press(e) {
     }
     return;
   }
-  if (e && e.cancelable) {
-    e.preventDefault();
+  if (event && event.cancelable) {
+    event.preventDefault();
   }
   initAudio();
   if (AC && AC.state === 'suspended') {
@@ -190,8 +191,8 @@ function press(e) {
   }
   if (state === 'play' && !run.jumping && !pushing) {
     jump();
-    if (e && e.pointerId !== undefined) {
-      setGest({ id: e.pointerId, y: e.clientY });
+    if (event && event.pointerId !== undefined) {
+      setGest({ id: event.pointerId, y: event.clientY });
       if (run.charge >= chargeMax()) {
         setPending(true);
         setPendingT(0);
@@ -200,8 +201,8 @@ function press(e) {
   }
 }
 /** Fin del gesto táctil: si el dedo que termina es el del gesto activo, lo cierra. */
-const endGest = e => {
-  if (input.gest && e.pointerId === input.gest.id) {
+const endGesture = event => {
+  if (input.gest && event.pointerId === input.gest.id) {
     setGest(null);
     setPending(false);
   }
@@ -215,10 +216,12 @@ function powerKey() {
     return;
   }
   if (run.charge < chargeMax()) {
-    const f = chargeMax() - run.charge;
-    if (!effects.texts.some(x => x.key === 'faltan')) {
+    const missingPerfects = chargeMax() - run.charge;
+    if (!effects.texts.some(floatingText => floatingText.key === 'faltan')) {
       effects.texts.push({
-        txt: 'Te ' + (f === 1 ? 'falta 1 Perfecto' : 'faltan ' + f + ' Perfectos'),
+        txt:
+          'Te ' +
+          (missingPerfects === 1 ? 'falta 1 Perfecto' : 'faltan ' + missingPerfects + ' Perfectos'),
         x: 0,
         y: -R0 - 30,
         life: 1,
@@ -240,11 +243,11 @@ function powerKey() {
 /** Lo que este módulo hace al cargar el juego; main.js lo llama en orden. */
 export function initControls() {
   // Deslizar más de 22 píxeles hacia arriba durante el toque mejora el salto a salto doble.
-  window.addEventListener('pointermove', e => {
-    if (!input.gest || e.pointerId !== input.gest.id) {
+  window.addEventListener('pointermove', event => {
+    if (!input.gest || event.pointerId !== input.gest.id) {
       return;
     }
-    if (input.gest.y - e.clientY > 22) {
+    if (input.gest.y - event.clientY > 22) {
       setGest(null);
       if (input.pending) {
         upgradeToDouble();
@@ -252,13 +255,13 @@ export function initControls() {
       setPending(false);
     }
   });
-  window.addEventListener('pointerup', endGest);
-  window.addEventListener('pointercancel', endGest);
-  window.addEventListener('pointerdown', press, { passive: false });
+  window.addEventListener('pointerup', endGesture);
+  window.addEventListener('pointercancel', endGesture);
+  window.addEventListener('pointerdown', handlePress, { passive: false });
   // Teclado: Escape o P pausan; Espacio, Enter y flecha arriba actúan como un toque; las flechas
   // laterales recorren planetas y niveles.
-  window.addEventListener('keydown', e => {
-    if (e.code === 'Escape' || e.code === 'KeyP') {
+  window.addEventListener('keydown', event => {
+    if (event.code === 'Escape' || event.code === 'KeyP') {
       if (paused) {
         if (!pzCount) {
           resumeGame();
@@ -269,33 +272,33 @@ export function initControls() {
       return;
     }
     if (paused) {
-      if ((e.code === 'Space' || e.code === 'Enter') && !pzCount) {
-        e.preventDefault();
+      if ((event.code === 'Space' || event.code === 'Enter') && !pzCount) {
+        event.preventDefault();
         resumeGame();
       }
       return;
     }
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') {
-      e.preventDefault();
-      if (!e.repeat) {
-        press();
+    if (event.code === 'Space' || event.code === 'ArrowUp' || event.code === 'Enter') {
+      event.preventDefault();
+      if (!event.repeat) {
+        handlePress();
       }
-    } else if (state === 'planets' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) {
-      uiGlass(e.code === 'ArrowRight' ? 1 : -1);
-      planetStep(e.code === 'ArrowRight' ? 1 : -1);
-    } else if (state === 'levels' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) {
-      const b =
+    } else if (state === 'planets' && (event.code === 'ArrowRight' || event.code === 'ArrowLeft')) {
+      uiGlass(event.code === 'ArrowRight' ? 1 : -1);
+      planetStep(event.code === 'ArrowRight' ? 1 : -1);
+    } else if (state === 'levels' && (event.code === 'ArrowRight' || event.code === 'ArrowLeft')) {
+      const arrowButton =
         elLv &&
         elLv.querySelector &&
-        elLv.querySelector(e.code === 'ArrowRight' ? '.arrow.r' : '.arrow.l');
-      if (b && b.click) {
-        b.click();
+        elLv.querySelector(event.code === 'ArrowRight' ? '.arrow.r' : '.arrow.l');
+      if (arrowButton && arrowButton.click) {
+        arrowButton.click();
       }
     } else if (
-      (e.code === 'KeyD' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') &&
-      !e.repeat
+      (event.code === 'KeyD' || event.code === 'ShiftLeft' || event.code === 'ShiftRight') &&
+      !event.repeat
     ) {
-      e.preventDefault();
+      event.preventDefault();
       powerKey();
     }
   });
