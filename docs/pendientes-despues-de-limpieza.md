@@ -79,19 +79,27 @@ original citaba los nombres de archivo de antes de modularizar):
 
 ## Trabajo de la limpieza varado o no verificable (decisión de la dueña)
 
-- 🔲 **Rama `fase13-2-a4cbca` sin juntar: 14 commits de Fase 13 (nombres en inglés).** Una sesión
-  anterior repartió la Fase 13 entre cuatro subagentes por grupos de archivos. Los grupos 1, 3 y 4 se
-  juntaron a `limpieza`; el grupo 2 quedó colgado con 14 commits que renombran 14 archivos
-  (`audio/horizon-track.js`, `audio/pause-sounds.js`, `core/state.js`, `game/courses.js`,
-  `game/gravitational-lens.js`, `game/update.js`, `render/backgrounds/engine.js`,
-  `render/backgrounds/fallback-2d.js`, `render/frame.js`, `screens/controls.js`, `screens/home.js`,
-  `screens/menu.js`, `screens/planets.js`, `screens/ui-sound-events.js`). La rama quedó vieja: ahora
-  **choca** con el JSDoc de la Fase 16 (commit `64c7ffb`) en `horizon-track.js`, `pause-sounds.js`,
-  `controls.js` y `planets.js`. Por eso la Fase 13 está **a medias**: esos 14 archivos conservan nombres
-  viejos en `limpieza`. Recuperarlo pide resolver los conflictos a mano (tomar la versión renombrada y
-  re-aplicar el JSDoc) y pasar la compuerta completa; como toca audio, además de la huella hay que correr
-  `pruebas/audio.mjs --comparar`. No se hizo en modo autónomo porque es delicado y se desconoce por qué se
-  abandonó. Se dejó registrado en vez de juntarlo a ciegas.
+- ✅ **Rama `fase13-2-a4cbca` recuperada** (commit `2e60564`, 2026-11-30). Una sesión anterior repartió
+  la Fase 13 entre cuatro subagentes por grupos de archivos. Los grupos 1, 3 y 4 se habían juntado; el
+  grupo 2 quedó colgado con 14 commits que renombran 14 archivos (`audio/horizon-track.js`,
+  `audio/pause-sounds.js`, `core/state.js`, `game/courses.js`, `game/gravitational-lens.js`,
+  `game/update.js`, `render/backgrounds/engine.js`, `render/backgrounds/fallback-2d.js`,
+  `render/frame.js`, `screens/controls.js`, `screens/home.js`, `screens/menu.js`, `screens/planets.js`,
+  `screens/ui-sound-events.js`). La rama había quedado vieja y chocaba con el JSDoc de la Fase 16 (commit
+  `64c7ffb`) en `horizon-track.js`, `pause-sounds.js`, `controls.js` y `planets.js`. Se resolvieron esos
+  conflictos tomando el renombre y re-aplicando el JSDoc, y se pasó la compuerta completa: `build --check`
+  sin ciclos, lint y formato sin regresión (272→270 problemas), huella 102/102 escenas idénticas, y audio
+  de las escenas del Horizonte (nivel 0, que usa `horizon-track.js`) y de la pausa con **eventos idénticos**
+  y muestras ≤ 1e-3 (ruido de mezclador). Con esto la Fase 13 tiene juntos los cuatro grupos.
+
+- 🔲 **Cambio en `main` que no está en `limpieza`** (`2c96880`, 2026-11-21). "Fondos de Centaurus A a
+  Sagitario A*: cada galaxia compila solo su parte del shader": para los fondos de galaxia (`gx`) compila
+  un programa por tipo con `uKind` como constante, en vez de un shader grande con `uniform float uKind`
+  (ayuda en GPUs que tropiezan con el shader ramificado). Es **posterior** al tag `antes-de-limpieza`, así
+  que ni la huella de referencia ni `limpieza` lo tienen. Toca `src/js/32-fondos-9-motor.js`, que la
+  limpieza reemplazó por `render/backgrounds/engine.js`, de modo que el merge final de la Fase 20 chocará
+  ahí. Decidir si se porta a la estructura nueva; si se porta, como cambia lo que se dibuja en esas
+  galaxias, habría que rehacer la referencia de la huella desde un estado que ya incluya el cambio.
 
 - ℹ️ **Límite de la huella para la Fase 5 (`04-niveles.css` y `.back`/`.arrow`).** La huella captura
   estados por clase (`.done`, `.nuevo`) si se agregan escenas que los activen vía `localStorage`, pero
