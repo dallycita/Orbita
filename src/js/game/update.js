@@ -200,55 +200,7 @@ function update(dt) {
   const scaledDt = dt * time.timeScale;
   setT(time.t + scaledDt);
   powerUpdate(dt, scaledDt);
-  const currentRing = run.rings.get(run.level),
-    frozenRing =
-      state === 'play' && !run.jumping && currentRing && currentRing.type === 'arrastre'
-        ? run.rings.get(run.level + 1)
-        : null;
-  for (const ring of run.rings.values()) {
-    if (ring.tid !== undefined) {
-      ring.tid += (ring.tv || 0.5) * scaledDt;
-    }
-    if (ring === frozenRing && !ring.sync) {
-      continue;
-    }
-    const previousPhase = ring.phase,
-      isFrozen = ring.frozenT > 0;
-    if (isFrozen) {
-      ring.frozenT -= dt;
-    } // Urano: el anillo congelado no gira (y al soltarse sigue desde ahí, sin saltos)
-    if (ring.holdT > 0) {
-      ring.holdT -= dt;
-      continue;
-    } // Neptuno: el viento sostiene el hueco encima de ti un momento
-    if (ring.type === 'marea') {
-      ring.phase += ring.w * (1 + 0.8 * Math.sin(time.t * 1.4 + ring.ws)) * scaledDt;
-      if (isFrozen) {
-        ring.poff = (ring.poff || 0) + ring.phase - previousPhase;
-      }
-      continue;
-    }
-    if (ring.type === 'freno') {
-      ring.ft += scaledDt;
-      ring.flash = Math.max(0, ring.flash - scaledDt * 4);
-      if (ring.ft >= ring.fp) {
-        ring.ft = 0;
-        ring.sgn *= -1;
-        if (run.rings.get(run.level + 1) === ring && state === 'play') {
-          ring.flash = 1;
-          noise(0.06, 3000, 900, 0.12, 'bandpass');
-        }
-      }
-      ring.phase += ring.w * ring.sgn * scaledDt;
-    } else if (ring.sync) {
-      ring.phase = ring.w * beatTime();
-    } else {
-      ring.phase += ring.w * scaledDt;
-    }
-    if (isFrozen) {
-      ring.poff = (ring.poff || 0) + ring.phase - previousPhase;
-    }
-  }
+  updateRings(dt, scaledDt);
 
   if (run.lvl === 2 && !tutorialState.tutorial) {
     novaSound();
@@ -575,6 +527,65 @@ function update(dt) {
     }
   }
   setBurns(effects.burns.filter(burn => burn.life > 0));
+}
+
+/**
+ * Hace girar cada anillo del nivel según su tipo (marea, freno, sincronizado o normal) y
+ * descuenta sus temporizadores de poder (congelado de Urano, viento de Neptuno).
+ *
+ * @param {number} dt Tiempo real del cuadro, en segundos.
+ * @param {number} scaledDt Tiempo del cuadro ya afectado por la cámara lenta.
+ */
+function updateRings(dt, scaledDt) {
+  const currentRing = run.rings.get(run.level),
+    frozenRing =
+      state === 'play' && !run.jumping && currentRing && currentRing.type === 'arrastre'
+        ? run.rings.get(run.level + 1)
+        : null;
+  for (const ring of run.rings.values()) {
+    if (ring.tid !== undefined) {
+      ring.tid += (ring.tv || 0.5) * scaledDt;
+    }
+    if (ring === frozenRing && !ring.sync) {
+      continue;
+    }
+    const previousPhase = ring.phase,
+      isFrozen = ring.frozenT > 0;
+    if (isFrozen) {
+      ring.frozenT -= dt;
+    } // Urano: el anillo congelado no gira (y al soltarse sigue desde ahí, sin saltos)
+    if (ring.holdT > 0) {
+      ring.holdT -= dt;
+      continue;
+    } // Neptuno: el viento sostiene el hueco encima de ti un momento
+    if (ring.type === 'marea') {
+      ring.phase += ring.w * (1 + 0.8 * Math.sin(time.t * 1.4 + ring.ws)) * scaledDt;
+      if (isFrozen) {
+        ring.poff = (ring.poff || 0) + ring.phase - previousPhase;
+      }
+      continue;
+    }
+    if (ring.type === 'freno') {
+      ring.ft += scaledDt;
+      ring.flash = Math.max(0, ring.flash - scaledDt * 4);
+      if (ring.ft >= ring.fp) {
+        ring.ft = 0;
+        ring.sgn *= -1;
+        if (run.rings.get(run.level + 1) === ring && state === 'play') {
+          ring.flash = 1;
+          noise(0.06, 3000, 900, 0.12, 'bandpass');
+        }
+      }
+      ring.phase += ring.w * ring.sgn * scaledDt;
+    } else if (ring.sync) {
+      ring.phase = ring.w * beatTime();
+    } else {
+      ring.phase += ring.w * scaledDt;
+    }
+    if (isFrozen) {
+      ring.poff = (ring.poff || 0) + ring.phase - previousPhase;
+    }
+  }
 }
 
 export { update };
