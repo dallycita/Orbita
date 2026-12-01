@@ -169,127 +169,191 @@ function usePower(isMidJump) {
   buzz([15, 30, 25]);
   const nextRing = run.rings.get(run.level + 1);
   if (planetId === 'marte') {
-    // Monte Olimpo: salto triple
-    const ringsUp = Math.min(3, curGoal() - run.level);
-    if (isMidJump) {
-      const jumpProgress = Math.min(run.jumpT / jumpDur(), 1),
-        jumpEased = 1 - Math.pow(1 - jumpProgress, 3);
-      setJumpT((1 - Math.cbrt(1 - jumpEased / ringsUp)) * (0.24 + (ringsUp - 2) * 0.1));
-    } else {
-      setJumping(true);
-      setJumpT(0);
-    }
-    setJumpTarget(ringsUp);
-    setCrossed(false);
-    pfx.push({ k: 'olimpo', t: 0 });
-    noise(0.4, 200, 5000, 0.3, 'bandpass');
-    cowbell(SCALE[5] + 12);
-    announcePower('#ff8a5c');
+    usePowerMars(isMidJump);
   } else if (planetId === 'luna') {
-    // Eclipse: cámara lenta
-    eclipseT = 2.5;
-    setTimeScale(0.42);
-    setSlowTimer(2.5);
-    pfx.push({ k: 'eclipse', t: 0 });
-    noise(1.2, 3000, 200, 0.2, 'lowpass');
-    announcePower('#dfe6ff');
+    usePowerMoon();
   } else if (planetId === 'mercurio') {
-    // Perihelio: tus dos siguientes saltos son instantáneos
-    periLeft = 2;
-    if (isMidJump) {
-      periLeft = 1;
-      pfx.push({ k: 'destello', t: 0, a: run.pAng, l0: run.pLevel });
-      setJumpT(99);
-      ghostT = 0.15;
-    }
-    setFlash(0.2);
-    noise(0.18, 6000, 9000, 0.25, 'highpass');
-    cowbell(SCALE[7] + 12);
-    announcePower('#ffe9b8');
+    usePowerMercury(isMidJump);
   } else if (planetId === 'venus') {
-    // Efecto invernadero: derrite los dos asteroides más cercanos del anillo de arriba
-    if (nextRing) {
-      const nearest = nextRing.obs
-        .filter(obstacle => !obstacle.melt && !obstacle.star)
-        .map(obstacle => [
-          Math.abs(
-            Math.atan2(
-              Math.sin(obsAng(nextRing, obstacle) - run.pAng),
-              Math.cos(obsAng(nextRing, obstacle) - run.pAng),
-            ),
-          ),
-          obstacle,
-        ])
-        .sort((a, b) => a[0] - b[0])
-        .slice(0, 2);
-      for (const [, obstacle] of nearest) {
-        obstacle.melt = time.t;
-      }
-      nextRing.heatT = 1;
-    }
-    pfx.push({ k: 'calor', t: 0 });
-    noise(0.9, 400, 2500, 0.3, 'bandpass');
-    announcePower('#ffb070');
+    usePowerVenus(nextRing);
   } else if (planetId === 'jupiter') {
-    // Empujón gravitacional: aleja al agujero negro
-    setSunLevel(Math.max(-1.6, hole.sunLevel - 0.4));
-    setLastEaten(Math.min(hole.lastEaten, Math.floor(hole.sunLevel)));
-    // El resto del empujón y el temblor del agujero negro llegan con la onda (ver powerUpdate).
-    pfx.push({ k: 'empujon', t: 0, a: run.pAng, l: run.pLevel, left: 0.8 });
-    sub();
-    noise(0.8, 2500, 120, 0.4, 'lowpass');
-    announcePower('#f0c08a');
+    usePowerJupiter();
   } else if (planetId === 'saturno') {
-    // Anillos protectores: un rato sin choques (shieldT, en segundos)
-    shieldT = 1.5;
-    pfx.push({ k: 'anillos', t: 0 });
-    noise(0.5, 500, 4000, 0.2, 'bandpass');
-    cowbell(SCALE[4] + 12);
-    announcePower('#f3dfa6');
+    usePowerSaturn();
   } else if (planetId === 'urano') {
-    // Congelar: los dos anillos de arriba se detienen (el segundo, un poco más)
-    if (nextRing) {
-      nextRing.frozenT = 3;
-      nextRing.frz0 = 3;
-      nextRing.frzA = run.pAng;
-      nextRing.shat = 0;
-    }
-    {
-      const secondRing = run.rings.get(run.level + 2);
-      if (secondRing) {
-        secondRing.frozenT = 3.6;
-        secondRing.frz0 = 3.6;
-        secondRing.frzA = run.pAng;
-        secondRing.shat = 0;
-      }
-    }
-    pfx.push({ k: 'hielo', t: 0 });
-    noise(0.5, 7000, 2500, 0.18, 'highpass');
-    announcePower('#bff0ff');
+    usePowerUranus(nextRing);
   } else if (planetId === 'neptuno') {
-    // Predicción: ves dónde estarán los asteroides cuando caigas
-    predT = 3;
-    pfx.push({ k: 'viento', t: 0 });
-    noise(0.6, 2500, 600, 0.2, 'bandpass');
-    try {
-      if (AC) {
-        [0, 7, 12].forEach((semitones, i) =>
-          uiTone(ROOT * 2 * Math.pow(2, semitones / 12), AC.currentTime + i * 0.07, 0.9, 0.035),
-        );
-      }
-    } catch (e) {}
-    announcePower('#9cc0ff');
+    usePowerNeptune();
   } else if (planetId === 'sol') {
-    // Arder: 1.5 segundos en los que los asteroides que tocas se vuelven plasma
-    burnT = BURN_DUR;
-    pfx.push({ k: 'arder', t: 0 });
-    setFlash(0.25);
-    setShake(reduceMotion ? 0 : 5);
-    sub();
-    noise(1.4, 300, 3000, 0.35, 'bandpass');
-    announcePower('#ffb347');
+    usePowerSun();
   }
 }
+
+/**
+ * Marte (Monte Olimpo): salto triple, al toque o a mitad de salto.
+ */
+function usePowerMars(isMidJump) {
+  // Monte Olimpo: salto triple
+  const ringsUp = Math.min(3, curGoal() - run.level);
+  if (isMidJump) {
+    const jumpProgress = Math.min(run.jumpT / jumpDur(), 1),
+      jumpEased = 1 - Math.pow(1 - jumpProgress, 3);
+    setJumpT((1 - Math.cbrt(1 - jumpEased / ringsUp)) * (0.24 + (ringsUp - 2) * 0.1));
+  } else {
+    setJumping(true);
+    setJumpT(0);
+  }
+  setJumpTarget(ringsUp);
+  setCrossed(false);
+  pfx.push({ k: 'olimpo', t: 0 });
+  noise(0.4, 200, 5000, 0.3, 'bandpass');
+  cowbell(SCALE[5] + 12);
+  announcePower('#ff8a5c');
+}
+
+/**
+ * Luna (Eclipse): cámara lenta un par de segundos.
+ */
+function usePowerMoon() {
+  // Eclipse: cámara lenta
+  eclipseT = 2.5;
+  setTimeScale(0.42);
+  setSlowTimer(2.5);
+  pfx.push({ k: 'eclipse', t: 0 });
+  noise(1.2, 3000, 200, 0.2, 'lowpass');
+  announcePower('#dfe6ff');
+}
+
+/**
+ * Mercurio (Perihelio): los dos próximos saltos son instantáneos.
+ */
+function usePowerMercury(isMidJump) {
+  // Perihelio: tus dos siguientes saltos son instantáneos
+  periLeft = 2;
+  if (isMidJump) {
+    periLeft = 1;
+    pfx.push({ k: 'destello', t: 0, a: run.pAng, l0: run.pLevel });
+    setJumpT(99);
+    ghostT = 0.15;
+  }
+  setFlash(0.2);
+  noise(0.18, 6000, 9000, 0.25, 'highpass');
+  cowbell(SCALE[7] + 12);
+  announcePower('#ffe9b8');
+}
+
+/**
+ * Venus (Efecto invernadero): derrite los dos asteroides más cercanos del anillo de arriba.
+ */
+function usePowerVenus(nextRing) {
+  // Efecto invernadero: derrite los dos asteroides más cercanos del anillo de arriba
+  if (nextRing) {
+    const nearest = nextRing.obs
+      .filter(obstacle => !obstacle.melt && !obstacle.star)
+      .map(obstacle => [
+        Math.abs(
+          Math.atan2(
+            Math.sin(obsAng(nextRing, obstacle) - run.pAng),
+            Math.cos(obsAng(nextRing, obstacle) - run.pAng),
+          ),
+        ),
+        obstacle,
+      ])
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, 2);
+    for (const [, obstacle] of nearest) {
+      obstacle.melt = time.t;
+    }
+    nextRing.heatT = 1;
+  }
+  pfx.push({ k: 'calor', t: 0 });
+  noise(0.9, 400, 2500, 0.3, 'bandpass');
+  announcePower('#ffb070');
+}
+
+/**
+ * Júpiter (Empujón gravitacional): aleja al agujero negro.
+ */
+function usePowerJupiter() {
+  // Empujón gravitacional: aleja al agujero negro
+  setSunLevel(Math.max(-1.6, hole.sunLevel - 0.4));
+  setLastEaten(Math.min(hole.lastEaten, Math.floor(hole.sunLevel)));
+  // El resto del empujón y el temblor del agujero negro llegan con la onda (ver powerUpdate).
+  pfx.push({ k: 'empujon', t: 0, a: run.pAng, l: run.pLevel, left: 0.8 });
+  sub();
+  noise(0.8, 2500, 120, 0.4, 'lowpass');
+  announcePower('#f0c08a');
+}
+
+/**
+ * Saturno (Anillos protectores): un rato sin choques.
+ */
+function usePowerSaturn() {
+  // Anillos protectores: un rato sin choques (shieldT, en segundos)
+  shieldT = 1.5;
+  pfx.push({ k: 'anillos', t: 0 });
+  noise(0.5, 500, 4000, 0.2, 'bandpass');
+  cowbell(SCALE[4] + 12);
+  announcePower('#f3dfa6');
+}
+
+/**
+ * Urano (Congelar): detiene los dos anillos de arriba.
+ */
+function usePowerUranus(nextRing) {
+  // Congelar: los dos anillos de arriba se detienen (el segundo, un poco más)
+  if (nextRing) {
+    nextRing.frozenT = 3;
+    nextRing.frz0 = 3;
+    nextRing.frzA = run.pAng;
+    nextRing.shat = 0;
+  }
+  {
+    const secondRing = run.rings.get(run.level + 2);
+    if (secondRing) {
+      secondRing.frozenT = 3.6;
+      secondRing.frz0 = 3.6;
+      secondRing.frzA = run.pAng;
+      secondRing.shat = 0;
+    }
+  }
+  pfx.push({ k: 'hielo', t: 0 });
+  noise(0.5, 7000, 2500, 0.18, 'highpass');
+  announcePower('#bff0ff');
+}
+
+/**
+ * Neptuno (Predicción): muestra dónde estarán los asteroides al caer.
+ */
+function usePowerNeptune() {
+  // Predicción: ves dónde estarán los asteroides cuando caigas
+  predT = 3;
+  pfx.push({ k: 'viento', t: 0 });
+  noise(0.6, 2500, 600, 0.2, 'bandpass');
+  try {
+    if (AC) {
+      [0, 7, 12].forEach((semitones, i) =>
+        uiTone(ROOT * 2 * Math.pow(2, semitones / 12), AC.currentTime + i * 0.07, 0.9, 0.035),
+      );
+    }
+  } catch (e) {}
+  announcePower('#9cc0ff');
+}
+
+/**
+ * Sol (Arder): unos segundos en que los asteroides que tocas se vuelven plasma.
+ */
+function usePowerSun() {
+  // Arder: 1.5 segundos en los que los asteroides que tocas se vuelven plasma
+  burnT = BURN_DUR;
+  pfx.push({ k: 'arder', t: 0 });
+  setFlash(0.25);
+  setShake(reduceMotion ? 0 : 5);
+  sub();
+  noise(1.4, 300, 3000, 0.35, 'bandpass');
+  announcePower('#ffb347');
+}
+
 /**
  * Sol: vaporiza un asteroide que el planeta toca mientras arde (lo marca como fundido, con
  * chispas de plasma, temblor y sonido).
