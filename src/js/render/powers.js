@@ -51,6 +51,15 @@ function drawPowerScene() {
       drawPfxCaronte(f);
     }
   }
+  drawPowerCalor();
+  drawNeptuneWinds();
+  drawEclipse(sunW);
+}
+
+/**
+ * Venus (calor): dibuja las nubes de ácido que suben al anillo de arriba con relámpagos.
+ */
+function drawPowerCalor() {
   for (const f of pfx) {
     if (f.k !== 'calor' || f.t > 1.4) {
       continue;
@@ -137,6 +146,12 @@ function drawPowerScene() {
     }
     ctx.restore();
   }
+}
+
+/**
+ * Neptuno (predicción): dibuja los vientos y el remolino que marca dónde estará cada asteroide.
+ */
+function drawNeptuneWinds() {
   if (predT > 0 && state === 'play') {
     // Neptuno: sus vientos (los más rápidos del sistema solar) recorren el anillo y forman un
     // remolino donde estará cada asteroide
@@ -289,6 +304,12 @@ function drawPowerScene() {
       ctx.restore();
     }
   }
+}
+
+/**
+ * Luna (eclipse): dibuja la sombra y el anillo del eclipse sobre el agujero negro.
+ */
+function drawEclipse(sunW) {
   if (eclipseT > 0) {
     // Luna: pasa por delante del agujero negro y lo tapa; queda su corona de luz, y todo se vuelve
     // lento y azulado

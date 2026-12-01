@@ -21686,6 +21686,11 @@ void main(){
         drawPfxCaronte(f);
       }
     }
+    drawPowerCalor();
+    drawNeptuneWinds();
+    drawEclipse(sunW);
+  }
+  function drawPowerCalor() {
     for (const f of pfx) {
       if (f.k !== "calor" || f.t > 1.4) {
         continue;
@@ -21750,6 +21755,8 @@ void main(){
       }
       ctx.restore();
     }
+  }
+  function drawNeptuneWinds() {
     if (predT > 0 && state === "play") {
       const ring = run.rings.get(run.level + 1);
       if (ring) {
@@ -21870,6 +21877,8 @@ void main(){
         ctx.restore();
       }
     }
+  }
+  function drawEclipse(sunW) {
     if (eclipseT > 0) {
       const D = 2.5, u = 1 - eclipseT / D, k = Math.min(1, eclipseT / 0.35, (D - eclipseT) / 0.3), mr = sunW * 1.08, xq = (u - 0.5) * 2, sq = Math.sign(xq) * Math.pow(Math.abs(xq), 1.6);
       const mx = CX + sq * mr * 2.2, my = CY - sq * mr * 0.5, dist = Math.hypot(mx - CX, my - CY), dn = dist / mr, cover = clamp(1 - dist / (mr * 1.6), 0, 1);
