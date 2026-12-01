@@ -38,296 +38,17 @@ function drawPowerScene() {
   const sunW = Math.max(rr(hole.sunLevel), SUN) * S;
   for (const f of pfx) {
     if (f.k === 'empujon' && f.t < 1.4) {
-      // Júpiter: su magnetosfera (la estructura más grande del sistema solar) se infla y golpea al
-      // agujero negro
-      const [px, py] = plPos(),
-        r = PR * S * 1.15 * sizeK(),
-        e = 1 - Math.pow(1 - Math.min(1, f.t / 0.4), 3),
-        k = Math.min(1, f.t / 0.06) * Math.min(1, (1.4 - f.t) / 0.55);
-      const bx = CX - px,
-        by = CY - py,
-        bl = Math.hypot(bx, by) || 1,
-        ux = bx / bl,
-        uy = by / bl;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      const Ls = [2.2, 3.1, 4.2, 5.5, 7];
-      for (let li = 0; li < Ls.length; li++) {
-        // líneas del campo magnético (un dipolo), aplastadas del lado del agujero negro y estiradas
-        // en la cola
-        const L = Ls[li] * r * (0.25 + 0.75 * e);
-        for (const sd of [-1, 1]) {
-          const pts = [];
-          for (let j = 0; j <= 36; j++) {
-            const th = 0.2 + ((Math.PI - 0.4) * j) / 36,
-              rho = L * Math.pow(Math.sin(th), 2),
-              x = sd * rho * Math.sin(th),
-              y = -rho * Math.cos(th),
-              d = Math.hypot(x, y) || 1,
-              dot = (x * ux + y * uy) / d,
-              sc = dot > 0 ? 1 - 0.42 * dot : 1 + 0.9 * -dot * Math.min(1, li / 2.5);
-            pts.push([px + x * sc, py + y * sc]);
-          }
-          for (const [lw, al] of [
-            [4, 0.07],
-            [1.2, 0.42],
-          ]) {
-            ctx.globalAlpha = al * k * (1 - li * 0.1);
-            ctx.strokeStyle = li % 2 ? '#a99cff' : '#8fb4ff';
-            ctx.lineWidth = lw;
-            ctx.beginPath();
-            pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-            ctx.stroke();
-          }
-          for (let q = 0; q < 2; q++) {
-            const [x, y] =
-              pts[Math.floor(frac(f.t * 0.9 + q * 0.5 + li * 0.13 + (sd > 0 ? 0.25 : 0)) * 36)];
-            ctx.globalAlpha = 0.9 * k;
-            ctx.fillStyle = '#e6e0ff';
-            ctx.beginPath();
-            ctx.arc(x, y, 1.6, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      } // plasma que corre por el campo
-      {
-        const p = Ls[Ls.length - 1] * r * e * 0.62 * 1.2;
-        ctx.globalAlpha = 0.55 * k;
-        ctx.strokeStyle = '#d8d2ff';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        const ba = Math.atan2(uy, ux); // el frente de choque, curvado como una proa
-        for (let j = 0; j <= 30; j++) {
-          const ph = -1.6 + (3.2 * j) / 30,
-            rho = (2 * p) / (1 + Math.cos(ph)),
-            x = px + Math.cos(ba + ph) * rho * 0.5,
-            y = py + Math.sin(ba + ph) * rho * 0.5;
-          j ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-        }
-        ctx.stroke();
-      }
-      if (f.t > 0.12 && f.t < 0.46) {
-        const u = (f.t - 0.12) / 0.34,
-          d0 = bl,
-          Rf = d0 - (d0 - sunW * 1.05) * u * u,
-          ca = Math.atan2(py - CY, px - CX),
-          hw = 0.35 + 0.45 * u; // la onda viaja hasta el agujero negro
-        for (const [lw, al, col] of [
-          [14 * (1 - u) + 4, 0.16, '#8f7bff'],
-          [3, 0.7, '#e4ddff'],
-        ]) {
-          ctx.globalAlpha = al * k;
-          ctx.strokeStyle = col;
-          ctx.lineWidth = lw;
-          ctx.beginPath();
-          ctx.arc(CX, CY, Rf, ca - hw, ca + hw);
-          ctx.stroke();
-        }
-      }
-      if (f.t > 0.42) {
-        const v = (f.t - 0.42) / 0.7;
-        if (v < 1) {
-          ctx.globalAlpha = (1 - v) * 0.75;
-          ctx.strokeStyle = '#cfc6ff';
-          ctx.lineWidth = 3 * (1 - v) + 1;
-          ctx.beginPath();
-          ctx.arc(CX, CY, sunW * (1.05 + 0.7 * v), 0, Math.PI * 2);
-          ctx.stroke();
-          const g = ctx.createRadialGradient(CX, CY, sunW, CX, CY, sunW * 2);
-          g.addColorStop(0, 'rgba(150,130,255,' + 0.35 * (1 - v) + ')');
-          g.addColorStop(1, 'rgba(150,130,255,0)');
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(CX, CY, sunW * 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.restore();
+      drawPfxEmpujon(f, sunW);
     } else if (f.k === 'destello') {
-      // Mercurio: una línea de luz con los colores separados y copias del planeta en el camino del
-      // salto instantáneo
-      const u = f.t / 0.55;
-      if (u >= 1) {
-        continue;
-      }
-      const r0 = rr(f.l0) * S,
-        r1 = rr(run.level) * S,
-        ca = Math.cos(f.a),
-        sa = Math.sin(f.a),
-        nx = -sa,
-        ny = ca;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      for (const [off, col, lw, al] of [
-        [0, '#ffd27a', 18, 0.25],
-        [-2.2, '#ff9a5a', 3, 0.6],
-        [2.2, '#8fc4ff', 3, 0.6],
-        [0, '#ffffff', 3.5, 0.95],
-      ]) {
-        ctx.globalAlpha = (1 - u) * al;
-        ctx.strokeStyle = col;
-        ctx.lineWidth = lw * (1 - u * 0.6);
-        ctx.beginPath();
-        ctx.moveTo(CX + ca * r0 + nx * off, CY + sa * r0 + ny * off);
-        ctx.lineTo(CX + ca * r1 + nx * off, CY + sa * r1 + ny * off);
-        ctx.stroke();
-      }
-      for (let i = 0; i < 8; i++) {
-        const o = (hsh(i, 2) - 0.5) * 30,
-          q0 = hsh(i, 3),
-          q1 = q0 + 0.25 + 0.2 * hsh(i, 4),
-          sh = u * 0.4;
-        ctx.globalAlpha = (1 - u) * 0.5;
-        ctx.strokeStyle = '#fff0c8';
-        ctx.lineWidth = 1; // líneas de velocidad
-        const a0 = r0 + (r1 - r0) * (q0 + sh),
-          a1 = r0 + (r1 - r0) * Math.min(1, q1 + sh);
-        ctx.beginPath();
-        ctx.moveTo(CX + ca * a0 + nx * o, CY + sa * a0 + ny * o);
-        ctx.lineTo(CX + ca * a1 + nx * o, CY + sa * a1 + ny * o);
-        ctx.stroke();
-      }
-      const g = ctx.createRadialGradient(
-        CX + ca * r1,
-        CY + sa * r1,
-        0,
-        CX + ca * r1,
-        CY + sa * r1,
-        30 * S * (1 - u * 0.5),
-      );
-      g.addColorStop(0, 'rgba(255,250,230,' + 0.7 * (1 - u) + ')');
-      g.addColorStop(1, 'rgba(255,200,120,0)');
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(CX + ca * r1, CY + sa * r1, 30 * S, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      for (let i = 1; i <= 3; i++) {
-        const q = i / 4,
-          rq = r0 + (r1 - r0) * q;
-        ctx.save();
-        ctx.globalAlpha = (1 - u) * (0.12 + 0.1 * i);
-        drawPlayer(CX + ca * rq, CY + sa * rq, PR * S * 1.15 * (0.85 + 0.05 * i));
-        ctx.restore();
-      }
+      drawPfxDestello(f);
     } else if (f.k === 'olimpo') {
-      // Marte: columna de polvo y rocas de la erupción
-      if (f.t < 0.05 && !f.done) {
-        f.done = 1;
-        const pr = rr(run.pLevel),
-          x0 = Math.cos(run.pAng) * pr,
-          y0 = Math.sin(run.pAng) * pr;
-        for (let i = 0; i < 70; i++) {
-          const a = run.pAng + Math.PI + (Math.random() - 0.5) * 1.1,
-            v = 60 + Math.random() * 240;
-          effects.particles.push({
-            x: x0,
-            y: y0,
-            vx: Math.cos(a) * v,
-            vy: Math.sin(a) * v,
-            life: 0.8 + Math.random() * 0.8,
-            col: ['#d0603f', '#e8865e', '#7a2e1c', '#ffc2a0', '#fff0d0'][i % 5],
-            s: 2 + Math.random() * 4,
-          });
-        }
-      }
+      drawPfxOlimpo(f);
     } else if (f.k === 'crater' && f.t < 1) {
-      // Marte: al caer, un anillo de polvo como el borde de un cráter
-      const u = f.t,
-        pr = rr(run.level) * S,
-        x = CX + Math.cos(f.a) * pr,
-        y = CY + Math.sin(f.a) * pr,
-        e = 1 - Math.pow(1 - u, 3);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(f.a + Math.PI / 2);
-      ctx.globalAlpha = (1 - u) * 0.8;
-      const g = ctx.createRadialGradient(0, 0, 4 * S * e, 0, 0, 34 * S * e + 1);
-      g.addColorStop(0, 'rgba(200,90,60,0)');
-      g.addColorStop(0.75, 'rgba(225,130,95,.55)');
-      g.addColorStop(1, 'rgba(160,60,40,0)');
-      ctx.scale(1, 0.45);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, 34 * S * e + 1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      drawPfxCrater(f);
     } else if (f.k === 'plasma' && f.t < 0.5) {
-      // Sol: el asteroide se vuelve plasma
-      const u = f.t / 0.5,
-        e = 1 - Math.pow(1 - u, 3),
-        x = CX + f.x * S,
-        y = CY + f.y * S;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 30 * S * (0.4 + e));
-      g.addColorStop(0, 'rgba(255,255,240,' + (1 - u) + ')');
-      g.addColorStop(0.3, 'rgba(255,200,90,' + 0.7 * (1 - u) + ')');
-      g.addColorStop(1, 'rgba(255,90,20,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, 30 * S * (0.4 + e), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = (1 - u) * 0.8;
-      ctx.strokeStyle = '#ffc070';
-      ctx.lineWidth = 2.5 * (1 - u) + 0.5;
-      ctx.beginPath();
-      ctx.arc(x, y, 44 * S * e, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      drawPfxPlasma(f);
     } else if (f.k === 'caronte' && f.t < 0.9) {
-      // Plutón: Caronte se pone delante del golpe y se rompe
-      const x = CX + f.x * S,
-        y = CY + f.y * S,
-        r = PR * S * 1.15 * sizeK(),
-        cx = x + Math.cos(f.a) * r * 1.9,
-        cy = y + Math.sin(f.a) * r * 1.9,
-        u = f.t / 0.9;
-      if (f.t < 0.2) {
-        const v = f.t / 0.2;
-        drawCaronte(cx, cy, r * 0.51 * (1 + 0.25 * v), 1 - v);
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = '#fff6ec';
-        ctx.lineWidth = 1.2;
-        ctx.globalAlpha = 1 - v; // grietas que se abren antes de romperse
-        for (let i = 0; i < 5; i++) {
-          let qx = cx,
-            qy = cy,
-            b = f.a + Math.PI + (i - 2) * 0.7;
-          ctx.beginPath();
-          ctx.moveTo(qx, qy);
-          for (let j = 0; j < 3; j++) {
-            b += (hsh(i, j) - 0.5) * 0.9;
-            qx += Math.cos(b) * r * 0.2 * (1 + v);
-            qy += Math.sin(b) * r * 0.2 * (1 + v);
-            ctx.lineTo(qx, qy);
-          }
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 4 * (0.3 + u));
-      g.addColorStop(0, 'rgba(255,250,240,' + 0.8 * (1 - u) + ')');
-      g.addColorStop(0.4, 'rgba(217,199,180,' + 0.35 * (1 - u) + ')');
-      g.addColorStop(1, 'rgba(217,199,180,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 4 * (0.3 + u), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = (1 - u) * 0.8;
-      ctx.strokeStyle = '#efe6dc';
-      ctx.lineWidth = 2 * (1 - u) + 0.6;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 6 * (1 - Math.pow(1 - u, 3)), 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      drawPfxCaronte(f);
     }
   }
   for (const f of pfx) {
@@ -742,6 +463,327 @@ function drawPowerScene() {
     }
     ctx.restore();
   }
+}
+
+/**
+ * Júpiter (empujón): dibuja su magnetosfera inflándose y golpeando al agujero negro.
+ */
+function drawPfxEmpujon(f, sunW) {
+  // Júpiter: su magnetosfera (la estructura más grande del sistema solar) se infla y golpea al
+  // agujero negro
+  const [px, py] = plPos(),
+    r = PR * S * 1.15 * sizeK(),
+    e = 1 - Math.pow(1 - Math.min(1, f.t / 0.4), 3),
+    k = Math.min(1, f.t / 0.06) * Math.min(1, (1.4 - f.t) / 0.55);
+  const bx = CX - px,
+    by = CY - py,
+    bl = Math.hypot(bx, by) || 1,
+    ux = bx / bl,
+    uy = by / bl;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  const Ls = [2.2, 3.1, 4.2, 5.5, 7];
+  for (let li = 0; li < Ls.length; li++) {
+    // líneas del campo magnético (un dipolo), aplastadas del lado del agujero negro y estiradas
+    // en la cola
+    const L = Ls[li] * r * (0.25 + 0.75 * e);
+    for (const sd of [-1, 1]) {
+      const pts = [];
+      for (let j = 0; j <= 36; j++) {
+        const th = 0.2 + ((Math.PI - 0.4) * j) / 36,
+          rho = L * Math.pow(Math.sin(th), 2),
+          x = sd * rho * Math.sin(th),
+          y = -rho * Math.cos(th),
+          d = Math.hypot(x, y) || 1,
+          dot = (x * ux + y * uy) / d,
+          sc = dot > 0 ? 1 - 0.42 * dot : 1 + 0.9 * -dot * Math.min(1, li / 2.5);
+        pts.push([px + x * sc, py + y * sc]);
+      }
+      for (const [lw, al] of [
+        [4, 0.07],
+        [1.2, 0.42],
+      ]) {
+        ctx.globalAlpha = al * k * (1 - li * 0.1);
+        ctx.strokeStyle = li % 2 ? '#a99cff' : '#8fb4ff';
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.stroke();
+      }
+      for (let q = 0; q < 2; q++) {
+        const [x, y] =
+          pts[Math.floor(frac(f.t * 0.9 + q * 0.5 + li * 0.13 + (sd > 0 ? 0.25 : 0)) * 36)];
+        ctx.globalAlpha = 0.9 * k;
+        ctx.fillStyle = '#e6e0ff';
+        ctx.beginPath();
+        ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } // plasma que corre por el campo
+  {
+    const p = Ls[Ls.length - 1] * r * e * 0.62 * 1.2;
+    ctx.globalAlpha = 0.55 * k;
+    ctx.strokeStyle = '#d8d2ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const ba = Math.atan2(uy, ux); // el frente de choque, curvado como una proa
+    for (let j = 0; j <= 30; j++) {
+      const ph = -1.6 + (3.2 * j) / 30,
+        rho = (2 * p) / (1 + Math.cos(ph)),
+        x = px + Math.cos(ba + ph) * rho * 0.5,
+        y = py + Math.sin(ba + ph) * rho * 0.5;
+      j ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+  if (f.t > 0.12 && f.t < 0.46) {
+    const u = (f.t - 0.12) / 0.34,
+      d0 = bl,
+      Rf = d0 - (d0 - sunW * 1.05) * u * u,
+      ca = Math.atan2(py - CY, px - CX),
+      hw = 0.35 + 0.45 * u; // la onda viaja hasta el agujero negro
+    for (const [lw, al, col] of [
+      [14 * (1 - u) + 4, 0.16, '#8f7bff'],
+      [3, 0.7, '#e4ddff'],
+    ]) {
+      ctx.globalAlpha = al * k;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(CX, CY, Rf, ca - hw, ca + hw);
+      ctx.stroke();
+    }
+  }
+  if (f.t > 0.42) {
+    const v = (f.t - 0.42) / 0.7;
+    if (v < 1) {
+      ctx.globalAlpha = (1 - v) * 0.75;
+      ctx.strokeStyle = '#cfc6ff';
+      ctx.lineWidth = 3 * (1 - v) + 1;
+      ctx.beginPath();
+      ctx.arc(CX, CY, sunW * (1.05 + 0.7 * v), 0, Math.PI * 2);
+      ctx.stroke();
+      const g = ctx.createRadialGradient(CX, CY, sunW, CX, CY, sunW * 2);
+      g.addColorStop(0, 'rgba(150,130,255,' + 0.35 * (1 - v) + ')');
+      g.addColorStop(1, 'rgba(150,130,255,0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(CX, CY, sunW * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Mercurio (destello): dibuja el rastro del salto instantáneo.
+ */
+function drawPfxDestello(f) {
+  // Mercurio: una línea de luz con los colores separados y copias del planeta en el camino del
+  // salto instantáneo
+  const u = f.t / 0.55;
+  if (u >= 1) {
+    return;
+  }
+  const r0 = rr(f.l0) * S,
+    r1 = rr(run.level) * S,
+    ca = Math.cos(f.a),
+    sa = Math.sin(f.a),
+    nx = -sa,
+    ny = ca;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (const [off, col, lw, al] of [
+    [0, '#ffd27a', 18, 0.25],
+    [-2.2, '#ff9a5a', 3, 0.6],
+    [2.2, '#8fc4ff', 3, 0.6],
+    [0, '#ffffff', 3.5, 0.95],
+  ]) {
+    ctx.globalAlpha = (1 - u) * al;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw * (1 - u * 0.6);
+    ctx.beginPath();
+    ctx.moveTo(CX + ca * r0 + nx * off, CY + sa * r0 + ny * off);
+    ctx.lineTo(CX + ca * r1 + nx * off, CY + sa * r1 + ny * off);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 8; i++) {
+    const o = (hsh(i, 2) - 0.5) * 30,
+      q0 = hsh(i, 3),
+      q1 = q0 + 0.25 + 0.2 * hsh(i, 4),
+      sh = u * 0.4;
+    ctx.globalAlpha = (1 - u) * 0.5;
+    ctx.strokeStyle = '#fff0c8';
+    ctx.lineWidth = 1; // líneas de velocidad
+    const a0 = r0 + (r1 - r0) * (q0 + sh),
+      a1 = r0 + (r1 - r0) * Math.min(1, q1 + sh);
+    ctx.beginPath();
+    ctx.moveTo(CX + ca * a0 + nx * o, CY + sa * a0 + ny * o);
+    ctx.lineTo(CX + ca * a1 + nx * o, CY + sa * a1 + ny * o);
+    ctx.stroke();
+  }
+  const g = ctx.createRadialGradient(
+    CX + ca * r1,
+    CY + sa * r1,
+    0,
+    CX + ca * r1,
+    CY + sa * r1,
+    30 * S * (1 - u * 0.5),
+  );
+  g.addColorStop(0, 'rgba(255,250,230,' + 0.7 * (1 - u) + ')');
+  g.addColorStop(1, 'rgba(255,200,120,0)');
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(CX + ca * r1, CY + sa * r1, 30 * S, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  for (let i = 1; i <= 3; i++) {
+    const q = i / 4,
+      rq = r0 + (r1 - r0) * q;
+    ctx.save();
+    ctx.globalAlpha = (1 - u) * (0.12 + 0.1 * i);
+    drawPlayer(CX + ca * rq, CY + sa * rq, PR * S * 1.15 * (0.85 + 0.05 * i));
+    ctx.restore();
+  }
+}
+
+/**
+ * Marte (Monte Olimpo): dibuja la erupción y el polvo del salto triple.
+ */
+function drawPfxOlimpo(f) {
+  // Marte: columna de polvo y rocas de la erupción
+  if (f.t < 0.05 && !f.done) {
+    f.done = 1;
+    const pr = rr(run.pLevel),
+      x0 = Math.cos(run.pAng) * pr,
+      y0 = Math.sin(run.pAng) * pr;
+    for (let i = 0; i < 70; i++) {
+      const a = run.pAng + Math.PI + (Math.random() - 0.5) * 1.1,
+        v = 60 + Math.random() * 240;
+      effects.particles.push({
+        x: x0,
+        y: y0,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: 0.8 + Math.random() * 0.8,
+        col: ['#d0603f', '#e8865e', '#7a2e1c', '#ffc2a0', '#fff0d0'][i % 5],
+        s: 2 + Math.random() * 4,
+      });
+    }
+  }
+}
+
+/**
+ * Marte (cráter): dibuja el cráter de impacto.
+ */
+function drawPfxCrater(f) {
+  // Marte: al caer, un anillo de polvo como el borde de un cráter
+  const u = f.t,
+    pr = rr(run.level) * S,
+    x = CX + Math.cos(f.a) * pr,
+    y = CY + Math.sin(f.a) * pr,
+    e = 1 - Math.pow(1 - u, 3);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(f.a + Math.PI / 2);
+  ctx.globalAlpha = (1 - u) * 0.8;
+  const g = ctx.createRadialGradient(0, 0, 4 * S * e, 0, 0, 34 * S * e + 1);
+  g.addColorStop(0, 'rgba(200,90,60,0)');
+  g.addColorStop(0.75, 'rgba(225,130,95,.55)');
+  g.addColorStop(1, 'rgba(160,60,40,0)');
+  ctx.scale(1, 0.45);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, 34 * S * e + 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Sol (plasma): dibuja el destello de plasma.
+ */
+function drawPfxPlasma(f) {
+  // Sol: el asteroide se vuelve plasma
+  const u = f.t / 0.5,
+    e = 1 - Math.pow(1 - u, 3),
+    x = CX + f.x * S,
+    y = CY + f.y * S;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, 30 * S * (0.4 + e));
+  g.addColorStop(0, 'rgba(255,255,240,' + (1 - u) + ')');
+  g.addColorStop(0.3, 'rgba(255,200,90,' + 0.7 * (1 - u) + ')');
+  g.addColorStop(1, 'rgba(255,90,20,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, 30 * S * (0.4 + e), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = (1 - u) * 0.8;
+  ctx.strokeStyle = '#ffc070';
+  ctx.lineWidth = 2.5 * (1 - u) + 0.5;
+  ctx.beginPath();
+  ctx.arc(x, y, 44 * S * e, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Plutón (Caronte): dibuja a Caronte roto.
+ */
+function drawPfxCaronte(f) {
+  // Plutón: Caronte se pone delante del golpe y se rompe
+  const x = CX + f.x * S,
+    y = CY + f.y * S,
+    r = PR * S * 1.15 * sizeK(),
+    cx = x + Math.cos(f.a) * r * 1.9,
+    cy = y + Math.sin(f.a) * r * 1.9,
+    u = f.t / 0.9;
+  if (f.t < 0.2) {
+    const v = f.t / 0.2;
+    drawCaronte(cx, cy, r * 0.51 * (1 + 0.25 * v), 1 - v);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#fff6ec';
+    ctx.lineWidth = 1.2;
+    ctx.globalAlpha = 1 - v; // grietas que se abren antes de romperse
+    for (let i = 0; i < 5; i++) {
+      let qx = cx,
+        qy = cy,
+        b = f.a + Math.PI + (i - 2) * 0.7;
+      ctx.beginPath();
+      ctx.moveTo(qx, qy);
+      for (let j = 0; j < 3; j++) {
+        b += (hsh(i, j) - 0.5) * 0.9;
+        qx += Math.cos(b) * r * 0.2 * (1 + v);
+        qy += Math.sin(b) * r * 0.2 * (1 + v);
+        ctx.lineTo(qx, qy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 4 * (0.3 + u));
+  g.addColorStop(0, 'rgba(255,250,240,' + 0.8 * (1 - u) + ')');
+  g.addColorStop(0.4, 'rgba(217,199,180,' + 0.35 * (1 - u) + ')');
+  g.addColorStop(1, 'rgba(217,199,180,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 4 * (0.3 + u), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = (1 - u) * 0.8;
+  ctx.strokeStyle = '#efe6dc';
+  ctx.lineWidth = 2 * (1 - u) + 0.6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 6 * (1 - Math.pow(1 - u, 3)), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /**
