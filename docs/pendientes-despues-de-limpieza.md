@@ -76,3 +76,27 @@ original citaba los nombres de archivo de antes de modularizar):
   que la ejerce; queda para esa revisión.
 - ✅ **Anillo grueso que nunca se dibuja** (`screens/intro.js`, anillos del acercamiento): se simplificó
   `ctx.lineWidth` a `1` (el trazo grueso de `ring === 0` nunca se usaba) en el commit `fc04d01`.
+
+## Trabajo de la limpieza varado o no verificable (decisión de la dueña)
+
+- 🔲 **Rama `fase13-2-a4cbca` sin juntar: 14 commits de Fase 13 (nombres en inglés).** Una sesión
+  anterior repartió la Fase 13 entre cuatro subagentes por grupos de archivos. Los grupos 1, 3 y 4 se
+  juntaron a `limpieza`; el grupo 2 quedó colgado con 14 commits que renombran 14 archivos
+  (`audio/horizon-track.js`, `audio/pause-sounds.js`, `core/state.js`, `game/courses.js`,
+  `game/gravitational-lens.js`, `game/update.js`, `render/backgrounds/engine.js`,
+  `render/backgrounds/fallback-2d.js`, `render/frame.js`, `screens/controls.js`, `screens/home.js`,
+  `screens/menu.js`, `screens/planets.js`, `screens/ui-sound-events.js`). La rama quedó vieja: ahora
+  **choca** con el JSDoc de la Fase 16 (commit `64c7ffb`) en `horizon-track.js`, `pause-sounds.js`,
+  `controls.js` y `planets.js`. Por eso la Fase 13 está **a medias**: esos 14 archivos conservan nombres
+  viejos en `limpieza`. Recuperarlo pide resolver los conflictos a mano (tomar la versión renombrada y
+  re-aplicar el JSDoc) y pasar la compuerta completa; como toca audio, además de la huella hay que correr
+  `pruebas/audio.mjs --comparar`. No se hizo en modo autónomo porque es delicado y se desconoce por qué se
+  abandonó. Se dejó registrado en vez de juntarlo a ciegas.
+
+- ℹ️ **Límite de la huella para la Fase 5 (`04-niveles.css` y `.back`/`.arrow`).** La huella captura
+  estados por clase (`.done`, `.nuevo`) si se agregan escenas que los activen vía `localStorage`, pero
+  **no puede forzar `:hover` ni `:active`** desde JavaScript. Las cadenas de override con `:hover`/`:active`
+  e `!important` de `04-niveles.css` y de `.back`/`.arrow` en `05-planetas.css` por eso **no son
+  verificables** por la huella, ni siquiera con el método de la Fase 0.3 (agregar escenas). Juntar esas
+  reglas queda como trabajo manual con revisión a ojo. El resto de `04-niveles` son casi todos duplicados
+  repartidos entre `@media` de altura (overrides responsivos a propósito), que no se deben juntar.
