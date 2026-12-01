@@ -418,6 +418,18 @@ function update(dt) {
   }
   setHoleFlare(Math.max(0, effects.holeFlare - dt * 1.4));
   setIntroFade(Math.max(0, introFade - dt * 1.6));
+  updateSwallow(dt);
+
+  updateEffects(dt, scaledDt);
+}
+
+/**
+ * Avanza la animación del planeta cuando el agujero negro lo traga: lo arrastra en espiral,
+ * lanza chispas y, al completarse, dispara el destello, el golpe y la vibración finales.
+ *
+ * @param {number} dt Tiempo real del cuadro, en segundos.
+ */
+function updateSwallow(dt) {
   if (hole.swallow && !hole.swallow.done) {
     hole.swallow.p = Math.min(1, hole.swallow.p + dt / 1.8);
     const swallowProgress = hole.swallow.p,
@@ -451,7 +463,17 @@ function update(dt) {
       buzz(70);
     }
   }
+}
 
+/**
+ * Avanza las colecciones de efectos del cuadro: partículas (atraídas al centro), textos
+ * flotantes, destellos de anillos quemados y los restos que caen en espiral, y descarta los
+ * que ya murieron.
+ *
+ * @param {number} dt Tiempo real del cuadro, en segundos.
+ * @param {number} scaledDt Tiempo del cuadro afectado por la cámara lenta.
+ */
+function updateEffects(dt, scaledDt) {
   for (const particle of effects.particles) {
     const centerDistance = Math.hypot(particle.x, particle.y) || 1;
     particle.vx += (-particle.x / centerDistance) * 140 * scaledDt;

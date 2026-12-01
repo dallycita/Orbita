@@ -19171,10 +19171,14 @@ const CHEV_R =
     }
     setHoleFlare(Math.max(0, effects.holeFlare - dt * 1.4));
     setIntroFade(Math.max(0, introFade - dt * 1.6));
+    updateSwallow(dt);
+    updateEffects(dt, scaledDt);
+  }
+  function updateSwallow(dt) {
     if (hole.swallow && !hole.swallow.done) {
       hole.swallow.p = Math.min(1, hole.swallow.p + dt / 1.8);
-      const swallowProgress = hole.swallow.p, holeRadius2 = Math.max(rr(hole.sunLevel), SUN);
-      hole.swallow.r = hole.swallow.r0 + (holeRadius2 * 0.88 - hole.swallow.r0) * Math.pow(swallowProgress, 2.2);
+      const swallowProgress = hole.swallow.p, holeRadius = Math.max(rr(hole.sunLevel), SUN);
+      hole.swallow.r = hole.swallow.r0 + (holeRadius * 0.88 - hole.swallow.r0) * Math.pow(swallowProgress, 2.2);
       hole.swallow.a += (1.1 + 9 * swallowProgress * swallowProgress) * dt;
       if (Math.random() < 0.35 + swallowProgress) {
         const angle = hole.swallow.a, sparkX = Math.cos(angle) * hole.swallow.r, sparkY = Math.sin(angle) * hole.swallow.r, speed = 60 + Math.random() * 70;
@@ -19199,6 +19203,8 @@ const CHEV_R =
         buzz(70);
       }
     }
+  }
+  function updateEffects(dt, scaledDt) {
     for (const particle of effects.particles) {
       const centerDistance = Math.hypot(particle.x, particle.y) || 1;
       particle.vx += -particle.x / centerDistance * 140 * scaledDt;
