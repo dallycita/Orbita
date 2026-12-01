@@ -9064,6 +9064,14 @@ const CHEV_R =
   }
 
   // src/js/game/powers.js
+  var ECLIPSE_SLOWMO_DURATION_S = 2.5;
+  var ECLIPSE_SLOWMO_SCALE = 0.42;
+  var PERIHELION_FREE_JUMPS = 2;
+  var PERIHELION_GHOST_S = 0.15;
+  var SHIELD_DURATION_S = 1.5;
+  var FREEZE_DURATION_S = 3;
+  var FREEZE_DURATION_FAR_S = 3.6;
+  var PREDICT_DURATION_S = 3;
   var ghostT = 0;
   var shieldT = 0;
   var eclipseT = 0;
@@ -9195,20 +9203,20 @@ const CHEV_R =
     announcePower("#ff8a5c");
   }
   function usePowerMoon() {
-    eclipseT = 2.5;
-    setTimeScale(0.42);
-    setSlowTimer(2.5);
+    eclipseT = ECLIPSE_SLOWMO_DURATION_S;
+    setTimeScale(ECLIPSE_SLOWMO_SCALE);
+    setSlowTimer(ECLIPSE_SLOWMO_DURATION_S);
     pfx.push({ k: "eclipse", t: 0 });
     noise(1.2, 3e3, 200, 0.2, "lowpass");
     announcePower("#dfe6ff");
   }
   function usePowerMercury(isMidJump) {
-    periLeft = 2;
+    periLeft = PERIHELION_FREE_JUMPS;
     if (isMidJump) {
-      periLeft = 1;
+      periLeft = PERIHELION_FREE_JUMPS - 1;
       pfx.push({ k: "destello", t: 0, a: run.pAng, l0: run.pLevel });
       setJumpT(99);
-      ghostT = 0.15;
+      ghostT = PERIHELION_GHOST_S;
     }
     setFlash(0.2);
     noise(0.18, 6e3, 9e3, 0.25, "highpass");
@@ -9244,7 +9252,7 @@ const CHEV_R =
     announcePower("#f0c08a");
   }
   function usePowerSaturn() {
-    shieldT = 1.5;
+    shieldT = SHIELD_DURATION_S;
     pfx.push({ k: "anillos", t: 0 });
     noise(0.5, 500, 4e3, 0.2, "bandpass");
     cowbell(SCALE[4] + 12);
@@ -9252,16 +9260,16 @@ const CHEV_R =
   }
   function usePowerUranus(nextRing) {
     if (nextRing) {
-      nextRing.frozenT = 3;
-      nextRing.frz0 = 3;
+      nextRing.frozenT = FREEZE_DURATION_S;
+      nextRing.frz0 = FREEZE_DURATION_S;
       nextRing.frzA = run.pAng;
       nextRing.shat = 0;
     }
     {
       const secondRing = run.rings.get(run.level + 2);
       if (secondRing) {
-        secondRing.frozenT = 3.6;
-        secondRing.frz0 = 3.6;
+        secondRing.frozenT = FREEZE_DURATION_FAR_S;
+        secondRing.frz0 = FREEZE_DURATION_FAR_S;
         secondRing.frzA = run.pAng;
         secondRing.shat = 0;
       }
@@ -9271,7 +9279,7 @@ const CHEV_R =
     announcePower("#bff0ff");
   }
   function usePowerNeptune() {
-    predT = 3;
+    predT = PREDICT_DURATION_S;
     pfx.push({ k: "viento", t: 0 });
     noise(0.6, 2500, 600, 0.2, "bandpass");
     try {
