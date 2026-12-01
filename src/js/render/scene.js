@@ -87,94 +87,7 @@ function renderScene() {
     ctx.translate(-CX, -CY);
   }
 
-  // estrellas (en Andrómeda, la galaxia entera ocupa el cielo)
-  const starFieldRadius = Math.max(W, H) * 0.62;
-  const winWarp = state === 'win' ? Math.min(1, outcome.winT / 1.2) : 0;
-  const isGalaxyLevel =
-    run.lvl >= 1 &&
-    !tutorialState.tutorial &&
-    (state === 'play' || state === 'dead' || state === 'win' || state === 'menu');
-  const isSolarLevel =
-    run.lvl === 0 &&
-    !tutorialState.tutorial &&
-    (state === 'play' || state === 'dead' || state === 'win' || state === 'menu');
-  let lensMouth = null;
-  if (bend.str > 0.01 && !viewInside) {
-    const [mouthX, mouthY] = bendW();
-    lensMouth = [CX + mouthX * S, CY + mouthY * S, bendRad() * S * 0.92, bend.str];
-  }
-  if (isSolarLevel) {
-    GLBG.draw('mw', { beat: beatKick(), wh: lensMouth });
-  }
-  if (isGalaxyLevel) {
-    if (run.lvl === 1) {
-      if (!GLBG.draw('lmc', { beat: beatKick() })) {
-        drawMagallanes();
-      }
-    } else if (run.lvl === 2) {
-      if (!GLBG.draw('and2', { beat: beatKick() }) && !GLBG.draw('and', { beat: beatKick() })) {
-        drawAndromeda();
-      }
-    } else if (
-      run.lvl >= 3 &&
-      GLBG.draw('gx', { beat: beatKick(), kind: run.lvl, wh: lensMouth })
-    ) {
-    } else if (run.lvl === 4) {
-      const src = remolinoSource();
-      if (
-        !src ||
-        !GLBG.draw('photo', {
-          name: REMOLINO_PHOTO ? 'm51' : 'm51-dibujo',
-          src,
-          beat: beatKick(),
-          fx: 0.5,
-          fy: 0.42,
-          zoom: REMOLINO_PHOTO ? 1.2 : 1.05,
-        })
-      ) {
-        drawGalBG(run.lvl);
-      }
-    } else {
-      drawGalBG(run.lvl);
-    }
-  }
-  if (skyFlash > 0 && run.lvl === 1) {
-    // la Gran Nube se ilumina con la explosión
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const novaGlow = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.8);
-    if (novaGlow && novaGlow.addColorStop) {
-      novaGlow.addColorStop(0, 'rgba(255,190,220,' + (0.42 * skyFlash).toFixed(3) + ')');
-      novaGlow.addColorStop(0.5, 'rgba(255,110,170,' + (0.22 * skyFlash).toFixed(3) + ')');
-      novaGlow.addColorStop(1, 'rgba(160,120,255,' + (0.08 * skyFlash).toFixed(3) + ')');
-      ctx.fillStyle = novaGlow;
-    }
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
-  if ((!isGalaxyLevel && !isSolarLevel) || winWarp > 0) {
-    for (const star of stars) {
-      const angle = star.a + time.t * 0.015,
-        starRadius =
-          star.r * starFieldRadius * (1 + winWarp * frac(outcome.winT * 0.35 + star.tw) * 0.8),
-        x = CX + Math.cos(angle) * starRadius,
-        y = CY + Math.sin(angle) * starRadius;
-      if (winWarp > 0) {
-        const streakStart = starRadius * (1 - 0.18 * winWarp);
-        ctx.globalAlpha = 0.4 * winWarp;
-        ctx.strokeStyle = BONE;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(CX + Math.cos(angle) * streakStart, CY + Math.sin(angle) * streakStart);
-        ctx.lineTo(x, y);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + star.tw));
-      ctx.fillStyle = BONE;
-      ctx.fillRect(x, y, star.s * 0.8, star.s * 0.8);
-    }
-  }
-  ctx.globalAlpha = 1;
+  drawSky();
 
   // agujero negro: crece desde el centro y se traga los anillos
   const holeRadius = Math.max(rr(hole.sunLevel), SUN),
@@ -751,6 +664,109 @@ function renderScene() {
   ctx.globalAlpha = 1;
   ctx.restore();
 
+  drawOverlays();
+}
+
+/**
+ * Dibuja el cielo del nivel: el fondo de galaxia (o su respaldo 2D) o, si no hay fondo,
+ * el campo de estrellas que gira; y el halo de la nova en la Gran Nube.
+ */
+function drawSky() {
+  // estrellas (en Andrómeda, la galaxia entera ocupa el cielo)
+  const starFieldRadius = Math.max(W, H) * 0.62;
+  const winWarp = state === 'win' ? Math.min(1, outcome.winT / 1.2) : 0;
+  const isGalaxyLevel =
+    run.lvl >= 1 &&
+    !tutorialState.tutorial &&
+    (state === 'play' || state === 'dead' || state === 'win' || state === 'menu');
+  const isSolarLevel =
+    run.lvl === 0 &&
+    !tutorialState.tutorial &&
+    (state === 'play' || state === 'dead' || state === 'win' || state === 'menu');
+  let lensMouth = null;
+  if (bend.str > 0.01 && !viewInside) {
+    const [mouthX, mouthY] = bendW();
+    lensMouth = [CX + mouthX * S, CY + mouthY * S, bendRad() * S * 0.92, bend.str];
+  }
+  if (isSolarLevel) {
+    GLBG.draw('mw', { beat: beatKick(), wh: lensMouth });
+  }
+  if (isGalaxyLevel) {
+    if (run.lvl === 1) {
+      if (!GLBG.draw('lmc', { beat: beatKick() })) {
+        drawMagallanes();
+      }
+    } else if (run.lvl === 2) {
+      if (!GLBG.draw('and2', { beat: beatKick() }) && !GLBG.draw('and', { beat: beatKick() })) {
+        drawAndromeda();
+      }
+    } else if (
+      run.lvl >= 3 &&
+      GLBG.draw('gx', { beat: beatKick(), kind: run.lvl, wh: lensMouth })
+    ) {
+    } else if (run.lvl === 4) {
+      const src = remolinoSource();
+      if (
+        !src ||
+        !GLBG.draw('photo', {
+          name: REMOLINO_PHOTO ? 'm51' : 'm51-dibujo',
+          src,
+          beat: beatKick(),
+          fx: 0.5,
+          fy: 0.42,
+          zoom: REMOLINO_PHOTO ? 1.2 : 1.05,
+        })
+      ) {
+        drawGalBG(run.lvl);
+      }
+    } else {
+      drawGalBG(run.lvl);
+    }
+  }
+  if (skyFlash > 0 && run.lvl === 1) {
+    // la Gran Nube se ilumina con la explosión
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const novaGlow = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.8);
+    if (novaGlow && novaGlow.addColorStop) {
+      novaGlow.addColorStop(0, 'rgba(255,190,220,' + (0.42 * skyFlash).toFixed(3) + ')');
+      novaGlow.addColorStop(0.5, 'rgba(255,110,170,' + (0.22 * skyFlash).toFixed(3) + ')');
+      novaGlow.addColorStop(1, 'rgba(160,120,255,' + (0.08 * skyFlash).toFixed(3) + ')');
+      ctx.fillStyle = novaGlow;
+    }
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+  if ((!isGalaxyLevel && !isSolarLevel) || winWarp > 0) {
+    for (const star of stars) {
+      const angle = star.a + time.t * 0.015,
+        starRadius =
+          star.r * starFieldRadius * (1 + winWarp * frac(outcome.winT * 0.35 + star.tw) * 0.8),
+        x = CX + Math.cos(angle) * starRadius,
+        y = CY + Math.sin(angle) * starRadius;
+      if (winWarp > 0) {
+        const streakStart = starRadius * (1 - 0.18 * winWarp);
+        ctx.globalAlpha = 0.4 * winWarp;
+        ctx.strokeStyle = BONE;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(CX + Math.cos(angle) * streakStart, CY + Math.sin(angle) * streakStart);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(time.t * 1.3 + star.tw));
+      ctx.fillStyle = BONE;
+      ctx.fillRect(x, y, star.s * 0.8, star.s * 0.8);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Dibuja las capas de encima del juego, ya fuera del zoom de cámara: viñeta de peligro,
+ * destello, pista del tutorial, logo del inicio, borde de alarma y fundido de entrada.
+ */
+function drawOverlays() {
   if (state === 'play') {
     const danger = clamp((1.1 - (run.pLevel - hole.sunLevel)) / 0.8, 0, 1);
     if (danger > 0) {
