@@ -8,6 +8,7 @@ import { emit } from '../core/events.js';
 import { PLANETS_P } from './planets.js';
 import { COIN_RINGS, LEVELS } from '../data/levels.js';
 import { doblesHechos, lvStarsGot, setDoblesHechos } from './progress.js';
+import { storageSet } from '../core/storage.js';
 
 var MIS = null;
 
@@ -71,9 +72,7 @@ function misLoad() {
 
 /** Guarda el estado de las misiones (`MIS`) en el navegador. */
 function misSave() {
-  try {
-    localStorage.setItem('orbita_mis', JSON.stringify(MIS));
-  } catch (e) {}
+  storageSet('orbita_mis', JSON.stringify(MIS));
 }
 
 /**
@@ -278,9 +277,7 @@ function noteDouble() {
   }
   misEvent('power');
   setDoblesHechos(doblesHechos + 1);
-  try {
-    localStorage.setItem('orbita_p1_dobles', String(doblesHechos));
-  } catch (e) {}
+  storageSet('orbita_p1_dobles', String(doblesHechos));
 }
 
 export {

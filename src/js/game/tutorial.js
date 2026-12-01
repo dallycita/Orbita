@@ -41,6 +41,7 @@ import { homeAmbience } from '../audio/ui-sounds.js';
 import { elLv } from '../core/dom.js';
 import { winSound } from '../audio/sfx.js';
 import { emit, on } from '../core/events.js';
+import { storageSet } from '../core/storage.js';
 
 /**
  * En el tutorial, un choque no termina la partida: el planeta estalla y reaparece en el mismo
@@ -103,9 +104,7 @@ function tutorialWin() {
   setFlash(0.5);
   setPulse(1);
   setTutorialDone(true);
-  try {
-    localStorage.setItem('orbita_p1_tutorial', '1');
-  } catch (e) {}
+  storageSet('orbita_p1_tutorial', '1');
   stopMusic();
   winSound();
   buzz([30, 50, 90]);

@@ -75,6 +75,7 @@ import { settings } from '../core/settings.js';
 import { misEvent } from './missions.js';
 import { uiOut, uiTone } from '../audio/ui-sounds.js';
 import { rr } from '../core/geometry.js';
+import { storageSet } from '../core/storage.js';
 
 // Novas por nivel y anillo: sp es la velocidad de la cáscara (unidades del juego por segundo),
 // per el periodo entre cáscaras en golpes, gaps y gw el número y ancho (radianes) de los huecos,
@@ -232,9 +233,7 @@ function hazardTip(key, title, subtitle, col) {
     return;
   }
   seenTypes[key] = 1;
-  try {
-    localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
-  } catch (e) {}
+  storageSet('orbita_p1_vistos', JSON.stringify(seenTypes));
   setTexts(effects.texts.filter(text => !text.tip));
   effects.texts.push({
     txt: title,
@@ -712,9 +711,7 @@ function hazardsUpdate(dt, planetX, planetY) {
       wave.over = true;
       if (wave.learn) {
         seenTypes.onda = 1;
-        try {
-          localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
-        } catch (e) {}
+        storageSet('orbita_p1_vistos', JSON.stringify(seenTypes));
       }
     }
   }

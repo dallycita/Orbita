@@ -64,6 +64,7 @@ import { GOAL } from '../data/levels.js';
 import { rr } from '../core/geometry.js';
 import { ensureRings } from './rings.js';
 import { emit } from '../core/events.js';
+import { storageSet } from '../core/storage.js';
 
 /**
  * Golpes de música entre lanzamientos: cuatro en los primeros anillos (para aprender), luego tres.
@@ -253,9 +254,7 @@ function finishWormholeExit() {
   });
   if (!seenTypes.whDato) {
     seenTypes.whDato = 1;
-    try {
-      localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
-    } catch (e) {}
+    storageSet('orbita_p1_vistos', JSON.stringify(seenTypes));
     effects.texts.push({
       txt: 'Dato real: la relatividad los permite,',
       x: 0,

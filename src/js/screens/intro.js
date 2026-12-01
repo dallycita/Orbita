@@ -53,6 +53,7 @@ import { ZONES } from '../game/zones.js';
 import { easeIO } from '../core/math.js';
 import { MENU_HTML } from './menu.js';
 import { rr } from '../core/geometry.js';
+import { storageSet } from '../core/storage.js';
 
 // Planetas de la intro. r: radio de la órbita y s: tamaño, en unidades de la intro.
 const INTRO_PLANETS = [
@@ -170,9 +171,7 @@ const getZoomFactor = () => 1 + (getZoomTarget() - 1) * getZoomProgress();
  */
 function endIntro(wasSkipped) {
   setStorySeen(true);
-  try {
-    localStorage.setItem('orbita_p1_historia', '1');
-  } catch (e) {}
+  storageSet('orbita_p1_historia', '1');
   introDrone(false);
   setAppear(0);
   setIntroFade(wasSkipped ? 0.6 : 0);

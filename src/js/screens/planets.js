@@ -29,6 +29,7 @@ import {
 import { PLGL, drawBigPlanet } from '../render/planets.js';
 import { uiGlass, uiOut, uiTone } from '../audio/ui-sounds.js';
 import { elHome, elPl, setElPl } from '../core/dom.js';
+import { storageSet } from '../core/storage.js';
 
 let planetIndex = 0;
 let swapProgress = 0;
@@ -569,9 +570,7 @@ function renderPlanets() {
     useButton.addEventListener('click', () => {
       setCurPlanet(planet.id);
       useFlash = 1;
-      try {
-        localStorage.setItem('orbita_p1_planeta', curPlanet);
-      } catch (error) {}
+      storageSet('orbita_p1_planeta', curPlanet);
       if (AC && !settings.muted) {
         try {
           const now = AC.currentTime;

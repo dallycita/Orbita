@@ -42,6 +42,7 @@ import { elHome, elLv, setElHome } from '../core/dom.js';
 import { misReady } from '../game/missions.js';
 import { misMoons } from '../render/mission-icons.js';
 import { on } from '../core/events.js';
+import { storageSet } from '../core/storage.js';
 
 // a dónde volver después de ver la historia desde un menú
 /**
@@ -134,9 +135,7 @@ function homeAction(action, button) {
     openMissions();
   } else if (action === 'medir') {
     setMEDIR(!MEDIR);
-    try {
-      localStorage.setItem('orbita_medidor', MEDIR ? '1' : '0');
-    } catch (error) {}
+    storageSet('orbita_medidor', MEDIR ? '1' : '0');
     if (!MEDIR && medEl) {
       medEl.remove();
       setMedEl(null);
@@ -148,9 +147,7 @@ function homeAction(action, button) {
     }
   } else if (action === 'allp') {
     setAllPlanets(!allPlanets);
-    try {
-      localStorage.setItem('orbita_p1_todos', allPlanets ? '1' : '0');
-    } catch (error) {}
+    storageSet('orbita_p1_todos', allPlanets ? '1' : '0');
     const valueLabel = button.querySelector('b');
     if (valueLabel) {
       valueLabel.textContent = allPlanets ? 'Sí' : 'No';
@@ -161,9 +158,7 @@ function homeAction(action, button) {
     }
   } else if (action === 'snd') {
     setMuted(!settings.muted);
-    try {
-      localStorage.setItem('orbita_p1_sonido', settings.muted ? '0' : '1');
-    } catch (error) {}
+    storageSet('orbita_p1_sonido', settings.muted ? '0' : '1');
     applyMute();
     const valueLabel = button.querySelector('b');
     if (valueLabel) {

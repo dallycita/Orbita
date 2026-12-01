@@ -138,6 +138,7 @@ import { zoneOf } from './zones.js';
 import { rr } from '../core/geometry.js';
 import { ensureRings, setGapC } from './rings.js';
 import { emit } from '../core/events.js';
+import { storageSet } from '../core/storage.js';
 
 /** Deja todo el estado de la partida como al principio y crea los primeros anillos. */
 function setup() {
@@ -206,24 +207,16 @@ function start() {
   setPerfCount(0);
   if (run.lvl >= 3) {
     attX[run.lvl] = (attX[run.lvl] || 0) + 1;
-    try {
-      localStorage.setItem('orbita_p' + (run.lvl + 1) + '_intentos', String(attX[run.lvl]));
-    } catch (e) {}
+    storageSet('orbita_p' + (run.lvl + 1) + '_intentos', String(attX[run.lvl]));
   } else if (run.lvl === 2) {
     setAttempts3(records.attempts3 + 1);
-    try {
-      localStorage.setItem('orbita_p3_intentos', String(records.attempts3));
-    } catch (e) {}
+    storageSet('orbita_p3_intentos', String(records.attempts3));
   } else if (run.lvl === 1) {
     setAttempts2(records.attempts2 + 1);
-    try {
-      localStorage.setItem('orbita_p2_intentos', String(records.attempts2));
-    } catch (e) {}
+    storageSet('orbita_p2_intentos', String(records.attempts2));
   } else {
     setAttempts(records.attempts + 1);
-    try {
-      localStorage.setItem('orbita_p1_intentos', String(records.attempts));
-    } catch (e) {}
+    storageSet('orbita_p1_intentos', String(records.attempts));
   }
   setRunRecord(bestOf(run.lvl));
   setNewRec(false);
@@ -347,9 +340,7 @@ function win() {
   saveRunStats();
   if (!usedDouble) {
     setPlutoOk(true);
-    try {
-      localStorage.setItem('orbita_p1_pluton', '1');
-    } catch (e) {}
+    storageSet('orbita_p1_pluton', '1');
   }
   const rescued = rescuedPlanets(unlockedBefore).length > 0;
   if (run.score > records.best) {
@@ -535,9 +526,7 @@ function onLand(isDouble) {
       setChargeFlash(1);
       if (!tutorialState.readyHintDone) {
         setReadyHintDone(true);
-        try {
-          localStorage.setItem('orbita_p1_poderlisto', '1');
-        } catch (e) {}
+        storageSet('orbita_p1_poderlisto', '1');
         effects.texts.push({
           txt: '¡Poder listo!',
           x: 0,
@@ -561,9 +550,7 @@ function onLand(isDouble) {
       if (tutorialState.showHint) {
         setHintT(2.2);
         setHintsShown(tutorialState.hintsShown + 1);
-        try {
-          localStorage.setItem('orbita_p1_pista', String(tutorialState.hintsShown));
-        } catch (e) {}
+        storageSet('orbita_p1_pista', String(tutorialState.hintsShown));
       }
     }
   }
@@ -626,9 +613,7 @@ function onLand(isDouble) {
   const nextType = ringType(run.level + 1);
   if (nextType !== ringType(run.level) && TYPE_INFO[nextType] && (seenTypes[nextType] || 0) < 3) {
     seenTypes[nextType] = (seenTypes[nextType] || 0) + 1;
-    try {
-      localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
-    } catch (e) {}
+    storageSet('orbita_p1_vistos', JSON.stringify(seenTypes));
     // Sin texto: el anillo de tipo distinto destella para avisar que algo cambia (se aprende
     // jugando, como en Geometry Dash).
     {
@@ -676,9 +661,7 @@ function onLand(isDouble) {
     if (!tutorialState.tutorial) {
       misEvent('star');
     }
-    try {
-      localStorage.setItem('orbita_estrellas', String(wallet));
-    } catch (e) {}
+    storageSet('orbita_estrellas', String(wallet));
     if (!tutorialState.tutorial) {
       const starRings = lvStarsGot(run.lvl);
       if (!starRings.includes(run.level)) {
@@ -709,9 +692,7 @@ function onLand(isDouble) {
     }
     if (!seenTypes.moneda) {
       seenTypes.moneda = 1;
-      try {
-        localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
-      } catch (e) {}
+      storageSet('orbita_p1_vistos', JSON.stringify(seenTypes));
       effects.texts.push({
         txt: 'Estrellas: se guardan para personalizar tus planetas',
         x: 0,
@@ -780,9 +761,7 @@ function onLand(isDouble) {
   const upcomingRing = run.rings.get(run.level + 1);
   if (upcomingRing && upcomingRing.coin && !seenTypes.monedaVista) {
     seenTypes.monedaVista = 1;
-    try {
-      localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
-    } catch (e) {}
+    storageSet('orbita_p1_vistos', JSON.stringify(seenTypes));
     {
       const nextRing = run.rings.get(run.level + 1);
       if (nextRing) {
@@ -795,9 +774,7 @@ function onLand(isDouble) {
     const objectKind = upcomingRing.obj.kind === 'pulsar' ? 'pulsar' : 'nebulosa';
     if (!seenTypes[objectKind]) {
       seenTypes[objectKind] = 1;
-      try {
-        localStorage.setItem('orbita_p1_vistos', JSON.stringify(seenTypes));
-      } catch (e) {}
+      storageSet('orbita_p1_vistos', JSON.stringify(seenTypes));
       {
         const nextRing = run.rings.get(run.level + 1);
         if (nextRing) {

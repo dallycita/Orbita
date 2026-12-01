@@ -5022,6 +5022,22 @@ const CHEV_R =
     }
   }
 
+  // src/js/core/storage.js
+  function storageGet(key, fallback = null) {
+    try {
+      const value = localStorage.getItem(key);
+      return value === null ? fallback : value;
+    } catch (error) {
+      return fallback;
+    }
+  }
+  function storageSet(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (error) {
+    }
+  }
+
   // src/js/core/state.js
   var records = {
     best: 0,
@@ -5033,16 +5049,10 @@ const CHEV_R =
     attempts: 0
   };
   var saveBest = () => {
-    try {
-      localStorage.setItem("orbita_best_v2", String(records.best));
-    } catch (error) {
-    }
+    storageSet("orbita_best_v2", String(records.best));
   };
   var saveBestRing = () => {
-    try {
-      localStorage.setItem("orbita_p1_anillo", String(records.bestRing));
-    } catch (error) {
-    }
+    storageSet("orbita_p1_anillo", String(records.bestRing));
   };
   var run = {
     runRecord: 0,
@@ -5073,22 +5083,13 @@ const CHEV_R =
   function setBestOf(levelIndex, ringLevel) {
     if (levelIndex >= 3) {
       bestRingByLevel[levelIndex] = ringLevel;
-      try {
-        localStorage.setItem("orbita_p" + (levelIndex + 1) + "_anillo", String(ringLevel));
-      } catch (error) {
-      }
+      storageSet("orbita_p" + (levelIndex + 1) + "_anillo", String(ringLevel));
     } else if (levelIndex === 2) {
       records.best3 = ringLevel;
-      try {
-        localStorage.setItem("orbita_p3_anillo", String(ringLevel));
-      } catch (error) {
-      }
+      storageSet("orbita_p3_anillo", String(ringLevel));
     } else if (levelIndex === 1) {
       records.best2 = ringLevel;
-      try {
-        localStorage.setItem("orbita_p2_anillo", String(ringLevel));
-      } catch (error) {
-      }
+      storageSet("orbita_p2_anillo", String(ringLevel));
     } else {
       records.bestRing = ringLevel;
       saveBestRing();
@@ -7474,18 +7475,12 @@ const CHEV_R =
   var catchMargin = () => 0.18 - pst().res / 100 * 0.6;
   var unlockedIds = () => PLANETS_P.filter(planetOk).map((planet) => planet.id);
   function markNewPlanets() {
-    try {
-      localStorage.setItem("orbita_pl_nuevo", "1");
-    } catch (e) {
-    }
+    storageSet("orbita_pl_nuevo", "1");
   }
   function saveRunStats() {
     if (outcome.perfCount > maxPerf) {
       maxPerf = outcome.perfCount;
-      try {
-        localStorage.setItem("orbita_p1_maxperf", String(maxPerf));
-      } catch (e) {
-      }
+      storageSet("orbita_p1_maxperf", String(maxPerf));
     }
   }
   function initPlanets() {
@@ -8912,10 +8907,7 @@ const CHEV_R =
     return MIS;
   }
   function misSave() {
-    try {
-      localStorage.setItem("orbita_mis", JSON.stringify(MIS));
-    } catch (e) {
-    }
+    storageSet("orbita_mis", JSON.stringify(MIS));
   }
   function misRoll() {
     const day = misToday();
@@ -9068,10 +9060,7 @@ const CHEV_R =
     }
     misEvent("power");
     setDoblesHechos(doblesHechos + 1);
-    try {
-      localStorage.setItem("orbita_p1_dobles", String(doblesHechos));
-    } catch (e) {
-    }
+    storageSet("orbita_p1_dobles", String(doblesHechos));
   }
 
   // src/js/game/powers.js
@@ -9696,10 +9685,7 @@ const CHEV_R =
       return;
     }
     seenTypes[key] = 1;
-    try {
-      localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
-    } catch (e) {
-    }
+    storageSet("orbita_p1_vistos", JSON.stringify(seenTypes));
     setTexts(effects.texts.filter((text) => !text.tip));
     effects.texts.push({
       txt: title,
@@ -10103,10 +10089,7 @@ const CHEV_R =
         wave.over = true;
         if (wave.learn) {
           seenTypes.onda = 1;
-          try {
-            localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
-          } catch (e) {
-          }
+          storageSet("orbita_p1_vistos", JSON.stringify(seenTypes));
         }
       }
     }
@@ -11303,10 +11286,7 @@ const CHEV_R =
     });
     if (!seenTypes.whDato) {
       seenTypes.whDato = 1;
-      try {
-        localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
-      } catch (e) {
-      }
+      storageSet("orbita_p1_vistos", JSON.stringify(seenTypes));
       effects.texts.push({
         txt: "Dato real: la relatividad los permite,",
         x: 0,
@@ -11677,28 +11657,16 @@ const CHEV_R =
     setPerfCount(0);
     if (run.lvl >= 3) {
       attX[run.lvl] = (attX[run.lvl] || 0) + 1;
-      try {
-        localStorage.setItem("orbita_p" + (run.lvl + 1) + "_intentos", String(attX[run.lvl]));
-      } catch (e) {
-      }
+      storageSet("orbita_p" + (run.lvl + 1) + "_intentos", String(attX[run.lvl]));
     } else if (run.lvl === 2) {
       setAttempts3(records.attempts3 + 1);
-      try {
-        localStorage.setItem("orbita_p3_intentos", String(records.attempts3));
-      } catch (e) {
-      }
+      storageSet("orbita_p3_intentos", String(records.attempts3));
     } else if (run.lvl === 1) {
       setAttempts2(records.attempts2 + 1);
-      try {
-        localStorage.setItem("orbita_p2_intentos", String(records.attempts2));
-      } catch (e) {
-      }
+      storageSet("orbita_p2_intentos", String(records.attempts2));
     } else {
       setAttempts(records.attempts + 1);
-      try {
-        localStorage.setItem("orbita_p1_intentos", String(records.attempts));
-      } catch (e) {
-      }
+      storageSet("orbita_p1_intentos", String(records.attempts));
     }
     setRunRecord(bestOf(run.lvl));
     setNewRec(false);
@@ -11790,10 +11758,7 @@ const CHEV_R =
     saveRunStats();
     if (!usedDouble) {
       setPlutoOk(true);
-      try {
-        localStorage.setItem("orbita_p1_pluton", "1");
-      } catch (e) {
-      }
+      storageSet("orbita_p1_pluton", "1");
     }
     const rescued = rescuedPlanets(unlockedBefore).length > 0;
     if (run.score > records.best) {
@@ -11911,10 +11876,7 @@ const CHEV_R =
         setChargeFlash(1);
         if (!tutorialState.readyHintDone) {
           setReadyHintDone(true);
-          try {
-            localStorage.setItem("orbita_p1_poderlisto", "1");
-          } catch (e) {
-          }
+          storageSet("orbita_p1_poderlisto", "1");
           effects.texts.push({
             txt: "¡Poder listo!",
             x: 0,
@@ -11938,10 +11900,7 @@ const CHEV_R =
         if (tutorialState.showHint) {
           setHintT(2.2);
           setHintsShown(tutorialState.hintsShown + 1);
-          try {
-            localStorage.setItem("orbita_p1_pista", String(tutorialState.hintsShown));
-          } catch (e) {
-          }
+          storageSet("orbita_p1_pista", String(tutorialState.hintsShown));
         }
       }
     }
@@ -12004,10 +11963,7 @@ const CHEV_R =
     const nextType = ringType(run.level + 1);
     if (nextType !== ringType(run.level) && TYPE_INFO[nextType] && (seenTypes[nextType] || 0) < 3) {
       seenTypes[nextType] = (seenTypes[nextType] || 0) + 1;
-      try {
-        localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
-      } catch (e) {
-      }
+      storageSet("orbita_p1_vistos", JSON.stringify(seenTypes));
       {
         const nextRing = run.rings.get(run.level + 1);
         if (nextRing) {
@@ -12050,10 +12006,7 @@ const CHEV_R =
       if (!tutorialState.tutorial) {
         misEvent("star");
       }
-      try {
-        localStorage.setItem("orbita_estrellas", String(wallet));
-      } catch (e) {
-      }
+      storageSet("orbita_estrellas", String(wallet));
       if (!tutorialState.tutorial) {
         const starRings = lvStarsGot(run.lvl);
         if (!starRings.includes(run.level)) {
@@ -12084,10 +12037,7 @@ const CHEV_R =
       }
       if (!seenTypes.moneda) {
         seenTypes.moneda = 1;
-        try {
-          localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
-        } catch (e) {
-        }
+        storageSet("orbita_p1_vistos", JSON.stringify(seenTypes));
         effects.texts.push({
           txt: "Estrellas: se guardan para personalizar tus planetas",
           x: 0,
@@ -12153,10 +12103,7 @@ const CHEV_R =
     const upcomingRing = run.rings.get(run.level + 1);
     if (upcomingRing && upcomingRing.coin && !seenTypes.monedaVista) {
       seenTypes.monedaVista = 1;
-      try {
-        localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
-      } catch (e) {
-      }
+      storageSet("orbita_p1_vistos", JSON.stringify(seenTypes));
       {
         const nextRing = run.rings.get(run.level + 1);
         if (nextRing) {
@@ -12169,10 +12116,7 @@ const CHEV_R =
       const objectKind = upcomingRing.obj.kind === "pulsar" ? "pulsar" : "nebulosa";
       if (!seenTypes[objectKind]) {
         seenTypes[objectKind] = 1;
-        try {
-          localStorage.setItem("orbita_p1_vistos", JSON.stringify(seenTypes));
-        } catch (e) {
-        }
+        storageSet("orbita_p1_vistos", JSON.stringify(seenTypes));
         {
           const nextRing = run.rings.get(run.level + 1);
           if (nextRing) {
@@ -12361,10 +12305,7 @@ const CHEV_R =
     setFlash(0.5);
     setPulse(1);
     setTutorialDone(true);
-    try {
-      localStorage.setItem("orbita_p1_tutorial", "1");
-    } catch (e) {
-    }
+    storageSet("orbita_p1_tutorial", "1");
     stopMusic();
     winSound();
     buzz([30, 50, 90]);
@@ -15713,10 +15654,7 @@ const CHEV_R =
   var getZoomFactor = () => 1 + (getZoomTarget() - 1) * getZoomProgress();
   function endIntro(wasSkipped) {
     setStorySeen(true);
-    try {
-      localStorage.setItem("orbita_p1_historia", "1");
-    } catch (e) {
-    }
+    storageSet("orbita_p1_historia", "1");
     introDrone(false);
     setAppear(0);
     setIntroFade(wasSkipped ? 0.6 : 0);
@@ -17339,10 +17277,7 @@ const CHEV_R =
       useButton.addEventListener("click", () => {
         setCurPlanet(planet.id);
         useFlash = 1;
-        try {
-          localStorage.setItem("orbita_p1_planeta", curPlanet);
-        } catch (error) {
-        }
+        storageSet("orbita_p1_planeta", curPlanet);
         if (AC && !settings.muted) {
           try {
             const now = AC.currentTime;
@@ -18627,10 +18562,7 @@ const CHEV_R =
       openMissions();
     } else if (action === "medir") {
       setMEDIR(!MEDIR);
-      try {
-        localStorage.setItem("orbita_medidor", MEDIR ? "1" : "0");
-      } catch (error) {
-      }
+      storageSet("orbita_medidor", MEDIR ? "1" : "0");
       if (!MEDIR && medEl) {
         medEl.remove();
         setMedEl(null);
@@ -18642,10 +18574,7 @@ const CHEV_R =
       }
     } else if (action === "allp") {
       setAllPlanets(!allPlanets);
-      try {
-        localStorage.setItem("orbita_p1_todos", allPlanets ? "1" : "0");
-      } catch (error) {
-      }
+      storageSet("orbita_p1_todos", allPlanets ? "1" : "0");
       const valueLabel = button.querySelector("b");
       if (valueLabel) {
         valueLabel.textContent = allPlanets ? "Sí" : "No";
@@ -18656,10 +18585,7 @@ const CHEV_R =
       }
     } else if (action === "snd") {
       setMuted(!settings.muted);
-      try {
-        localStorage.setItem("orbita_p1_sonido", settings.muted ? "0" : "1");
-      } catch (error) {
-      }
+      storageSet("orbita_p1_sonido", settings.muted ? "0" : "1");
       applyMute();
       const valueLabel = button.querySelector("b");
       if (valueLabel) {
@@ -18791,18 +18717,12 @@ const CHEV_R =
       if (chip.dataset.music) {
         setMusicStyle(chip.dataset.music);
         refreshChips();
-        try {
-          localStorage.setItem("orbita_p1_musica", musicStyle);
-        } catch (_) {
-        }
+        storageSet("orbita_p1_musica", musicStyle);
         startMusic();
       } else {
         setHudMode(chip.dataset.mode);
         refreshChips();
-        try {
-          localStorage.setItem("orbita_p1_modo", hudMode);
-        } catch (_) {
-        }
+        storageSet("orbita_p1_modo", hudMode);
       }
       return;
     }

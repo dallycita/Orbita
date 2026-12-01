@@ -7,6 +7,7 @@ import { bestOf, records } from '../core/state.js';
 import { JUMP_DUR, outcome } from '../core/run-state.js';
 
 import { GOAL } from '../data/levels.js';
+import { storageSet } from '../core/storage.js';
 
 // Planeta elegido, récord de Perfectos en una partida, secreto de Plutón, truco de todos los
 // planetas, cargas de escudo y si se usó el salto doble en la partida.
@@ -51,17 +52,13 @@ const catchMargin = () => 0.18 - (pst().res / 100) * 0.6;
 const unlockedIds = () => PLANETS_P.filter(planetOk).map(planet => planet.id);
 /** Guarda que hay planetas recién rescatados, para avisar en el menú. */
 function markNewPlanets() {
-  try {
-    localStorage.setItem('orbita_pl_nuevo', '1');
-  } catch (e) {}
+  storageSet('orbita_pl_nuevo', '1');
 }
 /** Guarda el récord de Perfectos en una partida, que desbloquea a Mercurio y Urano. */
 function saveRunStats() {
   if (outcome.perfCount > maxPerf) {
     maxPerf = outcome.perfCount;
-    try {
-      localStorage.setItem('orbita_p1_maxperf', String(maxPerf));
-    } catch (e) {}
+    storageSet('orbita_p1_maxperf', String(maxPerf));
   }
 }
 

@@ -3,6 +3,7 @@
  * pantalla actual (`state`), anillos, nivel de anillo del planeta y de la cámara, salto y carga.
  * Los récords viven en localStorage con claves `orbita_pN_anillo` y `orbita_pN_intentos`.
  */
+import { storageSet } from './storage.js';
 
 const records = {
   best: 0,
@@ -15,15 +16,11 @@ const records = {
 };
 /** Guarda el récord de puntos (`best`) en el navegador. */
 const saveBest = () => {
-  try {
-    localStorage.setItem('orbita_best_v2', String(records.best));
-  } catch (error) {}
+  storageSet('orbita_best_v2', String(records.best));
 };
 /** Guarda el mejor anillo alcanzado (`bestRing`) en el navegador. */
 const saveBestRing = () => {
-  try {
-    localStorage.setItem('orbita_p1_anillo', String(records.bestRing));
-  } catch (error) {}
+  storageSet('orbita_p1_anillo', String(records.bestRing));
 };
 const run = {
   runRecord: 0,
@@ -77,19 +74,13 @@ const bestOf = levelIndex =>
 function setBestOf(levelIndex, ringLevel) {
   if (levelIndex >= 3) {
     bestRingByLevel[levelIndex] = ringLevel;
-    try {
-      localStorage.setItem('orbita_p' + (levelIndex + 1) + '_anillo', String(ringLevel));
-    } catch (error) {}
+    storageSet('orbita_p' + (levelIndex + 1) + '_anillo', String(ringLevel));
   } else if (levelIndex === 2) {
     records.best3 = ringLevel;
-    try {
-      localStorage.setItem('orbita_p3_anillo', String(ringLevel));
-    } catch (error) {}
+    storageSet('orbita_p3_anillo', String(ringLevel));
   } else if (levelIndex === 1) {
     records.best2 = ringLevel;
-    try {
-      localStorage.setItem('orbita_p2_anillo', String(ringLevel));
-    } catch (error) {}
+    storageSet('orbita_p2_anillo', String(ringLevel));
   } else {
     records.bestRing = ringLevel;
     saveBestRing();

@@ -56,6 +56,7 @@ import {
   setPendingTut,
 } from '../core/screen.js';
 import { elHome, elLv } from '../core/dom.js';
+import { storageSet } from '../core/storage.js';
 
 /**
  * Atiende un toque o la tecla de acción según la pantalla actual: pausa, botones de los paneles,
@@ -129,16 +130,12 @@ function handlePress(event) {
     if (chip.dataset.music) {
       setMusicStyle(chip.dataset.music);
       refreshChips();
-      try {
-        localStorage.setItem('orbita_p1_musica', musicStyle);
-      } catch (_) {}
+      storageSet('orbita_p1_musica', musicStyle);
       startMusic(); // Vista previa: se escucha completa mientras se elige.
     } else {
       setHudMode(chip.dataset.mode);
       refreshChips();
-      try {
-        localStorage.setItem('orbita_p1_modo', hudMode);
-      } catch (_) {}
+      storageSet('orbita_p1_modo', hudMode);
     }
     return;
   }
