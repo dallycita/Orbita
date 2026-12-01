@@ -155,48 +155,7 @@ function update(dt) {
       }
     }
   }
-  for (let i = 0; i < 10; i++) {
-    pipFlash[i] = Math.max(0, pipFlash[i] - dt * 3);
-  }
-  setChargeFlash(Math.max(0, effects.chargeFlash - dt * 1.6));
-  setReadyT(run.charge >= chargeMax() && state === 'play' ? effects.readyT + dt : 0);
-  setAstFade(Math.max(0, run.astFade - dt * 5));
-  setAppear(Math.min(1, run.appear + dt * 5));
-  setLandPop(Math.max(0, effects.landPop - dt * 6));
-  setShake(Math.max(0, effects.shake - dt * 40));
-  setFlash(Math.max(0, effects.flash - dt * 2.6));
-  setPulse(Math.max(0, effects.pulse - dt * 3.5));
-  if (AC) {
-    while (kickQueue.length && AC.currentTime >= kickQueue[0]) {
-      kickQueue.shift();
-      setPulse(1);
-      if (dangerNow() > 0.55) {
-        buzz(14);
-      }
-    }
-  }
-  if (switchAt && AC && AC.currentTime >= switchAt) {
-    setSwitchAt(0);
-    setFlash(0.35);
-    setPulse(1);
-    buzz([20, 30, 40]);
-    effects.texts.push({
-      txt: switchMsg,
-      x: 0,
-      y: -R0 - 96,
-      life: 1.6,
-      size: 20,
-      col: zoneOf(run.level).s2,
-      center: true,
-    });
-  }
-  setTensT(tensT + dt);
-  if (tensT > 0.08) {
-    setTensT(0);
-    tensionSet(dangerNow());
-  }
-  alarmTick(dt);
-  setDangerFlash(Math.max(0, dangerFlash - dt * 2.2));
+  updateEffectTimers(dt);
   const scaledDt = dt * time.timeScale;
   setT(time.t + scaledDt);
   powerUpdate(dt, scaledDt);
@@ -527,6 +486,57 @@ function update(dt) {
     }
   }
   setBurns(effects.burns.filter(burn => burn.life > 0));
+}
+
+/**
+ * Descuenta los temporizadores de efectos del cuadro (destellos, sacudida, pulso, carga, etc.),
+ * dispara el pulso de cada golpe de la música, el cambio de sección y el tic de tensión y alarma.
+ *
+ * @param {number} dt Tiempo real del cuadro, en segundos.
+ */
+function updateEffectTimers(dt) {
+  for (let i = 0; i < 10; i++) {
+    pipFlash[i] = Math.max(0, pipFlash[i] - dt * 3);
+  }
+  setChargeFlash(Math.max(0, effects.chargeFlash - dt * 1.6));
+  setReadyT(run.charge >= chargeMax() && state === 'play' ? effects.readyT + dt : 0);
+  setAstFade(Math.max(0, run.astFade - dt * 5));
+  setAppear(Math.min(1, run.appear + dt * 5));
+  setLandPop(Math.max(0, effects.landPop - dt * 6));
+  setShake(Math.max(0, effects.shake - dt * 40));
+  setFlash(Math.max(0, effects.flash - dt * 2.6));
+  setPulse(Math.max(0, effects.pulse - dt * 3.5));
+  if (AC) {
+    while (kickQueue.length && AC.currentTime >= kickQueue[0]) {
+      kickQueue.shift();
+      setPulse(1);
+      if (dangerNow() > 0.55) {
+        buzz(14);
+      }
+    }
+  }
+  if (switchAt && AC && AC.currentTime >= switchAt) {
+    setSwitchAt(0);
+    setFlash(0.35);
+    setPulse(1);
+    buzz([20, 30, 40]);
+    effects.texts.push({
+      txt: switchMsg,
+      x: 0,
+      y: -R0 - 96,
+      life: 1.6,
+      size: 20,
+      col: zoneOf(run.level).s2,
+      center: true,
+    });
+  }
+  setTensT(tensT + dt);
+  if (tensT > 0.08) {
+    setTensT(0);
+    tensionSet(dangerNow());
+  }
+  alarmTick(dt);
+  setDangerFlash(Math.max(0, dangerFlash - dt * 2.2));
 }
 
 /**
