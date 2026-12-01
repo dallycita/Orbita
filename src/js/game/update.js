@@ -180,6 +180,27 @@ function update(dt) {
   if (wh && wh.flipT) {
     wh.flipT = Math.max(0, wh.flipT - dt * 4);
   }
+  if (updateGameplay(dt, scaledDt)) {
+    return;
+  }
+  setHoleFlare(Math.max(0, effects.holeFlare - dt * 1.4));
+  setIntroFade(Math.max(0, introFade - dt * 1.6));
+  updateSwallow(dt);
+
+  updateEffects(dt, scaledDt);
+}
+
+/**
+ * Simula al jugador este cuadro: trayecto, giro sobre el anillo, empuje y salto, crecimiento
+ * del agujero negro, colisiones con asteroides, novas y peligros, y el avance de la muerte y la
+ * victoria. Devuelve true si la partida terminó este cuadro (muerte o entrada al gusano), para
+ * que update() corte el resto igual que antes.
+ *
+ * @param {number} dt Tiempo real del cuadro, en segundos.
+ * @param {number} scaledDt Tiempo del cuadro afectado por la cámara lenta.
+ * @returns {boolean} true si update() debe cortar aquí este cuadro.
+ */
+function updateGameplay(dt, scaledDt) {
   if (state === 'play' && wh && wh.ph !== 'orb') {
     whTrans(dt);
   } else if (state === 'play') {
@@ -291,7 +312,7 @@ function update(dt) {
     if (hole.sunLevel >= run.pLevel - catchMargin()) {
       const caughtRadius = rr(run.pLevel);
       die(Math.cos(run.pAng) * caughtRadius, Math.sin(run.pAng) * caughtRadius, 'sun');
-      return;
+      return true;
     }
     effects.trail.push({ a: run.pAng, l: run.pLevel });
     if (effects.trail.length > 22) {
@@ -314,7 +335,7 @@ function update(dt) {
         BEND_R * 0.8
       ) {
         whEnter();
-        return;
+        return true;
       }
     }
     const ringsToCheck =
@@ -354,7 +375,7 @@ function update(dt) {
             break;
           }
           die(planetX, planetY, k === run.level ? 'hit' : 'jump', { k, o });
-          return;
+          return true;
         }
       }
     }
@@ -383,7 +404,7 @@ function update(dt) {
       ) {
         if (!caronteSaves(planetX, planetY)) {
           die(planetX, planetY, 'nova');
-          return;
+          return true;
         }
       }
     }
@@ -391,7 +412,7 @@ function update(dt) {
     if (hazardHit && ghostT <= 0 && shieldT <= 0) {
       if (!caronteSaves(planetX, planetY)) {
         die(planetX, planetY, hazardHit);
-        return;
+        return true;
       }
     }
   } else {
@@ -416,11 +437,7 @@ function update(dt) {
       effects.trail.shift();
     }
   }
-  setHoleFlare(Math.max(0, effects.holeFlare - dt * 1.4));
-  setIntroFade(Math.max(0, introFade - dt * 1.6));
-  updateSwallow(dt);
-
-  updateEffects(dt, scaledDt);
+  return false;
 }
 
 /**

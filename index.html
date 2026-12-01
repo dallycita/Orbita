@@ -18972,6 +18972,15 @@ const CHEV_R =
     if (wh && wh.flipT) {
       wh.flipT = Math.max(0, wh.flipT - dt * 4);
     }
+    if (updateGameplay(dt, scaledDt)) {
+      return;
+    }
+    setHoleFlare(Math.max(0, effects.holeFlare - dt * 1.4));
+    setIntroFade(Math.max(0, introFade - dt * 1.6));
+    updateSwallow(dt);
+    updateEffects(dt, scaledDt);
+  }
+  function updateGameplay(dt, scaledDt) {
     if (state === "play" && wh && wh.ph !== "orb") {
       whTrans(dt);
     } else if (state === "play") {
@@ -19066,7 +19075,7 @@ const CHEV_R =
       if (hole.sunLevel >= run.pLevel - catchMargin()) {
         const caughtRadius = rr(run.pLevel);
         die(Math.cos(run.pAng) * caughtRadius, Math.sin(run.pAng) * caughtRadius, "sun");
-        return;
+        return true;
       }
       effects.trail.push({ a: run.pAng, l: run.pLevel });
       if (effects.trail.length > 22) {
@@ -19083,7 +19092,7 @@ const CHEV_R =
           Math.sin(run.pAng) * planetRadius - mouthY
         ) < BEND_R * 0.8) {
           whEnter();
-          return;
+          return true;
         }
       }
       const ringsToCheck = run.jumping && run.jumpTarget === 1 && !input.pending ? [run.level + 1] : [];
@@ -19115,7 +19124,7 @@ const CHEV_R =
               break;
             }
             die(planetX, planetY, k === run.level ? "hit" : "jump", { k, o });
-            return;
+            return true;
           }
         }
       }
@@ -19136,7 +19145,7 @@ const CHEV_R =
         if (run.jumping && run.jumpTarget === 1 && !input.pending && novaHit(planetX, planetY, beatNow, camera.camLevel) && ghostT <= 0 && shieldT <= 0) {
           if (!caronteSaves(planetX, planetY)) {
             die(planetX, planetY, "nova");
-            return;
+            return true;
           }
         }
       }
@@ -19144,7 +19153,7 @@ const CHEV_R =
       if (hazardHit && ghostT <= 0 && shieldT <= 0) {
         if (!caronteSaves(planetX, planetY)) {
           die(planetX, planetY, hazardHit);
-          return;
+          return true;
         }
       }
     } else {
@@ -19169,10 +19178,7 @@ const CHEV_R =
         effects.trail.shift();
       }
     }
-    setHoleFlare(Math.max(0, effects.holeFlare - dt * 1.4));
-    setIntroFade(Math.max(0, introFade - dt * 1.6));
-    updateSwallow(dt);
-    updateEffects(dt, scaledDt);
+    return false;
   }
   function updateSwallow(dt) {
     if (hole.swallow && !hole.swallow.done) {
