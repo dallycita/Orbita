@@ -21,6 +21,8 @@ import {
   curP,
   curPlanet,
   jumpDur,
+  MULTI_JUMP_BASE_S,
+  MULTI_JUMP_PER_RING_S,
   pst,
   setShieldLeft,
   setUsedDouble,
@@ -52,16 +54,6 @@ import { settings } from '../core/settings.js';
 import { uiTone } from '../audio/ui-sounds.js';
 import { rr } from '../core/geometry.js';
 import { noteDouble } from './missions.js';
-
-// Duraciones y factores de los poderes (en segundos salvo que se indique).
-const ECLIPSE_SLOWMO_DURATION_S = 2.5; // Luna: cuánto dura la cámara lenta
-const ECLIPSE_SLOWMO_SCALE = 0.42; // Luna: qué tan lento corre el tiempo (1 = normal)
-const PERIHELION_FREE_JUMPS = 2; // Mercurio: saltos instantáneos que regala
-const PERIHELION_GHOST_S = 0.15; // Mercurio: invulnerabilidad si se usa a mitad de salto
-const SHIELD_DURATION_S = 1.5; // Saturno: tiempo sin choques
-const FREEZE_DURATION_S = 3; // Urano: congela el anillo de arriba
-const FREEZE_DURATION_FAR_S = 3.6; // Urano: el segundo anillo, un poco más
-const PREDICT_DURATION_S = 3; // Neptuno: cuánto se ve la predicción de los asteroides
 
 let ghostT = 0;
 let shieldT = 0;
@@ -208,7 +200,10 @@ function usePowerMars(isMidJump) {
   if (isMidJump) {
     const jumpProgress = Math.min(run.jumpT / jumpDur(), 1),
       jumpEased = 1 - Math.pow(1 - jumpProgress, 3);
-    setJumpT((1 - Math.cbrt(1 - jumpEased / ringsUp)) * (0.24 + (ringsUp - 2) * 0.1));
+    setJumpT(
+      (1 - Math.cbrt(1 - jumpEased / ringsUp)) *
+        (MULTI_JUMP_BASE_S + (ringsUp - 2) * MULTI_JUMP_PER_RING_S),
+    );
   } else {
     setJumping(true);
     setJumpT(0);
@@ -226,9 +221,9 @@ function usePowerMars(isMidJump) {
  */
 function usePowerMoon() {
   // Eclipse: cámara lenta
-  eclipseT = ECLIPSE_SLOWMO_DURATION_S;
-  setTimeScale(ECLIPSE_SLOWMO_SCALE);
-  setSlowTimer(ECLIPSE_SLOWMO_DURATION_S);
+  eclipseT = 2.5;
+  setTimeScale(0.42);
+  setSlowTimer(2.5);
   pfx.push({ k: 'eclipse', t: 0 });
   noise(1.2, 3000, 200, 0.2, 'lowpass');
   announcePower('#dfe6ff');
@@ -239,12 +234,12 @@ function usePowerMoon() {
  */
 function usePowerMercury(isMidJump) {
   // Perihelio: tus dos siguientes saltos son instantáneos
-  periLeft = PERIHELION_FREE_JUMPS;
+  periLeft = 2;
   if (isMidJump) {
-    periLeft = PERIHELION_FREE_JUMPS - 1; // el salto en curso ya consume uno
+    periLeft = 1;
     pfx.push({ k: 'destello', t: 0, a: run.pAng, l0: run.pLevel });
     setJumpT(99);
-    ghostT = PERIHELION_GHOST_S;
+    ghostT = 0.15;
   }
   setFlash(0.2);
   noise(0.18, 6000, 9000, 0.25, 'highpass');
@@ -300,7 +295,7 @@ function usePowerJupiter() {
  */
 function usePowerSaturn() {
   // Anillos protectores: un rato sin choques (shieldT, en segundos)
-  shieldT = SHIELD_DURATION_S;
+  shieldT = 1.5;
   pfx.push({ k: 'anillos', t: 0 });
   noise(0.5, 500, 4000, 0.2, 'bandpass');
   cowbell(SCALE[4] + 12);
@@ -313,16 +308,16 @@ function usePowerSaturn() {
 function usePowerUranus(nextRing) {
   // Congelar: los dos anillos de arriba se detienen (el segundo, un poco más)
   if (nextRing) {
-    nextRing.frozenT = FREEZE_DURATION_S;
-    nextRing.frz0 = FREEZE_DURATION_S;
+    nextRing.frozenT = 3;
+    nextRing.frz0 = 3;
     nextRing.frzA = run.pAng;
     nextRing.shat = 0;
   }
   {
     const secondRing = run.rings.get(run.level + 2);
     if (secondRing) {
-      secondRing.frozenT = FREEZE_DURATION_FAR_S;
-      secondRing.frz0 = FREEZE_DURATION_FAR_S;
+      secondRing.frozenT = 3.6;
+      secondRing.frz0 = 3.6;
       secondRing.frzA = run.pAng;
       secondRing.shat = 0;
     }
@@ -337,7 +332,7 @@ function usePowerUranus(nextRing) {
  */
 function usePowerNeptune() {
   // Predicción: ves dónde estarán los asteroides cuando caigas
-  predT = PREDICT_DURATION_S;
+  predT = 3;
   pfx.push({ k: 'viento', t: 0 });
   noise(0.6, 2500, 600, 0.2, 'bandpass');
   try {

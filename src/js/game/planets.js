@@ -41,6 +41,13 @@ const sizeK = () => 1 + (pst().size / 100) * 0.7;
  * @returns {number} Duración, en segundos.
  */
 const jumpDur = () => Math.max(0.09, JUMP_DUR * (1 - (pst().vel / 100) * 0.75));
+// Salto de varios anillos (Monte Olimpo de Marte): dura esto para 2 anillos, más lo de abajo por
+// cada anillo adicional.
+const MULTI_JUMP_BASE_S = 0.24;
+const MULTI_JUMP_PER_RING_S = 0.1;
+// Choque con un asteroide: cuenta como golpe si la distancia es menor que el radio del planeta más
+// esta fracción del radio del asteroide.
+const HIT_RADIUS_FRACTION = 0.66;
 /**
  * Margen con que el agujero negro alcanza al planeta según su densidad real: los menos densos se
  * despedazan antes por la marea (hasta ~media vuelta de anillo antes).
@@ -366,8 +373,11 @@ export {
   chargeMax,
   curP,
   curPlanet,
+  HIT_RADIUS_FRACTION,
   jumpDur,
   markNewPlanets,
+  MULTI_JUMP_BASE_S,
+  MULTI_JUMP_PER_RING_S,
   maxPerf,
   planetOk,
   plutoOk,

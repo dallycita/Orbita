@@ -36,7 +36,15 @@ import {
   setPLevel,
   state,
 } from '../core/state.js';
-import { catchMargin, chargeMax, jumpDur, sizeK } from './planets.js';
+import {
+  catchMargin,
+  chargeMax,
+  HIT_RADIUS_FRACTION,
+  jumpDur,
+  MULTI_JUMP_BASE_S,
+  MULTI_JUMP_PER_RING_S,
+  sizeK,
+} from './planets.js';
 import {
   effects,
   hole,
@@ -264,7 +272,10 @@ function updateGameplay(dt, scaledDt) {
       }
     }
     if (run.jumping) {
-      const jumpDuration = run.jumpTarget >= 2 ? 0.24 + (run.jumpTarget - 2) * 0.1 : jumpDur();
+      const jumpDuration =
+        run.jumpTarget >= 2
+          ? MULTI_JUMP_BASE_S + (run.jumpTarget - 2) * MULTI_JUMP_PER_RING_S
+          : jumpDur();
       setJumpT(run.jumpT + scaledDt);
       const jumpProgress = Math.min(run.jumpT / jumpDuration, 1);
       setPLevel(run.level + run.jumpTarget * (1 - Math.pow(1 - jumpProgress, 3)));
@@ -374,12 +385,16 @@ function updateGameplay(dt, scaledDt) {
             Math.sin(obstacleAngle) * stretchedRadius,
           );
         const distance = Math.hypot(planetX - obstacleX, planetY - obstacleY);
-        if (distance < PR * sizeK() + obsRad(ring, o) * 0.66 && shieldT > 0 && !o.shSp) {
+        if (
+          distance < PR * sizeK() + obsRad(ring, o) * HIT_RADIUS_FRACTION &&
+          shieldT > 0 &&
+          !o.shSp
+        ) {
           o.shSp = 1;
           ringSpark(obstacleX, obstacleY);
         }
         if (
-          distance < PR * sizeK() + obsRad(ring, o) * 0.66 &&
+          distance < PR * sizeK() + obsRad(ring, o) * HIT_RADIUS_FRACTION &&
           burnT > 0 &&
           ghostT <= 0 &&
           shieldT <= 0
@@ -387,7 +402,11 @@ function updateGameplay(dt, scaledDt) {
           vaporize(ring, o, CX + obstacleX * S, CY + obstacleY * S);
           continue;
         }
-        if (distance < PR * sizeK() + obsRad(ring, o) * 0.66 && ghostT <= 0 && shieldT <= 0) {
+        if (
+          distance < PR * sizeK() + obsRad(ring, o) * HIT_RADIUS_FRACTION &&
+          ghostT <= 0 &&
+          shieldT <= 0
+        ) {
           if (caronteSaves(planetX, planetY, obstacleX, obstacleY)) {
             break;
           }

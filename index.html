@@ -7472,6 +7472,9 @@ const CHEV_R =
   var chargeMax = () => pst().charge;
   var sizeK = () => 1 + pst().size / 100 * 0.7;
   var jumpDur = () => Math.max(0.09, JUMP_DUR * (1 - pst().vel / 100 * 0.75));
+  var MULTI_JUMP_BASE_S = 0.24;
+  var MULTI_JUMP_PER_RING_S = 0.1;
+  var HIT_RADIUS_FRACTION = 0.66;
   var catchMargin = () => 0.18 - pst().res / 100 * 0.6;
   var unlockedIds = () => PLANETS_P.filter(planetOk).map((planet) => planet.id);
   function markNewPlanets() {
@@ -9064,14 +9067,6 @@ const CHEV_R =
   }
 
   // src/js/game/powers.js
-  var ECLIPSE_SLOWMO_DURATION_S = 2.5;
-  var ECLIPSE_SLOWMO_SCALE = 0.42;
-  var PERIHELION_FREE_JUMPS = 2;
-  var PERIHELION_GHOST_S = 0.15;
-  var SHIELD_DURATION_S = 1.5;
-  var FREEZE_DURATION_S = 3;
-  var FREEZE_DURATION_FAR_S = 3.6;
-  var PREDICT_DURATION_S = 3;
   var ghostT = 0;
   var shieldT = 0;
   var eclipseT = 0;
@@ -9190,7 +9185,9 @@ const CHEV_R =
     const ringsUp = Math.min(3, curGoal() - run.level);
     if (isMidJump) {
       const jumpProgress = Math.min(run.jumpT / jumpDur(), 1), jumpEased = 1 - Math.pow(1 - jumpProgress, 3);
-      setJumpT((1 - Math.cbrt(1 - jumpEased / ringsUp)) * (0.24 + (ringsUp - 2) * 0.1));
+      setJumpT(
+        (1 - Math.cbrt(1 - jumpEased / ringsUp)) * (MULTI_JUMP_BASE_S + (ringsUp - 2) * MULTI_JUMP_PER_RING_S)
+      );
     } else {
       setJumping(true);
       setJumpT(0);
@@ -9203,20 +9200,20 @@ const CHEV_R =
     announcePower("#ff8a5c");
   }
   function usePowerMoon() {
-    eclipseT = ECLIPSE_SLOWMO_DURATION_S;
-    setTimeScale(ECLIPSE_SLOWMO_SCALE);
-    setSlowTimer(ECLIPSE_SLOWMO_DURATION_S);
+    eclipseT = 2.5;
+    setTimeScale(0.42);
+    setSlowTimer(2.5);
     pfx.push({ k: "eclipse", t: 0 });
     noise(1.2, 3e3, 200, 0.2, "lowpass");
     announcePower("#dfe6ff");
   }
   function usePowerMercury(isMidJump) {
-    periLeft = PERIHELION_FREE_JUMPS;
+    periLeft = 2;
     if (isMidJump) {
-      periLeft = PERIHELION_FREE_JUMPS - 1;
+      periLeft = 1;
       pfx.push({ k: "destello", t: 0, a: run.pAng, l0: run.pLevel });
       setJumpT(99);
-      ghostT = PERIHELION_GHOST_S;
+      ghostT = 0.15;
     }
     setFlash(0.2);
     noise(0.18, 6e3, 9e3, 0.25, "highpass");
@@ -9252,7 +9249,7 @@ const CHEV_R =
     announcePower("#f0c08a");
   }
   function usePowerSaturn() {
-    shieldT = SHIELD_DURATION_S;
+    shieldT = 1.5;
     pfx.push({ k: "anillos", t: 0 });
     noise(0.5, 500, 4e3, 0.2, "bandpass");
     cowbell(SCALE[4] + 12);
@@ -9260,16 +9257,16 @@ const CHEV_R =
   }
   function usePowerUranus(nextRing) {
     if (nextRing) {
-      nextRing.frozenT = FREEZE_DURATION_S;
-      nextRing.frz0 = FREEZE_DURATION_S;
+      nextRing.frozenT = 3;
+      nextRing.frz0 = 3;
       nextRing.frzA = run.pAng;
       nextRing.shat = 0;
     }
     {
       const secondRing = run.rings.get(run.level + 2);
       if (secondRing) {
-        secondRing.frozenT = FREEZE_DURATION_FAR_S;
-        secondRing.frz0 = FREEZE_DURATION_FAR_S;
+        secondRing.frozenT = 3.6;
+        secondRing.frz0 = 3.6;
         secondRing.frzA = run.pAng;
         secondRing.shat = 0;
       }
@@ -9279,7 +9276,7 @@ const CHEV_R =
     announcePower("#bff0ff");
   }
   function usePowerNeptune() {
-    predT = PREDICT_DURATION_S;
+    predT = 3;
     pfx.push({ k: "viento", t: 0 });
     noise(0.6, 2500, 600, 0.2, "bandpass");
     try {
@@ -19003,7 +19000,7 @@ const CHEV_R =
         }
       }
       if (run.jumping) {
-        const jumpDuration = run.jumpTarget >= 2 ? 0.24 + (run.jumpTarget - 2) * 0.1 : jumpDur();
+        const jumpDuration = run.jumpTarget >= 2 ? MULTI_JUMP_BASE_S + (run.jumpTarget - 2) * MULTI_JUMP_PER_RING_S : jumpDur();
         setJumpT(run.jumpT + scaledDt);
         const jumpProgress = Math.min(run.jumpT / jumpDuration, 1);
         setPLevel(run.level + run.jumpTarget * (1 - Math.pow(1 - jumpProgress, 3)));
@@ -19086,15 +19083,15 @@ const CHEV_R =
             Math.sin(obstacleAngle) * stretchedRadius
           );
           const distance = Math.hypot(planetX - obstacleX, planetY - obstacleY);
-          if (distance < PR * sizeK() + obsRad(ring, o) * 0.66 && shieldT > 0 && !o.shSp) {
+          if (distance < PR * sizeK() + obsRad(ring, o) * HIT_RADIUS_FRACTION && shieldT > 0 && !o.shSp) {
             o.shSp = 1;
             ringSpark(obstacleX, obstacleY);
           }
-          if (distance < PR * sizeK() + obsRad(ring, o) * 0.66 && burnT > 0 && ghostT <= 0 && shieldT <= 0) {
+          if (distance < PR * sizeK() + obsRad(ring, o) * HIT_RADIUS_FRACTION && burnT > 0 && ghostT <= 0 && shieldT <= 0) {
             vaporize(ring, o, CX + obstacleX * S, CY + obstacleY * S);
             continue;
           }
-          if (distance < PR * sizeK() + obsRad(ring, o) * 0.66 && ghostT <= 0 && shieldT <= 0) {
+          if (distance < PR * sizeK() + obsRad(ring, o) * HIT_RADIUS_FRACTION && ghostT <= 0 && shieldT <= 0) {
             if (caronteSaves(planetX, planetY, obstacleX, obstacleY)) {
               break;
             }
@@ -21739,7 +21736,7 @@ void main(){
             continue;
           }
           const ph = (ring.frozenT > 0 ? ring.phase + ring.w * (ring.sgn || 1) * Math.max(0, dt2 - ring.frozenT) : ring.sync ? ring.w * (beatTime() + dt2) : ring.phase + ring.w * (ring.sgn || 1) * dt2) - (ring.poff || 0), oa = o.a + (o.dir || 1) * ph + (ring.off || 0), x = CX + Math.cos(oa) * R, y = CY + Math.sin(oa) * R, rad = obsRad(ring, o) * S * 1.1;
-          if (Math.abs(Math.atan2(Math.sin(oa - run.pAng), Math.cos(oa - run.pAng))) * rr(run.level + 1) < PR * sizeK() + obsRad(ring, o) * 0.66) {
+          if (Math.abs(Math.atan2(Math.sin(oa - run.pAng), Math.cos(oa - run.pAng))) * rr(run.level + 1) < PR * sizeK() + obsRad(ring, o) * HIT_RADIUS_FRACTION) {
             hit = true;
           }
           if (!vis(oa)) {

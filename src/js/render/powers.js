@@ -4,7 +4,7 @@
  */
 import { CX, CY, H, PR, S, SUN, W, clamp, ctx, frac, rgba } from '../core/display.js';
 import { run, state } from '../core/state.js';
-import { curP, curPlanet, jumpDur, pst, sizeK } from '../game/planets.js';
+import { curP, curPlanet, HIT_RADIUS_FRACTION, jumpDur, pst, sizeK } from '../game/planets.js';
 import { effects, hole, time, tutorialState } from '../core/run-state.js';
 import { beatTime, obsAng, obsRad } from '../game/beat.js';
 import { PLGL, drawCaronte, drawPlayer } from './planets.js';
@@ -219,7 +219,7 @@ function drawNeptuneWinds() {
         if (
           Math.abs(Math.atan2(Math.sin(oa - run.pAng), Math.cos(oa - run.pAng))) *
             rr(run.level + 1) <
-          PR * sizeK() + obsRad(ring, o) * 0.66
+          PR * sizeK() + obsRad(ring, o) * HIT_RADIUS_FRACTION
         ) {
           hit = true;
         }
