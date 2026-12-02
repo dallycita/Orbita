@@ -18879,6 +18879,12 @@ const CHEV_R =
   }
 
   // src/js/game/update.js
+  var HOLE_SPEED_TUTORIAL = 0.1;
+  var HOLE_SPEED_BASE = 0.2;
+  var HOLE_SPEED_PER_LEVEL = 6e-3;
+  var HOLE_SPEED_MAX_EXTRA = 0.26;
+  var HOLE_CATCHUP_DISTANCE = 2.4;
+  var HOLE_CATCHUP_RATE = 1.15;
   function update(dt) {
     if (time.slowTimer > 0) {
       setSlowTimer(time.slowTimer - dt);
@@ -19028,9 +19034,9 @@ const CHEV_R =
       }
       setCamLevel(camera.camLevel + (run.level - camera.camLevel) * Math.min(1, scaledDt * 6));
       const distanceToHole = run.pLevel - hole.sunLevel;
-      let holeSpeed = (tutorialState.tutorial ? 0.1 : 0.2 + Math.min(run.level * 6e-3, 0.26)) * (HOLE_MUL[run.lvl] || 1);
-      if (distanceToHole > 2.4) {
-        holeSpeed += (distanceToHole - 2.4) * 1.15;
+      let holeSpeed = (tutorialState.tutorial ? HOLE_SPEED_TUTORIAL : HOLE_SPEED_BASE + Math.min(run.level * HOLE_SPEED_PER_LEVEL, HOLE_SPEED_MAX_EXTRA)) * (HOLE_MUL[run.lvl] || 1);
+      if (distanceToHole > HOLE_CATCHUP_DISTANCE) {
+        holeSpeed += (distanceToHole - HOLE_CATCHUP_DISTANCE) * HOLE_CATCHUP_RATE;
       }
       if (!(wh && wh.ph === "orb")) {
         setSunLevel(hole.sunLevel + holeSpeed * scaledDt);

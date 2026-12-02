@@ -112,6 +112,14 @@ import { GOAL } from '../data/levels.js';
 import { zoneOf } from './zones.js';
 import { rr } from '../core/geometry.js';
 
+// Velocidad con que el agujero negro crece y persigue al planeta (en anillos por segundo).
+const HOLE_SPEED_TUTORIAL = 0.1; // en el tutorial avanza muy lento
+const HOLE_SPEED_BASE = 0.2; // velocidad base fuera del tutorial
+const HOLE_SPEED_PER_LEVEL = 0.006; // cuánto acelera por cada anillo ya alcanzado
+const HOLE_SPEED_MAX_EXTRA = 0.26; // tope de esa aceleración por nivel
+const HOLE_CATCHUP_DISTANCE = 2.4; // si te alejás más de estos anillos, el agujero acelera
+const HOLE_CATCHUP_RATE = 1.15; // qué tan fuerte acelera para alcanzarte
+
 /**
  * Avanza el juego un cuadro.
  *
@@ -300,10 +308,12 @@ function updateGameplay(dt, scaledDt) {
     const distanceToHole = run.pLevel - hole.sunLevel;
     // en el tutorial avanza muy lento
     let holeSpeed =
-      (tutorialState.tutorial ? 0.1 : 0.2 + Math.min(run.level * 0.006, 0.26)) *
+      (tutorialState.tutorial
+        ? HOLE_SPEED_TUTORIAL
+        : HOLE_SPEED_BASE + Math.min(run.level * HOLE_SPEED_PER_LEVEL, HOLE_SPEED_MAX_EXTRA)) *
       (HOLE_MUL[run.lvl] || 1);
-    if (distanceToHole > 2.4) {
-      holeSpeed += (distanceToHole - 2.4) * 1.15;
+    if (distanceToHole > HOLE_CATCHUP_DISTANCE) {
+      holeSpeed += (distanceToHole - HOLE_CATCHUP_DISTANCE) * HOLE_CATCHUP_RATE;
     }
     if (!(wh && wh.ph === 'orb')) {
       setSunLevel(hole.sunLevel + holeSpeed * scaledDt);
