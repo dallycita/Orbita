@@ -120,6 +120,11 @@ const HOLE_SPEED_MAX_EXTRA = 0.26; // tope de esa aceleración por nivel
 const HOLE_CATCHUP_DISTANCE = 2.4; // si te alejás más de estos anillos, el agujero acelera
 const HOLE_CATCHUP_RATE = 1.15; // qué tan fuerte acelera para alcanzarte
 
+// Ritmos de suavizado del juego (por segundo): qué tan rápido algo se acerca a su objetivo.
+const CAMERA_FOLLOW_RATE = 6; // la cámara sigue al anillo del planeta
+const ANGLE_SNAP_RATE = 5; // el planeta se endereza hacia arriba del todo
+const SLOWMO_RECOVERY_RATE = 5; // el tiempo vuelve a la normalidad tras la cámara lenta
+
 /**
  * Avanza el juego un cuadro.
  *
@@ -130,7 +135,7 @@ function update(dt) {
   if (time.slowTimer > 0) {
     setSlowTimer(time.slowTimer - dt);
   } else {
-    setTimeScale(time.timeScale + (1 - time.timeScale) * Math.min(1, dt * 5));
+    setTimeScale(time.timeScale + (1 - time.timeScale) * Math.min(1, dt * SLOWMO_RECOVERY_RATE));
   }
   setCulpritT(Math.max(0, outcome.culpritT - dt));
   setHintT(Math.max(0, tutorialState.hintT - dt));
@@ -244,7 +249,7 @@ function updateGameplay(dt, scaledDt) {
           Math.cos(-Math.PI / 2 - run.pAng),
         );
         if (Math.abs(angleToTop) > 0.0005) {
-          setPAng(run.pAng + angleToTop * Math.min(1, scaledDt * 5));
+          setPAng(run.pAng + angleToTop * Math.min(1, scaledDt * ANGLE_SNAP_RATE));
         }
       }
       setPAng(Math.atan2(Math.sin(run.pAng), Math.cos(run.pAng)));
@@ -302,7 +307,9 @@ function updateGameplay(dt, scaledDt) {
         setJumpTarget(1);
       }
     }
-    setCamLevel(camera.camLevel + (run.level - camera.camLevel) * Math.min(1, scaledDt * 6));
+    setCamLevel(
+      camera.camLevel + (run.level - camera.camLevel) * Math.min(1, scaledDt * CAMERA_FOLLOW_RATE),
+    );
     // El agujero negro crece y se come los anillos; si el planeta se queda quieto, lo alcanza.
     // Si el planeta se aleja más de 2,4 anillos, acelera para no quedarse atrás.
     const distanceToHole = run.pLevel - hole.sunLevel;
@@ -426,7 +433,9 @@ function updateGameplay(dt, scaledDt) {
       }
     }
   } else {
-    setCamLevel(camera.camLevel + (run.level - camera.camLevel) * Math.min(1, scaledDt * 6));
+    setCamLevel(
+      camera.camLevel + (run.level - camera.camLevel) * Math.min(1, scaledDt * CAMERA_FOLLOW_RATE),
+    );
     if (state === 'dead' && hole.sunLevel < run.level + 3 && (!hole.swallow || hole.swallow.done)) {
       setSunLevel(hole.sunLevel + 0.9 * scaledDt);
       eatRings();
